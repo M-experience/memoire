@@ -138,6 +138,13 @@ table.t{width:100%;border-collapse:collapse;font-size:15px;margin-top:12px}.t th
 @media(max-width:600px){.step{padding-left:30px;margin-left:12px}.num{left:-15px;width:28px;height:28px;font-size:13px}.grid2{grid-template-columns:minmax(0,1fr)}.card .head{grid-template-columns:minmax(0,1fr)}.stamp{justify-self:start}}
 @media(prefers-reduced-motion:reduce){.bar i{transition:none}}
 .previewBar[hidden]{display:none}
+textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#title.big{min-height:0;font-size:20px;font-weight:600}#prob.big{min-height:80px}
+.reform{margin:10px 0 4px}.reform>summary{cursor:pointer;color:var(--ink);font-weight:600;font-size:15px}
+.rfor{display:inline-flex;gap:6px;align-items:center;font-size:14px}.rfor select{width:auto;max-width:340px;padding:4px 6px;font-size:14px}
+.rfgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:12px}
+.rfc{border:1.5px solid var(--line,#ddd);border-radius:8px;padding:12px 14px;font-size:15px;display:flex;flex-direction:column;gap:8px}
+.rfc.cur{background:var(--paper)}.rfc h4{margin:0;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute)}
+.rfc .ch{font-size:13.5px;color:var(--mute)}.rfc .ch b{color:var(--ink)}.rfc textarea{font-size:14px}
 .previewBar{position:sticky;top:0;z-index:50;background:#fff4d6;border-bottom:1px solid #e8c873;padding:8px 20px;font-size:14px;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap}
 </style>
 </head>
@@ -190,9 +197,13 @@ table.t{width:100%;border-collapse:collapse;font-size:15px;margin-top:12px}.t th
 <h2>Votre sujet</h2>
 <p class="lead">Soyez précis : la qualité du tri dépend surtout de la problématique.</p>
 <label for="title">Titre provisoire du mémoire</label>
-<input type="text" id="title" placeholder="Ex. : Les outils collaboratifs numériques dans le travail hybride">
+<textarea id="title" class="big" rows="1" placeholder="Ex. : Les outils collaboratifs numériques dans le travail hybride"></textarea>
 <label for="prob">Problématique</label>
-<textarea id="prob" rows="4" placeholder="Ex. : Comment les équipes projet réorganisent-elles leurs formes de coordination lorsque les outils collaboratifs deviennent le lieu principal du travail ?"></textarea>
+<textarea id="prob" class="big" rows="3" placeholder="Ex. : Comment les équipes projet réorganisent-elles leurs formes de coordination lorsque les outils collaboratifs deviennent le lieu principal du travail ?"></textarea>
+<details class="reform" id="rfBox"><summary>Retravailler la problématique</summary>
+<p class="note" style="margin-top:6px">Claude propose trois variantes à comparer avec votre version. Rien n'est remplacé sans votre accord ; la variante adoptée est enregistrée dans l'historique des versions.</p>
+<div class="row"><button class="small" data-rf="general">Plus générale</button><button class="small" data-rf="specifique">Plus spécifique</button><span class="rfor">Orienter vers <select id="rfTarget"></select> <button class="small" data-rf="orienter">Proposer</button></span><span class="status" id="stRf"></span></div>
+<div id="rfOut"></div></details>
 <div class="grid2">
 <div><label for="yearFrom">Publications depuis</label><input type="number" id="yearFrom" value="2000" min="1950" max="2030"></div>
 <div><label for="perQuery">Résultats par requête et par source</label><input type="number" id="perQuery" value="8" min="3" max="25"></div>
@@ -316,7 +327,10 @@ $('btnCfg').addEventListener('click',()=>{const d=$('settings');d.open=!d.open;i
 $('mode').addEventListener('change',()=>{syncMode();saveAll()});
 WSK.forEach(k=>$(k).addEventListener('change',saveAll));
 $('authors').addEventListener('input',()=>{if((S.sugAuthors||[]).length)renderKw()});
-['title','prob'].forEach(k=>$(k).addEventListener('input',saveAll));
+const growBig=el=>{el.style.height='auto';el.style.height=(el.scrollHeight+2)+'px'};
+['title','prob'].forEach(k=>{$(k).addEventListener('input',()=>{growBig($(k));saveAll()})});
+$('title').addEventListener('keydown',e=>{if(e.key==='Enter')e.preventDefault()});
+window.addEventListener('resize',()=>['title','prob'].forEach(k=>growBig($(k))));
 ['qFr','qEn'].forEach(k=>$(k).addEventListener('input',()=>{qEdited=true}));
 async function logAct(kind,detail){if(MEM)await sb.from('activity').insert({memoire_id:MEM.id,actor_id:ME.id,kind,detail:detail||{}})}
 
@@ -368,7 +382,8 @@ const SCHEMAS={
     auteurs:ARR(OBJ({nom:STR(),pourquoi:STR()})),
     angles:ARR(STR())}),
   ev:OBJ({evaluations:ARR(OBJ({id:STR('identifiant r1, r2…'),verdict:{type:'string',enum:['lire','survoler','ecarter']},score:{type:'integer'},resume:STR(),apport:STR(),axe:STR('axe de l\'état de l\'art, ou chaîne vide')}))}),
-  terms:OBJ({terms:ARR(STR())})
+  terms:OBJ({terms:ARR(STR())}),
+  reform:OBJ({variantes:ARR(OBJ({problematique:STR('problématique reformulée, une ou deux phrases'),change:STR('ce qui change par rapport à la version actuelle, en une phrase'),implications:STR('ce que cela implique pour le terrain, le corpus ou la méthode, en une phrase')}))})
 };
 async function llmJSON(prompt,model,max,task,schemaName){
   let lastErr;
@@ -585,7 +600,7 @@ $('btnTr').addEventListener('click',async()=>{const b=$('btnTr');b.disabled=true
   en.forEach((t,i)=>{if(!t||typeof t!=='string')return;const f=frK[i];if(f)f.en=t;const ex=S.kwEn.find(x=>nrm(x.t)===nrm(t));if(ex){if(f){ex.w=f.w||1;ex.on=true}}else S.kwEn.push({t,on:true,w:(f&&f.w)||1})});
   $('qEn').value=buildQueries(S.kwEn.filter(k=>k.on)).join('\n');renderKw();saveAll();b.disabled=false});
 $('btnRq').addEventListener('click',()=>{qEdited=false;autoQueries();saveAll()});
-$('btnEx').addEventListener('click',()=>{$('title').value='Les outils collaboratifs numériques dans le travail hybride';$('prob').value='Comment les équipes projet réorganisent-elles leurs formes de coordination et de coopération lorsque les outils collaboratifs numériques deviennent le lieu principal du travail ?';saveAll()});
+$('btnEx').addEventListener('click',()=>{$('title').value='Les outils collaboratifs numériques dans le travail hybride';$('prob').value='Comment les équipes projet réorganisent-elles leurs formes de coordination et de coopération lorsque les outils collaboratifs numériques deviennent le lieu principal du travail ?';['title','prob'].forEach(k=>growBig($(k)));saveAll()});
 
 /* ---------- étape 2 : sources ---------- */
 const R={noYear:false,noShs:false};const yr=()=>R.noYear?1900:(+$('yearFrom').value||1900);
@@ -883,6 +898,47 @@ document.addEventListener('change',async e=>{
   if(st&&!error){logAct('status',{ref:id,status:e.target.value});renderAxes()}
 });
 
+/* ---------- reformulation de la problématique ---------- */
+const RFDIR={general:'Plus générale',specifique:'Plus spécifique',orienter:'Orientée'};
+let RF=null;
+const reformOn=()=>!ME||role()!=='etudiant'||SET.reformulation_etudiants!==false;
+const settingsOn=()=>!ME||role()!=='etudiant'||SET.reglages_claude_etudiants===true;
+function syncSettings(){$('settings').hidden=!settingsOn()}
+const justifReq=()=>SET.reformulation_justif_obligatoire===true;
+function fillRfTarget(){const sel=$('rfTarget');if(!sel)return;const cur=sel.value;
+  const k=(S.kwFr||[]).filter(x=>x.on).sort((a,b)=>(b.w||1)-(a.w||1)).map(x=>['k:'+x.t,(x.w===3?'★★ ':x.w===2?'★ ':'')+x.t]);
+  const a=(S.axes||[]).filter(x=>x.titre).map(x=>['a:'+x.titre,'Axe : '+(x.titre.length>70?x.titre.slice(0,70)+'…':x.titre)]);
+  sel.innerHTML=(k.length||a.length)?(k.length?'<optgroup label="Concepts">'+k.map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join('')+'</optgroup>':'')+(a.length?'<optgroup label="Axes">'+a.map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join('')+'</optgroup>':''):'<option value="">(proposez d\'abord des mots-clés ou des axes)</option>';
+  if([...sel.options].some(o=>o.value===cur))sel.value=cur;
+  document.querySelector('[data-rf=orienter]').disabled=!sel.value;
+  $("rfBox").hidden=!reformOn();}
+$("rfBox").addEventListener('toggle',fillRfTarget);
+$('rfTarget').addEventListener('change',()=>{document.querySelector('[data-rf=orienter]').disabled=!$('rfTarget').value});
+document.querySelectorAll('[data-rf]').forEach(b=>b.addEventListener('click',async()=>{
+  const dir=b.dataset.rf,prob=$('prob').value.trim();if(!prob){$('stRf').textContent='Rédigez d\'abord une problématique.';return}
+  if(!aiOn()){$('stRf').textContent='La reformulation demande l\'assistant Claude (réglages).';return}
+  const tv=$('rfTarget').value,target=dir==='orienter'?tv.slice(2):'',isAxe=tv.startsWith('a:');
+  const consigne={general:'Élargis la problématique : objet, terrain ou cadre plus larges, sans la rendre vague. Chaque variante élargit dans une dimension différente (objet, terrain, cadre théorique).',
+    specifique:'Resserre la problématique : public, terrain, période, type d\'organisation ou phénomène plus précis, pour qu\'elle soit traitable dans un mémoire de M2. Chaque variante resserre dans une dimension différente.',
+    orienter:'Réoriente la problématique vers '+(isAxe?'l\'axe de l\'état de l\'art':'le concept')+' « '+target+' », en gardant son objet central. Les trois variantes donnent à cette orientation un poids ou un angle différent.'}[dir];
+  const axes=(S.axes||[]).filter(x=>x.titre).map(x=>'- '+x.titre).join('\n');
+  const p=`Tu aides un étudiant de Master 2 en sciences de l'information et de la communication à retravailler sa problématique de mémoire. Tu proposes, tu ne décides pas.\nTitre : ${$('title').value}\nProblématique actuelle : ${prob}\n${impLine()}${axes?'\nAxes de l\'état de l\'art :\n'+axes:''}\n\nConsigne : ${consigne}\nPropose exactement 3 variantes, formulées comme des questions de recherche, en français, dans le vocabulaire des SIC, sans jargon inutile. Pour chacune, dis en une phrase ce qui change et en une phrase ce que cela implique pour le terrain, le corpus ou la méthode.`;
+  document.querySelectorAll('[data-rf]').forEach(x=>x.disabled=true);$('stRf').textContent='Claude prépare trois variantes…';
+  try{const d=await llmJSON(p,$('modelBig').value,1500,'kw','reform');RF={dir,target,base:prob,list:(d.variantes||[]).slice(0,3)};$('stRf').textContent='';renderRf()}
+  catch(e){$('stRf').textContent='Échec : '+e.message}
+  finally{document.querySelectorAll('[data-rf]').forEach(x=>x.disabled=false);fillRfTarget()}
+}));
+function renderRf(){const el=$('rfOut');if(!RF){el.innerHTML='';return}
+  const lab=RFDIR[RF.dir]+(RF.target?' vers « '+RF.target+' »':'');
+  el.innerHTML=`<div class="rfgrid"><div class="rfc cur"><h4>Version actuelle</h4><div>${esc(RF.base)}</div></div>${RF.list.map((v,i)=>`<div class="rfc"><h4>${esc(lab)} - ${i+1}</h4><div>${esc(v.problematique)}</div><div class="ch"><b>Ce qui change :</b> ${esc(v.change)}</div><div class="ch"><b>Implications :</b> ${esc(v.implications)}</div>${RF.pick===i?`<textarea rows="2" id="rfJust" placeholder="Pourquoi retenir cette variante ?${justifReq()?' (obligatoire)':' (facultatif)'}"></textarea><div class="row"><button class="main small" id="rfOk"${justifReq()?' disabled':''}>Confirmer</button><button class="small" id="rfCancel">Annuler</button></div>`:`<div class="row"><button class="small" data-rfpick="${i}">Adopter</button></div>`}</div>`).join('')}</div><div class="row"><button class="link" id="rfClose">Fermer les variantes</button></div>`;
+  el.querySelectorAll('[data-rfpick]').forEach(b=>b.onclick=()=>{RF.pick=+b.dataset.rfpick;renderRf();const t=$('rfJust');t.focus();t.oninput=()=>{$('rfOk').disabled=justifReq()&&!t.value.trim()}});
+  if($('rfOk'))$('rfOk').onclick=async()=>{const v=RF.list[RF.pick],j=$('rfJust').value.trim();if(justifReq()&&!j)return;
+    $('prob').value=v.problematique;growBig($('prob'));saveAll();await saveVersion('Reformulation ('+lab.toLowerCase()+')'+(j?' : '+j:''));logAct('reformulation',{dir:RF.dir});
+    RF=null;renderRf();$('stRf').textContent='Problématique mise à jour et enregistrée dans l\'historique. Pensez à relancer « Proposer des mots-clés » si l\'orientation a beaucoup changé.'};
+  if($('rfCancel'))$('rfCancel').onclick=()=>{delete RF.pick;renderRf()};
+  $('rfClose').onclick=()=>{RF=null;renderRf()};
+}
+
 /* ---------- versions, jalons, commentaires (côté étudiant) ---------- */
 async function saveVersion(note){
   if(!MEM)return;const t=$('title').value.trim(),p=$('prob').value.trim();if(!t&&!p)return;
@@ -906,7 +962,7 @@ async function loadHistory(){
   const names=await loadNames([...(cs||[]).map(c=>c.author_id),...(sup||[]).map(s=>s.teacher_id),...(ms||[]).map(m=>m.validated_by)]);
   const t=(sup||[]).map(s=>who(names[s.teacher_id]));
   $('teachersLine').textContent=t.length?'Suivi par : '+t.join(', ')+'.':'Aucun enseignant ne vous est encore attribué : l\'administrateur s\'en charge.';
-  $('versions').innerHTML=(vs||[]).length?vs.map(v=>`<div class="v"><b>${esc(fmtD(v.created_at))}</b><div><b style="color:var(--ink)">${esc(v.title)}</b></div><div>${esc(v.problematique)}</div></div>`).join(''):'<p class="note">Aucune version enregistrée. Une version est créée à chaque « Proposer des mots-clés » ou avec « Enregistrer cette version ».</p>';
+  $('versions').innerHTML=(vs||[]).length?vs.map(v=>`<div class="v"><b>${esc(fmtD(v.created_at))}</b><div><b style="color:var(--ink)">${esc(v.title)}</b></div><div>${esc(v.problematique)}</div>${v.note?`<div class="note" style="margin:4px 0 0">${esc(v.note)}</div>`:''}</div>`).join(''):'<p class="note">Aucune version enregistrée. Une version est créée à chaque « Proposer des mots-clés » ou avec « Enregistrer cette version ».</p>';
   const done=Object.fromEntries((ms||[]).map(m=>[m.kind,m]));
   $('miles').innerHTML=Object.entries(MILES).map(([k,l])=>`<span class="mile ${done[k]?'ok':''}">${done[k]?'✓ ':''}${l}${done[k]?' <span class="note">('+esc(who(names[done[k].validated_by]))+')</span>':''}</span>`).join('');
   renderComments($('comments'),cs||[],names);
@@ -931,7 +987,7 @@ async function loadAtelier(){
   if(S.kwFr.length||S.kwEn.length){renderKw();$('s2').classList.remove('off');$('sAx').classList.remove('off')}
   if((S.axes||[]).length)$('sAx').classList.remove('off');
   if(S.items.length)$('s3').classList.remove('off');
-  render();renderAxes();syncMode();loadCost();loadHistory();setSaved('');
+  render();renderAxes();fillRfTarget();syncSettings();['title','prob'].forEach(k=>growBig($(k)));syncMode();loadCost();loadHistory();setSaved('');
 }
 $('btnName').addEventListener('click',async()=>{const v=$('myName').value.trim();if(!v)return;const {error}=await sb.from('profiles').update({full_name:v}).eq('id',ME.id);if(!error){ME.full_name=v;$('nameRow').hidden=true;$('meName').textContent=v}});
 
@@ -1188,7 +1244,7 @@ ${(ws.axes||[]).length?`<h2 style="margin-top:24px">Axes de l'état de l'art</h2
 <div class="grid2" style="margin-top:24px">
 <div><h2>Commentaires</h2><div id="fCmts"></div><label for="fBody">Votre commentaire</label><textarea id="fBody" rows="4"></textarea>
 <div class="row" style="margin-top:8px"><select id="fTarget" style="width:auto"><option value="memoire">Sur le mémoire</option><option value="version">Sur la problématique</option><option value="plan">Sur le plan</option></select><button class="main small" id="fSend">Envoyer</button></div></div>
-<div><h2>Versions de la problématique</h2><div class="hist">${(vs||[]).map(v=>`<div class="v"><b>${esc(fmtD(v.created_at))}</b><div><b style="color:var(--ink)">${esc(v.title)}</b></div><div>${esc(v.problematique)}</div></div>`).join('')||'<p class="note">Aucune version.</p>'}</div>
+<div><h2>Versions de la problématique</h2><div class="hist">${(vs||[]).map(v=>`<div class="v"><b>${esc(fmtD(v.created_at))}</b><div><b style="color:var(--ink)">${esc(v.title)}</b></div><div>${esc(v.problematique)}</div>${v.note?`<div class="note" style="margin:4px 0 0">${esc(v.note)}</div>`:''}</div>`).join('')||'<p class="note">Aucune version.</p>'}</div>
 <h2 style="margin-top:20px">Activité récente</h2><div class="hist">${(acts||[]).map(a=>`<div class="v"><b>${esc(fmtD(a.created_at))}</b> ${esc(ACT[a.kind]||a.kind)}${a.detail&&a.detail.total?' : '+esc(a.detail.total)+' références':''}${a.detail&&a.detail.evaluated?' : '+esc(a.detail.evaluated)+' évaluées':''}</div>`).join('')||'<p class="note">Aucune activité.</p>'}</div></div>
 </div>
 <h2 style="margin-top:24px">Corpus (${(rs||[]).length} références)</h2>
@@ -1230,6 +1286,10 @@ async function viewAdmin(){
 <h2>Paramètres</h2>
 <label class="check"><input type="checkbox" id="setFiches"${SET.fiches_axes_etudiants===true?' checked':''}> Fiches d'axes préparées par Claude, accessibles aux étudiants</label>
 <p class="note" style="margin-top:0">Désactivé : les étudiants gardent leurs axes (concepts, requêtes, recherche par axe, couverture, classement du corpus) mais ne peuvent pas faire préparer de fiche par Claude. Enseignants et administrateurs y ont toujours accès.</p>
+<label class="check"><input type="checkbox" id="setReform"${SET.reformulation_etudiants!==false?' checked':''}> Aide à la reformulation de la problématique, accessible aux étudiants</label>
+<label class="check"><input type="checkbox" id="setJustif"${SET.reformulation_justif_obligatoire===true?' checked':''}> Phrase de justification obligatoire quand un étudiant adopte une reformulation</label>
+<label class="check"><input type="checkbox" id="setReglages"${SET.reglages_claude_etudiants===true?' checked':''}> Réglages de l'assistant Claude (mode, modèles) visibles par les étudiants</label>
+<p class="note" style="margin-top:0">Réglages masqués : les étudiants utilisent les réglages par défaut (Sonnet pour les mots-clés et le plan, Haiku pour le tri). La justification, facultative ou obligatoire, est visible par les enseignants dans l'historique des versions.</p>
 <h2 style="margin-top:28px">Attributions enseignant - étudiant</h2>
 <p class="note">Cochez le ou les enseignants qui suivent chaque étudiant. Les étudiants repris du Portail apparaissent avant même leur première connexion ; l'attribution s'applique automatiquement quand ils se connectent.</p>
 ${MATRIX}
@@ -1243,6 +1303,10 @@ ${MATRIX}
 ${(ps||[]).map(p=>`<tr><td><b>${esc(p.full_name||'-')}</b><div class="note">${esc(p.email)}</div></td><td><select data-role="${esc(p.id)}" style="width:auto">${['etudiant','enseignant','admin'].map(r=>`<option${p.role===r?' selected':''}>${r}</option>`).join('')}</select></td><td><input type="checkbox" data-act="${esc(p.id)}"${p.active?' checked':''}></td><td class="n"><input type="number" step="0.5" min="0" data-bud="${esc(p.id)}" value="${esc(p.ai_budget_usd)}" style="width:90px"></td><td class="n">${esc(usd(spent[p.id]||0))}</td><td><button class="small" data-save="${esc(p.id)}">Enregistrer</button></td></tr>`).join('')}
 </tbody></table></div><p class="status" id="aSt"></p>`;
   const st=m=>{$('aSt').textContent=m};
+  const setBox=(id,key,on,off)=>{$(id).onchange=async e=>{const v=e.target.checked;const {error}=await sb.from('app_settings').upsert({key,value:v,updated_at:new Date().toISOString()});if(error){st(error.message);e.target.checked=!v;return}SET[key]=v;st(v?on:off)}};
+  setBox('setReglages','reglages_claude_etudiants','Réglages Claude visibles par les étudiants.','Réglages Claude masqués pour les étudiants.');
+  setBox('setReform','reformulation_etudiants','Reformulation activée pour les étudiants.','Reformulation masquée pour les étudiants.');
+  setBox('setJustif','reformulation_justif_obligatoire','Justification obligatoire.','Justification facultative.');
   $('setFiches').onchange=async e=>{const v=e.target.checked;const {error}=await sb.from('app_settings').upsert({key:'fiches_axes_etudiants',value:v,updated_at:new Date().toISOString()});if(error){st(error.message);e.target.checked=!v;return}SET.fiches_axes_etudiants=v;st(v?'Fiches d\'axes activées pour les étudiants.':'Fiches d\'axes masquées pour les étudiants.')};
   el.querySelectorAll('[data-asg]').forEach(cb=>cb.onchange=async()=>{const [se,te]=cb.dataset.asg.split('|');const {error}=await sb.rpc('assign_teacher',{p_student:se,p_teacher:te,p_on:cb.checked});st(error?error.message:'Attribution enregistrée.');if(error)cb.checked=!cb.checked});
   $('tAdd').onclick=async()=>{const e=lc($('tEmail').value.trim());if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))return st('Adresse invalide.');const {error}=await sb.from('roster').upsert({email:e,full_name:$('tName').value.trim(),role:'enseignant',source:'saisie'});if(error)return st(error.message);viewAdmin()};
@@ -1284,7 +1348,7 @@ async function loadSettings(){try{const {data}=await sb.from('app_settings').sel
 let PREVIEW=false;try{PREVIEW=sessionStorage.getItem('memPreview')==='1'}catch(e){}
 const role=()=>ME&&ME.role==='admin'&&PREVIEW?'etudiant':ME&&ME.role;
 const fichesOn=()=>!ME||role()!=='etudiant'||SET.fiches_axes_etudiants===true;
-function setPreview(on){PREVIEW=on;try{sessionStorage.setItem('memPreview',on?'1':'0')}catch(e){}syncPreview();if(on)location.hash='#atelier';route();if(MEM){renderAxes();updAxBtn()}syncMode()}
+function setPreview(on){PREVIEW=on;try{sessionStorage.setItem('memPreview',on?'1':'0')}catch(e){}syncPreview();if(on)location.hash='#atelier';route();if(MEM){renderAxes();updAxBtn();fillRfTarget();syncSettings()}syncMode()}
 function syncPreview(){const adm=ME&&ME.role==='admin';$('btnPreview').hidden=!adm||PREVIEW;$('previewBar').hidden=!adm||!PREVIEW}
 $('btnPreview').onclick=()=>setPreview(true);$('btnPreviewOff').onclick=()=>setPreview(false);
 let booted=false;
