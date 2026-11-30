@@ -138,6 +138,10 @@ table.t{width:100%;border-collapse:collapse;font-size:15px;margin-top:12px}.t th
 @media(max-width:600px){.step{padding-left:30px;margin-left:12px}.num{left:-15px;width:28px;height:28px;font-size:13px}.grid2{grid-template-columns:minmax(0,1fr)}.card .head{grid-template-columns:minmax(0,1fr)}.stamp{justify-self:start}}
 @media(prefers-reduced-motion:reduce){.bar i{transition:none}}
 .previewBar[hidden]{display:none}
+.clip{border:1.5px solid var(--line,#ddd);border-radius:8px;padding:12px 14px;margin:12px 0}
+.clip .cht{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.clip .cht input{flex:1;min-width:240px;font-weight:600;font-size:16px}
+.clip .src{font-size:12.5px;color:var(--mute);margin:6px 0}.clip .txt{font-size:15px;white-space:pre-wrap}.clip .txt.plan{white-space:normal}
+#clipN:empty{display:none}
 .planhd{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.planhd h2{margin:0}
 textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#title.big{min-height:0;font-size:20px;font-weight:600}#prob.big{min-height:80px}
 .reform{margin:10px 0 4px}.reform>summary{cursor:pointer;color:var(--ink);font-weight:600;font-size:15px}
@@ -192,7 +196,7 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <div class="row claude-bar"><span id="aiState"></span><button class="small" id="btnCfg">Réglages</button><button class="small" id="btnCost">Coûts IA : 0,00 $</button></div>
 <div class="box" id="costPanel" hidden></div>
 <div class="box" id="envWarn" hidden style="border:2px solid var(--red);margin-top:20px"></div>
-<nav class="secnav" id="secNav" aria-label="Rubriques"><button data-go="s1">Sujet</button><button data-go="s2">Mots-clés</button><button data-go="sAx">Axes</button><button data-go="s3">Tri des références</button><button data-go="s4">Suivi et échanges</button></nav>
+<nav class="secnav" id="secNav" aria-label="Rubriques"><button data-go="s1">Sujet</button><button data-go="s2">Mots-clés</button><button data-go="sAx">Axes</button><button data-go="s3">Tri des références</button><button data-go="s4">Suivi et échanges</button><button data-go="sClip">Presse-papiers <span id="clipN" class="note"></span></button></nav>
 <section class="step" id="s1">
 <div class="num">1</div>
 <h2>Votre sujet</h2>
@@ -295,6 +299,14 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <label for="cmtBody">Écrire à vos enseignants</label><textarea id="cmtBody" rows="3"></textarea><div class="row" style="margin-top:8px"><button class="small" id="btnCmt">Envoyer</button></div></div>
 </div>
 </section>
+
+<section class="step" id="sClip">
+<div class="num">6</div>
+<h2>Presse-papiers</h2>
+<p class="lead">Chaque fois que vous copiez une reformulation de la problématique ou un plan d'état de l'art, il est rangé ici avec un titre qui indique d'où il vient. Le titre est modifiable et accompagne le texte quand vous le copiez.</p>
+<div class="row"><button class="small" id="btnClipAll">Tout copier</button><span class="status" id="stClip"></span></div>
+<div id="clips"></div>
+</section>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
@@ -318,7 +330,7 @@ function setSaved(t){$('saveState').textContent=t}
 function saveAll(){if(!MEM)return;clearTimeout(saveT);setSaved('Enregistrement…');saveT=setTimeout(flush,700)}
 async function flush(){
   if(!MEM)return;const ws={};WSK.forEach(k=>ws[k]=$(k).value);
-  Object.assign(ws,{kwFr:S.kwFr,kwEn:S.kwEn,angles:S.angles,sugAuthors:S.sugAuthors||[],axes:(S.axes||[]).map(({_busy,_err,...a})=>a)});
+  Object.assign(ws,{clips:S.clips||[],kwFr:S.kwFr,kwEn:S.kwEn,angles:S.angles,sugAuthors:S.sugAuthors||[],axes:(S.axes||[]).map(({_busy,_err,...a})=>a)});
   const {error}=await sb.from('memoires').update({title:$('title').value,problematique:$('prob').value,workspace:ws,plan_draft:S.plan||''}).eq('id',MEM.id);
   setSaved(error?'Erreur d\'enregistrement : '+error.message:'Enregistré');
 }
@@ -812,7 +824,7 @@ ${e.resume?`<p><span class="k">Résumé.</span> ${esc(e.resume)}</p>`:''}${e.app
 ${x.abstract?`<details><summary>Résumé d'origine</summary><p>${esc(x.abstract)}</p></details>`:''}
 <div class="row stat"><select data-st="${esc(x.id)}" aria-label="Mon statut">${Object.entries(STL).map(([k,l])=>`<option value="${k}"${(x.status||'a_trier')===k?' selected':''}>${l}</option>`).join('')}</select><input data-nt="${esc(x.id)}" placeholder="Note de lecture" value="${esc(x.note||'')}"></div></article>`}).join('')||'<p class="note">Aucune référence pour ces filtres.</p>';
   $('plan').innerHTML=S.plan?'<div class="plan"><div class="planhd"><h2>Esquisse de plan</h2><button class="small" id="btnCopyPlan" title="Copier le plan, titres et mise en forme compris, pour le coller dans un traitement de texte">Copier le plan</button></div>'+md(S.plan)+'</div>':'';
-  if(S.plan)$('btnCopyPlan').onclick=e=>copyText(e.target,mdPlain(S.plan),'<h2>Esquisse de plan</h2>'+md(S.plan));
+  if(S.plan)$('btnCopyPlan').onclick=e=>copyAndKeep(e.target,'plan','Plan d\'état de l\'art'+($('title').value.trim()?' : '+$('title').value.trim():'')+' ('+nowD()+')',S.plan,$('title').value.trim()?'':'');
 }
 ['fVerdict','fSrc','fSort'].forEach(k=>$(k).addEventListener('change',render));
 
@@ -908,6 +920,26 @@ async function copyText(btn,plain,html){const old=btn.textContent;
   setTimeout(()=>{btn.textContent=old},1600)}
 
 const mdPlain=t=>String(t||'').replace(/^#{1,6}\s*/gm,'').replace(/^\s*[-*]\s+/gm,'• ').replace(/\*\*(.+?)\*\*/g,'$1');
+/* ---------- presse-papiers de l'étudiant ---------- */
+const CLIPKIND={reformulation:'Reformulation de la problématique',problematique:'Problématique',plan:'Plan d\'état de l\'art'};
+const nowD=()=>new Date().toLocaleString('fr-FR',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+function addClip(kind,title,text,detail){S.clips=S.clips||[];
+  const dup=S.clips.find(c=>c.text===text);if(dup){S.clips=[dup,...S.clips.filter(c=>c!==dup)];renderClips();saveAll();return dup}
+  const c={id:'cl'+Math.random().toString(36).slice(2,9),kind,title,text,detail:detail||'',at:new Date().toISOString()};
+  S.clips=[c,...S.clips].slice(0,100);renderClips();saveAll();return c}
+const clipPlain=c=>c.title+'\n\n'+(c.kind==='plan'?mdPlain(c.text):c.text);
+const clipHtml=c=>'<h3>'+esc(c.title)+'</h3>'+(c.kind==='plan'?md(c.text):'<p>'+esc(c.text)+'</p>');
+function renderClips(){const el=$('clips');if(!el)return;const L=S.clips||[];$('clipN').textContent=L.length?'('+L.length+')':'';$('btnClipAll').hidden=!L.length;
+  el.innerHTML=L.length?L.map(c=>`<div class="clip" data-cl="${esc(c.id)}"><div class="cht"><input type="text" data-clt value="${esc(c.title)}" aria-label="Titre"><button class="small" data-clc>Copier</button><button class="link danger" data-cld>Retirer</button></div>
+<div class="src">${esc(CLIPKIND[c.kind]||c.kind)}${c.detail?' · '+esc(c.detail):''} · ${esc(fmtD(c.at))}</div><div class="txt${c.kind==='plan'?' plan':''}">${c.kind==='plan'?md(c.text):esc(c.text)}</div></div>`).join(''):'<p class="note">Rien pour l\'instant. Utilisez « Copier » sur une variante de problématique ou sur le plan d\'état de l\'art.</p>';
+  el.querySelectorAll('[data-cl]').forEach(d=>{const c=L.find(x=>x.id===d.dataset.cl);
+    d.querySelector('[data-clt]').onchange=e=>{c.title=e.target.value.trim()||c.title;saveAll()};
+    d.querySelector('[data-clc]').onclick=e=>copyText(e.target,clipPlain(c),clipHtml(c));
+    d.querySelector('[data-cld]').onclick=()=>{S.clips=S.clips.filter(x=>x!==c);renderClips();saveAll()}})}
+$('btnClipAll').onclick=e=>{const L=S.clips||[];copyText(e.target,L.map(clipPlain).join('\n\n\n'),L.map(clipHtml).join(''))};
+function copyAndKeep(btn,kind,title,text,detail){const c=addClip(kind,title,text,detail);copyText(btn,clipPlain(c),clipHtml(c));$('stClip').textContent='';
+  const n=btn.parentNode.querySelector('.kept');if(!n)btn.insertAdjacentHTML('afterend','<span class="note kept">rangé dans le <a href="#" onclick="document.getElementById(\'sClip\').scrollIntoView({behavior:\'smooth\'});return false">presse-papiers</a></span>')}
+
 /* ---------- reformulation de la problématique ---------- */
 const RFDIR={general:'Plus générale',specifique:'Plus spécifique',orienter:'Orientée'};
 let RF=null;
@@ -941,7 +973,7 @@ document.querySelectorAll('[data-rf]').forEach(b=>b.addEventListener('click',asy
 function renderRf(){const el=$('rfOut');if(!RF){el.innerHTML='';return}
   const lab=RFDIR[RF.dir]+(RF.target?' vers « '+RF.target+' »':'');
   el.innerHTML=`<div class="rfgrid"><div class="rfc cur"><h4>Version actuelle</h4><div>${esc(RF.base)}</div><div class="row" style="margin-top:auto"><button class="small" data-rfcopy="base">Copier</button></div></div>${RF.list.map((v,i)=>`<div class="rfc"><h4>${esc(lab)} - ${i+1}</h4><div>${esc(v.problematique)}</div><div class="ch"><b>Ce qui change :</b> ${esc(v.change)}</div><div class="ch"><b>Implications :</b> ${esc(v.implications)}</div>${RF.pick===i?`<textarea rows="2" id="rfJust" placeholder="Pourquoi retenir cette variante ?${justifReq()?' (obligatoire)':' (facultatif)'}"></textarea><div class="row"><button class="main small" id="rfOk"${justifReq()?' disabled':''}>Confirmer</button><button class="small" id="rfCancel">Annuler</button></div>`:`<div class="row"><button class="small" data-rfpick="${i}">Adopter</button><button class="small" data-rfcopy="${i}">Copier</button></div>`}</div>`).join('')}</div><div class="row"><button class="link" id="rfClose">Fermer les variantes</button></div>`;
-  el.querySelectorAll('[data-rfcopy]').forEach(b=>b.onclick=()=>{const k=b.dataset.rfcopy;copyText(b,k==='base'?RF.base:RF.list[+k].problematique)});
+  el.querySelectorAll('[data-rfcopy]').forEach(b=>b.onclick=()=>{const k=b.dataset.rfcopy;if(k==='base')copyAndKeep(b,'problematique','Problématique - version du '+nowD(),RF.base,$('title').value.trim());else{const v=RF.list[+k];copyAndKeep(b,'reformulation','Problématique reformulée ('+lab.toLowerCase()+', variante '+(+k+1)+')',v.problematique,'Ce qui change : '+v.change)}});
   el.querySelectorAll('[data-rfpick]').forEach(b=>b.onclick=()=>{RF.pick=+b.dataset.rfpick;renderRf();const t=$('rfJust');t.focus();t.oninput=()=>{$('rfOk').disabled=justifReq()&&!t.value.trim()}});
   if($('rfOk'))$('rfOk').onclick=async()=>{const v=RF.list[RF.pick],j=$('rfJust').value.trim();if(justifReq()&&!j)return;
     $('prob').value=v.problematique;growBig($('prob'));saveAll();await saveVersion('Reformulation ('+lab.toLowerCase()+')'+(j?' : '+j:''));logAct('reformulation',{dir:RF.dir});
@@ -991,14 +1023,14 @@ async function loadAtelier(){
   $('title').value=m.title||'';$('prob').value=m.problematique||'';
   const ws=m.workspace||{};WSK.forEach(k=>{if(ws[k]!=null&&ws[k]!=='')$(k).value=ws[k]});
   if(!$('mode').value)$('mode').value='claude';
-  S.kwFr=ws.kwFr||[];S.kwEn=ws.kwEn||[];S.angles=ws.angles||[];S.sugAuthors=ws.sugAuthors||[];S.axes=ws.axes||[];S.plan=m.plan_draft||'';
+  S.kwFr=ws.kwFr||[];S.kwEn=ws.kwEn||[];S.angles=ws.angles||[];S.sugAuthors=ws.sugAuthors||[];S.axes=ws.axes||[];S.clips=ws.clips||[];S.plan=m.plan_draft||'';
   qEdited=!!(ws.qFr||ws.qEn);
   $('nameRow').hidden=!!ME.full_name;
   await loadRefs();
   if(S.kwFr.length||S.kwEn.length){renderKw();$('s2').classList.remove('off');$('sAx').classList.remove('off')}
   if((S.axes||[]).length)$('sAx').classList.remove('off');
   if(S.items.length)$('s3').classList.remove('off');
-  render();renderAxes();fillRfTarget();syncSettings();['title','prob'].forEach(k=>growBig($(k)));syncMode();loadCost();loadHistory();setSaved('');
+  render();renderAxes();renderClips();fillRfTarget();syncSettings();['title','prob'].forEach(k=>growBig($(k)));syncMode();loadCost();loadHistory();setSaved('');
 }
 $('btnName').addEventListener('click',async()=>{const v=$('myName').value.trim();if(!v)return;const {error}=await sb.from('profiles').update({full_name:v}).eq('id',ME.id);if(!error){ME.full_name=v;$('nameRow').hidden=true;$('meName').textContent=v}});
 
@@ -1199,7 +1231,7 @@ $('btnAxEnrich').addEventListener('click',async()=>{
 
 /* menu des rubriques */
 document.querySelectorAll('#secNav [data-go]').forEach(bt=>bt.addEventListener('click',()=>{const t=$(bt.dataset.go);if(t)t.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})}));
-function secSpy(){if($('vAtelier').hidden)return;let cur='s1';for(const id of ['s1','s2','sAx','s3','s4']){const el=$(id);if(el&&!el.classList.contains('off')&&el.getBoundingClientRect().top<170)cur=id}
+function secSpy(){if($('vAtelier').hidden)return;let cur='s1';for(const id of ['s1','s2','sAx','s3','s4','sClip']){const el=$(id);if(el&&!el.classList.contains('off')&&el.getBoundingClientRect().top<170)cur=id}
   document.querySelectorAll('#secNav button').forEach(b=>b.classList.toggle('on',b.dataset.go===cur))}
 window.addEventListener('scroll',()=>requestAnimationFrame(secSpy),{passive:true});
 
