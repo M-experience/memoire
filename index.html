@@ -84,6 +84,16 @@ details.settings summary{cursor:pointer;font-weight:500}
 .plan{background:var(--paper);border-radius:8px;padding:18px 20px;margin-top:18px}
 .plan h3{margin:16px 0 6px}.plan ul{margin:6px 0;padding-left:20px}
 .err{color:var(--red)}
+.step{scroll-margin-top:130px}
+.secnav{position:sticky;top:58px;z-index:4;display:flex;gap:6px;overflow-x:auto;padding:10px 0;margin:16px 0 0;background:var(--bg);border-bottom:1.5px solid var(--line)}
+.secnav button{flex:none;min-height:36px;font-size:14px;border-color:var(--line)}.secnav button.on{border-color:var(--ink);background:var(--paper)}
+.axes{display:grid;gap:16px;margin-top:16px}
+.axis{border:1.5px solid var(--line);border-radius:8px;padding:16px 18px}
+.axis .ttl{width:100%;font:650 18px Literata,serif;border:0;border-bottom:1.5px dashed var(--line);border-radius:0;padding:4px 0;min-height:36px}
+.axis textarea{min-height:60px}
+.cov{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;margin:10px 0}.cov b{font:650 20px Literata,serif;margin-right:4px}.cov .weak{color:var(--red)}
+.rep{font-size:15px;margin:6px 0;padding-left:22px;position:relative}.rep:before{position:absolute;left:0;font-weight:650}
+.rep.ok:before{content:'✓';color:#2e9b57}.rep.ko:before{content:'?';color:var(--red)}.rep.wait:before{content:'·';color:var(--mute)}
 .top{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding:10px max(4vw,16px);background:var(--bg);border-bottom:1.5px solid var(--line)}
 .top .brand{font:650 22px Literata,serif;text-decoration:none;display:inline-flex;align-items:center;gap:10px}.top .links{display:flex;flex-wrap:wrap;gap:4px}
 .top .links a{padding:8px 12px;border-radius:6px;text-decoration:none;color:var(--mute)}.top .links a.on{background:var(--paper);color:var(--ink);font-weight:500}
@@ -146,6 +156,7 @@ table.t{width:100%;border-collapse:collapse;font-size:15px;margin-top:12px}.t th
 <div class="row claude-bar"><span id="aiState"></span><button class="small" id="btnCfg">Réglages</button><button class="small" id="btnCost">Coûts IA : 0,00 $</button></div>
 <div class="box" id="costPanel" hidden></div>
 <div class="box" id="envWarn" hidden style="border:2px solid var(--red);margin-top:20px"></div>
+<nav class="secnav" id="secNav" aria-label="Rubriques"><button data-go="s1">Sujet</button><button data-go="s2">Mots-clés</button><button data-go="sAx">Axes</button><button data-go="s3">Tri des références</button><button data-go="s4">Suivi et échanges</button></nav>
 <section class="step" id="s1">
 <div class="num">1</div>
 <h2>Votre sujet</h2>
@@ -206,8 +217,16 @@ table.t{width:100%;border-collapse:collapse;font-size:15px;margin-top:12px}.t th
 <div class="status" id="st2"></div>
 </section>
 
-<section class="step off" id="s3">
+<section class="step off" id="sAx">
 <div class="num">3</div>
+<h2>Axes de l'état de l'art</h2>
+<p class="lead">Chaque axe devient une fiche : une question directrice, ses concepts, ses requêtes, des repères bibliographiques vérifiés et la couverture de vos lectures. Claude propose, vous ajustez.</p>
+<div class="row"><button class="main" id="btnAxEnrich">Proposer des fiches d'axes</button><button id="btnAxAdd">Ajouter un axe</button><span class="status" id="stAx"></span></div>
+<div id="axes" class="axes"></div>
+</section>
+
+<section class="step off" id="s3">
+<div class="num">4</div>
 <h2>Tri au regard de la problématique</h2>
 <p class="lead">Claude lit le résumé de chaque référence et dit s'il faut la lire. Les références sans résumé sont jugées sur le titre, avec prudence.</p>
 <div class="row"><label for="nEval" style="margin:0">Nombre de références à évaluer</label><input type="number" id="nEval" value="40" min="5" max="200" style="width:110px"><button class="main" id="btnEval">Évaluer</button><button id="btnPlan">Proposer un plan d'état de l'art</button></div>
@@ -226,7 +245,7 @@ table.t{width:100%;border-collapse:collapse;font-size:15px;margin-top:12px}.t th
 </section>
 
 <section class="step" id="s4">
-<div class="num">4</div>
+<div class="num">5</div>
 <h2>Suivi et échanges</h2>
 <p class="lead" id="teachersLine"></p>
 <div class="grid2">
@@ -258,12 +277,12 @@ function setSaved(t){$('saveState').textContent=t}
 function saveAll(){if(!MEM)return;clearTimeout(saveT);setSaved('Enregistrement…');saveT=setTimeout(flush,700)}
 async function flush(){
   if(!MEM)return;const ws={};WSK.forEach(k=>ws[k]=$(k).value);
-  Object.assign(ws,{kwFr:S.kwFr,kwEn:S.kwEn,angles:S.angles,sugAuthors:S.sugAuthors||[]});
+  Object.assign(ws,{kwFr:S.kwFr,kwEn:S.kwEn,angles:S.angles,sugAuthors:S.sugAuthors||[],axes:S.axes||[]});
   const {error}=await sb.from('memoires').update({title:$('title').value,problematique:$('prob').value,workspace:ws,plan_draft:S.plan||''}).eq('id',MEM.id);
   setSaved(error?'Erreur d\'enregistrement : '+error.message:'Enregistré');
 }
-function syncMode(){const on=aiOn();
-  $('aiState').innerHTML=on?'<span class="dot" style="background:#2e9b57"></span>Assistant Claude : <b>activé</b>'+(BUDGET&&!BUDGET.unlimited?' (budget de l\'année : '+usd(BUDGET.spent)+' sur '+usd(BUDGET.limit)+')':''):'<span class="dot" style="background:var(--red)"></span>Assistant Claude : <b>désactivé</b> (mots-clés et tri sans IA)'}
+function syncMode(){const on=aiOn();const stu=ME&&ME.role==='etudiant';$('btnCost').hidden=stu;if(stu)$('costPanel').hidden=true;
+  $('aiState').innerHTML=on?'<span class="dot" style="background:#2e9b57"></span>Assistant Claude : <b>activé</b>'+(BUDGET&&!BUDGET.unlimited&&!stu?' (budget de l\'année : '+usd(BUDGET.spent)+' sur '+usd(BUDGET.limit)+')':''):'<span class="dot" style="background:var(--red)"></span>Assistant Claude : <b>désactivé</b> (mots-clés et tri sans IA)'}
 $('btnCfg').addEventListener('click',()=>{const d=$('settings');d.open=!d.open;if(d.open)d.scrollIntoView({block:'center'})});
 $('mode').addEventListener('change',()=>{syncMode();saveAll()});
 WSK.forEach(k=>$(k).addEventListener('change',saveAll));
@@ -460,7 +479,7 @@ Pour les auteurs, cite 5 à 10 chercheurs réels et reconnus sur ces questions, 
       S.angles=d.angles||[];S.sugAuthors=d.auteurs||[];
       $('reform').textContent=d.reformulation?('Problématique reformulée : '+d.reformulation):'';
     }
-    $('st1').textContent='';renderKw();$('s2').classList.remove('off');saveAll();
+    $('st1').textContent='';renderKw();$('s2').classList.remove('off');axesFromAngles();$('sAx').classList.remove('off');renderAxes();saveAll();
     $('s2').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
   }catch(e){$('st1').innerHTML='<span class="err">'+esc(e.message)+'</span>'}
   b.disabled=false;
@@ -578,7 +597,7 @@ function kwScore(it){const txt=nrm(it.title+' '+(it.abstract||''));let s=0;
 
 const MIN_OK=10;let lastErr='';
 const orQ=q=>q.replace(/\bAND\b/g,'OR');
-async function runJobs(qFr,qEn,auth,kwOr,found,errs,counts,label){
+async function runJobs(qFr,qEn,auth,kwOr,found,errs,counts,label,stId,barId){stId=stId||'st2';barId=barId||'bar2';
   const jobs=[];
   for(const q of qFr){if($('srcHal').checked)jobs.push(['HAL',q,()=>halSearch(q)]);if($('srcCairn').checked)jobs.push(['Cairn',q,()=>crossref(q,'10.3917','Cairn')]);if($('srcOe').checked)jobs.push(['OpenEdition',q,()=>crossref(q,'10.4000','OpenEdition')])}
   for(const q of qEn){if($('srcOa').checked)jobs.push(['OpenAlex',q,()=>openalex(q)]);if($('srcHal').checked)jobs.push(['HAL',q,()=>halSearch(q)])}
@@ -587,7 +606,7 @@ async function runJobs(qFr,qEn,auth,kwOr,found,errs,counts,label){
     if($('srcOa').checked)jobs.push(['OpenAlex',a,async()=>{const id=await oaAuthor(a);return id?openalex(kwOr,id):[]}]);
   }
   let done=0;const total=jobs.length;
-  const run=async()=>{while(jobs.length){const [src,q,fn]=jobs.shift();try{const r=await fn();r.forEach(x=>x.via=q);found.push(...r);counts[src]=(counts[src]||0)+r.length}catch(e){errs.push(src);lastErr=src+' : '+(e&&e.message||e)}done++;$('bar2').style.width=(100*done/total)+'%';$('st2').textContent=label+'… '+done+' / '+total+' requêtes, '+found.length+' résultats bruts.'}};
+  const run=async()=>{while(jobs.length){const [src,q,fn]=jobs.shift();try{const r=await fn();r.forEach(x=>x.via=q);found.push(...r);counts[src]=(counts[src]||0)+r.length}catch(e){errs.push(src);lastErr=src+' : '+(e&&e.message||e)}done++;if($(barId))$(barId).style.width=(100*done/total)+'%';$(stId).textContent=label+'… '+done+' / '+total+' requêtes, '+found.length+' résultats bruts.'}};
   await Promise.all([run(),run(),run()]);
   return total;
 }
@@ -663,7 +682,7 @@ $('btnEval').addEventListener('click',async()=>{
 
 Titre du mémoire : ${$('title').value}
 Problématique : ${$('prob').value}
-${S.angles.length?'Axes envisagés : '+S.angles.join(' ; '):''}
+${axesLine()}
 ${impLine()}
 
 Pour chaque référence ci-dessous, juge sa pertinence au regard de la problématique, en t'appuyant uniquement sur le titre et le résumé fournis. Sans résumé, reste prudent : verdict "survoler" au mieux, et dis-le. Tiens compte de l'importance des concepts : un texte qui n'aborde aucun concept essentiel est au mieux à survoler, sauf s'il apporte un cadre théorique directement utile ; un texte qui croise plusieurs concepts essentiels ou importants mérite une note élevée.
@@ -701,8 +720,9 @@ $('btnPlan').addEventListener('click',async()=>{
   const p=`Tu aides un étudiant de Master 2 en sciences de l'information et de la communication.
 Titre : ${$('title').value}
 Problématique : ${$('prob').value}
+${axesLine()}
 ${impLine()}
-À partir des seules références ci-dessous (déjà jugées pertinentes), propose un plan d'état de l'art en 3 à 5 parties. Pour chaque partie : un titre qui énonce une idée, 2 ou 3 phrases sur ce que la partie établit, et les références à mobiliser au format (Nom, année). Termine par une partie « Angles morts » : ce que ces références ne couvrent pas et qu'il faudrait chercher, avec 3 à 5 requêtes suggérées.
+À partir des seules références ci-dessous (organise de préférence le plan selon ces axes s'ils tiennent) (déjà jugées pertinentes), propose un plan d'état de l'art en 3 à 5 parties. Pour chaque partie : un titre qui énonce une idée, 2 ou 3 phrases sur ce que la partie établit, et les références à mobiliser au format (Nom, année). Termine par une partie « Angles morts » : ce que ces références ne couvrent pas et qu'il faudrait chercher, avec 3 à 5 requêtes suggérées.
 N'ajoute aucune référence absente de la liste. Réponds en Markdown simple : titres ###, listes à tirets, gras avec **.
 
 Références :
@@ -761,7 +781,7 @@ async function selfTest(){
 }
 
 /* ================= Memoire : données du mémoire ================= */
-const rowToItem=r=>({id:r.id,key:r.key,title:r.title,authors:r.authors||[],year:r.year,venue:r.venue||'',abstract:r.abstract||'',url:r.url||'',doi:r.doi||'',srcs:r.sources||[],via:r.via||'',cited:r.cited,pre:+r.pre_score||0,hits:1,status:r.student_status,note:r.student_note||''});
+const rowToItem=r=>({axes:r.axis_ids||[],id:r.id,key:r.key,title:r.title,authors:r.authors||[],year:r.year,venue:r.venue||'',abstract:r.abstract||'',url:r.url||'',doi:r.doi||'',srcs:r.sources||[],via:r.via||'',cited:r.cited,pre:+r.pre_score||0,hits:1,status:r.student_status,note:r.student_note||''});
 const rowToEv=r=>r.ai_verdict?{verdict:r.ai_verdict,score:r.ai_score,resume:r.ai_resume,apport:r.ai_apport,axe:r.ai_axe,auto:r.ai_auto}:null;
 async function loadRefs(){
   const all=[];for(let from=0;;from+=1000){const {data,error}=await sb.from('refs').select('*').eq('memoire_id',MEM.id).order('pre_score',{ascending:false}).range(from,from+999);if(error)throw error;all.push(...data);if(data.length<1000)break}
@@ -785,8 +805,9 @@ async function autoClassify(){
 async function saveEval(list,model){
   if(!list.length)return;
   const rows=list.map(x=>{const e=S.ev[x.id];const v=['lire','survoler','ecarter'].includes(e.verdict)?e.verdict:'survoler';e.verdict=v;
-    return {...refRow(x),ai_verdict:v,ai_score:Math.max(0,Math.min(100,Math.round(+e.score||0))),ai_resume:String(e.resume||'').slice(0,2000),ai_apport:String(e.apport||'').slice(0,2000),ai_axe:String(e.axe||'').slice(0,300),ai_model:model,ai_auto:false}});
-  const {error}=await sb.from('refs').upsert(rows,{onConflict:'id'});if(error)$('st3').innerHTML='<span class="err">Enregistrement de l\'évaluation impossible : '+esc(error.message)+'</span>';
+    const ax=axisIdFor(e.axe);if(ax&&!(x.axes||[]).includes(ax))x.axes=[...(x.axes||[]),ax];
+    return {...refRow(x),ai_verdict:v,ai_score:Math.max(0,Math.min(100,Math.round(+e.score||0))),ai_resume:String(e.resume||'').slice(0,2000),ai_apport:String(e.apport||'').slice(0,2000),ai_axe:String(e.axe||'').slice(0,300),ai_model:model,ai_auto:false,axis_ids:x.axes||[]}});
+  const {error}=await sb.from('refs').upsert(rows,{onConflict:'id'});renderAxes();if(error)$('st3').innerHTML='<span class="err">Enregistrement de l\'évaluation impossible : '+esc(error.message)+'</span>';
 }
 document.addEventListener('change',async e=>{
   const st=e.target.dataset&&e.target.dataset.st,nt=e.target.dataset&&e.target.dataset.nt;
@@ -794,7 +815,7 @@ document.addEventListener('change',async e=>{
   const patch=st?{student_status:e.target.value}:{student_note:e.target.value.slice(0,4000)};
   if(st)it.status=e.target.value;else it.note=e.target.value;
   const {error}=await sb.from('refs').update(patch).eq('id',id);setSaved(error?'Erreur : '+error.message:'Enregistré');
-  if(st&&!error)logAct('status',{ref:id,status:e.target.value});
+  if(st&&!error){logAct('status',{ref:id,status:e.target.value});renderAxes()}
 });
 
 /* ---------- versions, jalons, commentaires (côté étudiant) ---------- */
@@ -838,15 +859,132 @@ async function loadAtelier(){
   $('title').value=m.title||'';$('prob').value=m.problematique||'';
   const ws=m.workspace||{};WSK.forEach(k=>{if(ws[k]!=null&&ws[k]!=='')$(k).value=ws[k]});
   if(!$('mode').value)$('mode').value='claude';
-  S.kwFr=ws.kwFr||[];S.kwEn=ws.kwEn||[];S.angles=ws.angles||[];S.sugAuthors=ws.sugAuthors||[];S.plan=m.plan_draft||'';
+  S.kwFr=ws.kwFr||[];S.kwEn=ws.kwEn||[];S.angles=ws.angles||[];S.sugAuthors=ws.sugAuthors||[];S.axes=ws.axes||[];S.plan=m.plan_draft||'';
   qEdited=!!(ws.qFr||ws.qEn);
   $('nameRow').hidden=!!ME.full_name;
   await loadRefs();
-  if(S.kwFr.length||S.kwEn.length){renderKw();$('s2').classList.remove('off')}
+  if(S.kwFr.length||S.kwEn.length){renderKw();$('s2').classList.remove('off');$('sAx').classList.remove('off')}
+  if((S.axes||[]).length)$('sAx').classList.remove('off');
   if(S.items.length)$('s3').classList.remove('off');
-  render();syncMode();loadCost();loadHistory();setSaved('');
+  render();renderAxes();syncMode();loadCost();loadHistory();setSaved('');
 }
 $('btnName').addEventListener('click',async()=>{const v=$('myName').value.trim();if(!v)return;const {error}=await sb.from('profiles').update({full_name:v}).eq('id',ME.id);if(!error){ME.full_name=v;$('nameRow').hidden=true;$('meName').textContent=v}});
+
+/* ================= Axes de l'état de l'art ================= */
+const newAxId=()=>'ax'+Math.random().toString(36).slice(2,9);
+function axesLine(){const A=(S.axes||[]).filter(a=>a.titre);if(!A.length)return S.angles&&S.angles.length?'Axes envisagés : '+S.angles.join(' ; '):'';
+  return 'Axes de l\'état de l\'art (pour « axe », reprends exactement l\'un de ces intitulés, ou laisse vide) :\n'+A.map((a,i)=>(i+1)+'. '+a.titre+(a.question?' - '+a.question:'')).join('\n')}
+function axisIdFor(name){if(!name)return null;const n=nrm(String(name)).replace(/^\d+[.)]\s*/,'');const A=S.axes||[];
+  const hit=A.find(a=>nrm(a.titre||'')===n)||A.find(a=>{const t=nrm(a.titre||'');return t&&(t.includes(n)||n.includes(t))});return hit?hit.id:null}
+function axesFromAngles(){if((S.axes||[]).length||!(S.angles||[]).length)return;S.axes=S.angles.map(t=>({id:newAxId(),titre:t,question:'',concepts:[],requetes_fr:[],requetes_en:[],reperes:[],angle_mort:''}))}
+function axisCov(a){const R=S.items.filter(x=>(x.axes||[]).includes(a.id));return {n:R.length,lu:R.filter(x=>x.status==='lu'||x.status==='retenu').length,ret:R.filter(x=>x.status==='retenu').length}}
+function renderAxes(){
+  const el=$('axes');if(!el)return;const A=S.axes||[];
+  if(!A.length){el.innerHTML='<p class="note">Aucun axe pour l\'instant. Les axes proposés avec les mots-clés apparaissent ici ; vous pouvez aussi en ajouter.</p>';return}
+  el.innerHTML=A.map((a,i)=>{const c=axisCov(a);const reps=a.reperes||[];
+    return `<article class="axis" data-axi="${i}">
+<input class="ttl" data-af="titre" value="${esc(a.titre||'')}" placeholder="Intitulé de l'axe" aria-label="Intitulé de l'axe">
+<label>Question directrice</label><textarea data-af="question" rows="2" placeholder="Ce que cet axe doit établir pour votre problématique">${esc(a.question||'')}</textarea>
+<div class="cov"><span><b>${c.n}</b>références trouvées</span><span><b>${c.lu}</b>lues</span><span class="${c.ret<3?'weak':''}"><b>${c.ret}</b>retenues${c.ret<3?' (axe encore fragile)':''}</span></div>
+<div class="grid2"><div><label>Concepts (un par ligne : français / anglais)</label><textarea data-af="concepts" rows="4">${esc((a.concepts||[]).map(k=>(k.poids===3?'★★ ':k.poids===2?'★ ':'')+k.fr+(k.en?' / '+k.en:'')).join('\n'))}</textarea></div>
+<div><label>Requêtes de l'axe (une par ligne ; anglais après la ligne « EN: »)</label><textarea data-af="requetes" rows="4">${esc([...(a.requetes_fr||[]),...((a.requetes_en||[]).length?['EN:',...a.requetes_en]:[])].join('\n'))}</textarea></div></div>
+<h3 style="margin-top:12px">Repères bibliographiques</h3>
+${reps.length?reps.map(r=>{const u=safeUrl(r.url);return `<div class="rep ${r.found===true?'ok':r.found===false?'ko':'wait'}">${esc(r.auteurs||'')}${r.annee?' ('+esc(r.annee)+')':''}, ${u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(r.titre||'')}</a>`:esc(r.titre||'')}${r.found===false?' <span class="note">non trouvé dans OpenAlex ni HAL : à vérifier, peut-être inexact</span>':r.found===true?' <span class="note">vérifié ('+esc(r.src||'')+')</span>':''}</div>`}).join(''):'<p class="note">Aucun repère : « Proposer des fiches d\'axes » en suggère, vérifiés automatiquement.</p>'}
+${a.angle_mort?`<p class="note"><b>Angle mort probable :</b> ${esc(a.angle_mort)}</p>`:''}
+<div class="row" style="margin-top:10px"><button class="small main" data-aa="search">Chercher pour cet axe</button><button class="small" data-aa="verify">Vérifier les repères</button><button class="small" data-aa="del">Supprimer l'axe</button><span class="status" id="stAx${i}"></span></div>
+</article>`}).join('');
+}
+function parseConcepts(t){return t.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const w=l.startsWith('★★')?3:l.startsWith('★')?2:1;const [fr,en]=l.replace(/^★+\s*/,'').split(/\s*\/\s*/);return {fr:fr||'',en:en||'',poids:w}})}
+function parseReq(t){const L=t.split('\n').map(l=>l.trim()).filter(Boolean);const k=L.findIndex(l=>/^EN:?$/i.test(l));return k<0?{fr:L,en:[]}:{fr:L.slice(0,k),en:L.slice(k+1)}}
+document.addEventListener('change',e=>{const f=e.target.dataset&&e.target.dataset.af;if(!f)return;const card=e.target.closest('[data-axi]');const a=S.axes[+card.dataset.axi];if(!a)return;
+  if(f==='concepts')a.concepts=parseConcepts(e.target.value);else if(f==='requetes'){const r=parseReq(e.target.value);a.requetes_fr=r.fr;a.requetes_en=r.en}else a[f]=e.target.value;saveAll()});
+document.addEventListener('click',async e=>{const act=e.target.dataset&&e.target.dataset.aa;if(!act)return;const card=e.target.closest('[data-axi]');const i=+card.dataset.axi;const a=S.axes[i];if(!a)return;
+  if(act==='del'){if(e.target.dataset.armed!=='1'){e.target.dataset.armed='1';e.target.textContent='Confirmer la suppression';setTimeout(()=>{if(e.target.isConnected){e.target.dataset.armed='';e.target.textContent='Supprimer l\'axe'}},4000);return}
+    S.axes.splice(i,1);renderAxes();saveAll();return}
+  if(act==='verify'){e.target.disabled=true;await verifyReperes(a,'stAx'+i);renderAxes();saveAll();return}
+  if(act==='search'){e.target.disabled=true;await searchAxis(a,'stAx'+i);e.target.disabled=false}
+});
+$('btnAxAdd').addEventListener('click',()=>{S.axes=S.axes||[];S.axes.push({id:newAxId(),titre:'',question:'',concepts:[],requetes_fr:[],requetes_en:[],reperes:[],angle_mort:''});renderAxes();saveAll();const t=document.querySelectorAll('#axes .ttl');if(t.length)t[t.length-1].focus()});
+
+/* vérification des repères : OpenAlex puis HAL, par titre */
+async function verifyReperes(a,stId){
+  const R=a.reperes||[];let ok=0;
+  for(const [k,r] of R.entries()){
+    if($(stId))$(stId).textContent='Vérification '+(k+1)+' / '+R.length+'…';
+    const t=nrm(r.titre||'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();if(!t){r.found=false;continue}
+    const sur=nrm(String(r.auteurs||'').split(/[,&;]| et | and /)[0]||'').split(' ').filter(Boolean).pop()||'';
+    const close=(title,auth)=>{const x=nrm(title||'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();const words=t.split(' ').filter(w=>w.length>3);const hits=words.filter(w=>x.includes(w)).length;return words.length&&hits/words.length>=0.7&&(!sur||nrm(auth||'').includes(sur))};
+    r.found=false;
+    try{const d=await getJSON('https://api.openalex.org/works?per-page=5&search='+encodeURIComponent(r.titre)+'&select=id,doi,title,publication_year,authorships'+mail());
+      const w=(d.results||[]).find(x=>close(x.title,(x.authorships||[]).map(y=>y.author.display_name).join(' ')));
+      if(w){r.found=true;r.src='OpenAlex';r.url=w.doi||w.id;if(!r.annee&&w.publication_year)r.annee=w.publication_year}}catch(e){}
+    if(!r.found){try{const d=await getJSON('https://api.archives-ouvertes.fr/search/?wt=json&rows=5&fl=title_s,authFullName_s,uri_s,producedDateY_i&q='+encodeURIComponent('title_t:('+t+')'));
+      const w=(d.response.docs||[]).find(x=>close((x.title_s||[])[0],(x.authFullName_s||[]).join(' ')));if(w){r.found=true;r.src='HAL';r.url=w.uri_s}}catch(e){}}
+    if(r.found)ok++;
+  }
+  if($(stId))$(stId).textContent=R.length?ok+' repère(s) vérifié(s) sur '+R.length+'.':'';
+}
+
+/* recherche propre à un axe ; les références trouvées sont rattachées à l'axe */
+async function searchAxis(a,stId){
+  const fr=(a.requetes_fr||[]).length?a.requetes_fr:buildQueries((a.concepts||[]).map(k=>({t:k.fr,w:k.poids})));
+  const en=(a.requetes_en||[]).length?a.requetes_en:buildQueries((a.concepts||[]).filter(k=>k.en).map(k=>({t:k.en,w:k.poids})));
+  if(!fr.length&&!en.length){$(stId).textContent='Ajoutez des concepts ou des requêtes à cet axe.';return}
+  const kwOr=(a.concepts||[]).slice(0,6).map(k=>'"'+k.fr.replace(/"/g,'')+'"').join(' OR ')||'*';
+  const found=[],errs=[],counts={};
+  await runJobs(fr,en,[],kwOr,found,errs,counts,'Recherche pour l\'axe',stId,null);
+  let items=dedupe(found);$(stId).textContent='Résumés et enregistrement…';await enrichAbstracts(items);
+  items.forEach(it=>{it.pre=kwScore(it)+it.hits});
+  const keys=new Set(items.map(it=>(it.doi||normT(it.title)).slice(0,300)));
+  try{await persistRefs(items)}catch(e){$(stId).innerHTML='<span class="err">'+esc(e.message)+'</span>';return}
+  const rows=[];for(const it of S.items){if(keys.has(it.key)&&!(it.axes||[]).includes(a.id)){it.axes=[...(it.axes||[]),a.id];rows.push({...refRow(it),axis_ids:it.axes})}}
+  for(let i=0;i<rows.length;i+=200)await sb.from('refs').upsert(rows.slice(i,i+200),{onConflict:'id'});
+  if(!aiOn())await autoClassify();
+  logAct('search',{total:items.length,axe:a.titre});
+  $('s3').classList.remove('off');render();renderAxes();
+  const st=document.getElementById(stId);if(st)st.textContent=items.length+' références trouvées pour cet axe ('+rows.length+' nouvelles dans l\'axe). Triez-les à l\'étape 4.';
+}
+
+/* fiches d'axes proposées par Claude */
+SCHEMAS.axes=OBJ({axes:ARR(OBJ({titre:STR(),question:STR('question directrice'),concepts:ARR(OBJ({fr:STR(),en:STR(),poids:{type:'integer',enum:[1,2,3]}})),requetes_fr:ARR(STR()),requetes_en:ARR(STR()),
+  reperes:ARR(OBJ({auteurs:STR('noms des auteurs'),annee:{type:'integer'},titre:STR('titre exact du texte')})),angle_mort:STR('ce que la littérature couvre mal pour cet axe')}))});
+$('btnAxEnrich').addEventListener('click',async()=>{
+  if(!aiOn()){$('stAx').textContent='Cette fonction demande l\'assistant Claude (voir Réglages).';return}
+  axesFromAngles();const titles=(S.axes||[]).map(a=>a.titre).filter(Boolean);
+  const b=$('btnAxEnrich');b.disabled=true;$('stAx').textContent='Claude prépare les fiches d\'axes…';
+  const p=`Tu es documentaliste-chercheur et tu aides un étudiant de Master 2 en sciences de l'information et de la communication à structurer l'état de l'art de son mémoire.
+Titre : ${$('title').value}
+Problématique : ${$('prob').value}
+${impLine()}
+${titles.length?'Axes retenus par l\'étudiant (garde ces intitulés, dans cet ordre ; tu peux les préciser légèrement) :\n'+titles.map((t,i)=>(i+1)+'. '+t).join('\n'):'Propose 3 à 5 axes.'}
+
+Pour chaque axe, fournis :
+- une question directrice : ce que l'axe doit établir pour la problématique ;
+- 4 à 6 concepts propres à l'axe, en français et dans la terminologie anglophone effective, avec un poids (3 essentiel, 2 important, 1 complémentaire) ;
+- 2 ou 3 requêtes en français et 2 ou 3 en anglais (expressions entre guillemets, AND / OR en majuscules) ;
+- 3 à 5 repères bibliographiques : textes fondateurs ou incontournables, réels et vérifiables, avec auteurs, année et titre exact ; n'invente rien, préfère en donner moins ;
+- l'angle mort probable de la littérature pour cet axe, en une phrase.
+Rédige en français. N'emploie pas de guillemets droits dans les textes, sauf dans les requêtes.`;
+  try{
+    const d=await llmJSON(p,$('modelBig').value,6000,'kw','axes');
+    const got=d.axes||[];
+    if(!S.axes.length)S.axes=got.map(()=>({id:newAxId()}));
+    got.forEach((g,i)=>{const a=S.axes[i]||(S.axes[i]={id:newAxId()});Object.assign(a,{titre:g.titre||a.titre,question:g.question||'',concepts:g.concepts||[],requetes_fr:g.requetes_fr||[],requetes_en:g.requetes_en||[],reperes:(g.reperes||[]).map(r=>({...r,found:null})),angle_mort:g.angle_mort||''})});
+    renderAxes();saveAll();logAct('axes',{n:got.length});
+    $('stAx').textContent='Vérification des repères dans OpenAlex et HAL…';
+    for(const [i,a] of S.axes.entries()){await verifyReperes(a,'stAx'+i)}
+    renderAxes();saveAll();
+    const tot=S.axes.reduce((n,a)=>n+(a.reperes||[]).length,0),ok=S.axes.reduce((n,a)=>n+(a.reperes||[]).filter(r=>r.found).length,0);
+    $('stAx').textContent=S.axes.length+' fiches d\'axes prêtes. Repères vérifiés : '+ok+' sur '+tot+' (les autres sont signalés « à vérifier »).';
+  }catch(e){$('stAx').innerHTML='<span class="err">'+esc(e.message)+'</span>'}
+  b.disabled=false;
+});
+
+/* menu des rubriques */
+document.querySelectorAll('#secNav [data-go]').forEach(bt=>bt.addEventListener('click',()=>{const t=$(bt.dataset.go);if(t)t.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})}));
+function secSpy(){if($('vAtelier').hidden)return;let cur='s1';for(const id of ['s1','s2','sAx','s3','s4']){const el=$(id);if(el&&!el.classList.contains('off')&&el.getBoundingClientRect().top<170)cur=id}
+  document.querySelectorAll('#secNav button').forEach(b=>b.classList.toggle('on',b.dataset.go===cur))}
+window.addEventListener('scroll',()=>requestAnimationFrame(secSpy),{passive:true});
 
 /* ================= Enseignant ================= */
 async function viewTeacher(arg){
@@ -879,7 +1017,7 @@ async function viewFollow(mid){
   const [{data:m},{data:vs},{data:rs},{data:cs},{data:ms},{data:acts}]=await Promise.all([
     sb.from('memoires').select('*').eq('id',mid).maybeSingle(),
     sb.from('problem_versions').select('*').eq('memoire_id',mid).order('created_at',{ascending:false}),
-    sb.from('refs').select('id,title,authors,year,venue,url,ai_verdict,ai_score,ai_apport,ai_auto,student_status,student_note,sources').eq('memoire_id',mid).order('ai_score',{ascending:false,nullsFirst:false}).limit(1000),
+    sb.from('refs').select('id,title,authors,year,venue,url,ai_verdict,ai_score,ai_apport,ai_auto,student_status,student_note,sources,axis_ids').eq('memoire_id',mid).order('ai_score',{ascending:false,nullsFirst:false}).limit(1000),
     sb.from('comments').select('*').eq('memoire_id',mid).order('created_at'),
     sb.from('milestones').select('*').eq('memoire_id',mid),
     sb.from('activity').select('kind,created_at,detail').eq('memoire_id',mid).order('created_at',{ascending:false}).limit(15)]);
@@ -893,6 +1031,7 @@ async function viewFollow(mid){
   el.innerHTML=`<p><a href="#etudiants">← Retour à la liste</a></p>
 <h1>${esc(who(names[m.student_id]))} <span class="yr">${m.year}-${m.year+1}</span></h1>
 <div class="box"><h3>${esc(m.title||'(sans titre)')}</h3><p>${esc(m.problematique||'Problématique non renseignée.')}</p>${chips?'<div class="chips">'+chips+'</div>':''}</div>
+${(ws.axes||[]).length?`<h2 style="margin-top:24px">Axes de l'état de l'art</h2>`+ws.axes.map(a=>{const R=(rs||[]).filter(r=>(r.axis_ids||[]).includes(a.id));const lu=R.filter(r=>r.student_status==='lu'||r.student_status==='retenu').length,ret=R.filter(r=>r.student_status==='retenu').length;const ok=(a.reperes||[]).filter(x=>x.found===true).length;return `<div class="axis"><h3>${esc(a.titre||'(sans titre)')}</h3>${a.question?`<p>${esc(a.question)}</p>`:''}<div class="cov"><span><b>${R.length}</b>trouvées</span><span><b>${lu}</b>lues</span><span class="${ret<3?'weak':''}"><b>${ret}</b>retenues</span><span><b>${ok}</b>repères vérifiés sur ${(a.reperes||[]).length}</span></div>${a.angle_mort?`<p class="note">Angle mort signalé : ${esc(a.angle_mort)}</p>`:''}</div>`}).join(''):''}
 <h2 style="margin-top:24px">Jalons</h2><div>${Object.entries(MILES).map(([k,l])=>`<label class="mile ${done[k]?'ok':''}"><input type="checkbox" data-mile="${k}"${done[k]?' checked':''}> ${l}${done[k]?' <span class="note">('+esc(who(names[done[k].validated_by]))+', '+esc(fmtD(done[k].validated_at))+')</span>':''}</label>`).join('')}</div>
 <div class="grid2" style="margin-top:24px">
 <div><h2>Commentaires</h2><div id="fCmts"></div><label for="fBody">Votre commentaire</label><textarea id="fBody" rows="4"></textarea>
