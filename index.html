@@ -137,15 +137,18 @@ table.t{width:100%;border-collapse:collapse;font-size:15px;margin-top:12px}.t th
 .claude-bar{margin-top:18px;font-size:15px}#aiState b{font-weight:650}#aiState .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;vertical-align:1px}
 @media(max-width:600px){.step{padding-left:30px;margin-left:12px}.num{left:-15px;width:28px;height:28px;font-size:13px}.grid2{grid-template-columns:minmax(0,1fr)}.card .head{grid-template-columns:minmax(0,1fr)}.stamp{justify-self:start}}
 @media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+.previewBar[hidden]{display:none}
+.previewBar{position:sticky;top:0;z-index:50;background:#fff4d6;border-bottom:1px solid #e8c873;padding:8px 20px;font-size:14px;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap}
 </style>
 </head>
 <body>
 <nav class="top" id="topNav" hidden>
 <a class="brand" href="#atelier"><img src="icon.svg" alt="" width="30" height="30">Memoire</a>
 <span class="links" id="navLinks"></span>
-<span class="me"><span id="saveState" class="note"></span><span id="meName"></span><button class="small" id="btnLogout">Déconnexion</button></span>
+<span class="me"><span id="saveState" class="note"></span><button class="small" id="btnPreview" hidden>Voir comme un étudiant</button><span id="meName"></span><button class="small" id="btnLogout">Déconnexion</button></span>
 </nav>
 
+<div class="previewBar" id="previewBar" hidden>Aperçu étudiant : vous voyez Mon mémoire comme un étudiant le verrait, avec les paramètres actuels. <button class="small" id="btnPreviewOff">Revenir à la vue administrateur</button></div>
 <main class="wrap view" id="vSetup" hidden><h1>Memoire</h1><p class="lead">Configuration manquante : renseignez l'adresse et la clé publique du projet Supabase dans <code>config.js</code>.</p></main>
 
 <main class="wrap view" id="vLogin" hidden>
@@ -307,7 +310,7 @@ async function flush(){
   const {error}=await sb.from('memoires').update({title:$('title').value,problematique:$('prob').value,workspace:ws,plan_draft:S.plan||''}).eq('id',MEM.id);
   setSaved(error?'Erreur d\'enregistrement : '+error.message:'Enregistré');
 }
-function syncMode(){const on=aiOn();const stu=ME&&ME.role==='etudiant';$('btnCost').hidden=stu;if(stu)$('costPanel').hidden=true;
+function syncMode(){const on=aiOn();const stu=ME&&role()==='etudiant';$('btnCost').hidden=stu;if(stu)$('costPanel').hidden=true;
   $('aiState').innerHTML=on?'<span class="dot" style="background:#2e9b57"></span>Assistant Claude : <b>activé</b>'+(BUDGET&&!BUDGET.unlimited&&!stu?' (budget de l\'année : '+usd(BUDGET.spent)+' sur '+usd(BUDGET.limit)+')':''):'<span class="dot" style="background:var(--red)"></span>Assistant Claude : <b>désactivé</b> (mots-clés et tri sans IA)'}
 $('btnCfg').addEventListener('click',()=>{const d=$('settings');d.open=!d.open;if(d.open)d.scrollIntoView({block:'center'})});
 $('mode').addEventListener('change',()=>{syncMode();saveAll()});
@@ -1268,7 +1271,7 @@ $('btnLogout').onclick=async()=>{await sb.auth.signOut();location.hash='';locati
 function navFor(role){const L=[];if(role==='etudiant'||role==='admin')L.push(['atelier','Mon mémoire']);if(role!=='etudiant')L.push(['etudiants',role==='admin'?'Étudiants':'Mes étudiants']);if(role==='admin')L.push(['admin','Administration']);return L}
 async function route(){
   if(!ME||!ME.active)return;
-  const h=location.hash.replace('#','');const L=navFor(ME.role);
+  const h=location.hash.replace('#','');const L=navFor(role());
   let v=h.startsWith('suivi-')?'etudiants':h;if(!L.some(l=>l[0]===v))v=L[0][0];
   $('navLinks').innerHTML=L.map(([k,l])=>`<a href="#${k}" class="${k===v?'on':''}">${l}</a>`).join('');
   if(v==='atelier'){show('vAtelier');if(!MEM)await loadAtelier()}
@@ -1278,14 +1281,19 @@ async function route(){
 window.addEventListener('hashchange',route);
 const SET={fiches_axes_etudiants:false};
 async function loadSettings(){try{const {data}=await sb.from('app_settings').select('key,value');(data||[]).forEach(r=>SET[r.key]=r.value)}catch(e){}}
-const fichesOn=()=>!ME||ME.role!=='etudiant'||SET.fiches_axes_etudiants===true;
+let PREVIEW=false;try{PREVIEW=sessionStorage.getItem('memPreview')==='1'}catch(e){}
+const role=()=>ME&&ME.role==='admin'&&PREVIEW?'etudiant':ME&&ME.role;
+const fichesOn=()=>!ME||role()!=='etudiant'||SET.fiches_axes_etudiants===true;
+function setPreview(on){PREVIEW=on;try{sessionStorage.setItem('memPreview',on?'1':'0')}catch(e){}syncPreview();if(on)location.hash='#atelier';route();if(MEM){renderAxes();updAxBtn()}syncMode()}
+function syncPreview(){const adm=ME&&ME.role==='admin';$('btnPreview').hidden=!adm||PREVIEW;$('previewBar').hidden=!adm||!PREVIEW}
+$('btnPreview').onclick=()=>setPreview(true);$('btnPreviewOff').onclick=()=>setPreview(false);
 let booted=false;
 async function boot(){
   const {data:{session}}=await sb.auth.getSession();
   if(!session){$('topNav').hidden=true;show('vLogin');return}
   const {data:p,error}=await sb.from('profiles').select('*').eq('id',session.user.id).maybeSingle();
   if(error||!p){show('vPending');$('pendEmail').textContent=session.user.email;$('topNav').hidden=false;return}
-  ME=p;await loadSettings();$('topNav').hidden=false;$('meName').textContent=p.full_name||p.email;
+  ME=p;await loadSettings();syncPreview();$('topNav').hidden=false;$('meName').textContent=p.full_name||p.email;
   if(!p.active){$('navLinks').innerHTML='';show('vPending');$('pendEmail').textContent=p.email;return}
   booted=true;route();
 }
