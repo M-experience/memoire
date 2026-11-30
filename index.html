@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Memoire</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,500;7..72,650&family=Public+Sans:wght@400;500;650&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: calme, universitaire, outil de travail pour étudiants de M2 - précis, sans effets.
+IDEA: la fiche de lecture et le tampon de bibliothèque - chaque référence reçoit un tampon « à lire / à survoler / à écarter ».
+PICTURE: l'outil lui-même - quatre étapes et la pile de fiches tamponnées.
+COLOUR and TYPE: papier blanc, encre noire, tampon vermillon pour « à lire », ocre pour « survoler », gris pour « écarter ». Literata + Public Sans.
+LAYOUT: une colonne de 1000px, étapes numérotées par un fil, fiches en liste ; tout s'empile sous 600px.
+*/
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141518);--paper:light-dark(#f4f4f1,#1d1f23);--ink:light-dark(#16181d,#ecebe6);--mute:light-dark(#5d6068,#a3a5ab);--line:light-dark(#dcdcd6,#33363c);--red:light-dark(#d23b22,#ff6b4e);--ochre:light-dark(#a87206,#e6b24a);--grey:light-dark(#8a8d93,#7d8086);--focus:light-dark(#1f5fd1,#7fb0ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Public Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Literata,Georgia,serif;font-weight:650;line-height:1.1;text-wrap:balance;margin:0}
+h1{font-size:clamp(30px,4.4vw,46px)}h2{font-size:24px}h3{font-size:18px;line-height:1.3}
+a{color:inherit}
+.wrap{max-width:1040px;margin:0 auto;padding:clamp(24px,4vw,56px) max(4vw,16px) 80px}
+header p{color:var(--mute);max-width:62ch;margin:12px 0 0}
+.step{position:relative;padding:28px 0 28px 56px;border-left:2px solid var(--line);margin-left:16px}
+.step:last-of-type{border-left-color:transparent}
+.num{position:absolute;left:-18px;top:26px;width:34px;height:34px;border-radius:50%;background:var(--bg);border:2px solid var(--ink);display:grid;place-items:center;font:650 15px "Public Sans",sans-serif}
+.step.off{opacity:.45;pointer-events:none}
+.step .lead{color:var(--mute);margin:6px 0 16px;max-width:66ch}
+label{display:block;font-weight:500;margin:14px 0 6px}
+input[type=text],input[type=password],input[type=number],textarea,select{width:100%;font:16px/1.4 inherit;font-family:inherit;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:6px;padding:10px 12px;min-height:44px}
+textarea{resize:vertical;min-height:96px}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px}
+button{font:500 15px/1 inherit;font-family:inherit;min-height:44px;padding:0 18px;border-radius:6px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+button.main{background:var(--ink);color:var(--bg)}
+button:disabled{opacity:.5;cursor:wait}
+button.small{min-height:34px;padding:0 12px;font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--line);border-radius:999px;padding:6px 8px 6px 12px;font-size:15px;background:var(--bg);cursor:pointer;min-height:36px}
+.chip.on{border-color:var(--ink);background:var(--paper)}
+.chip .w{border:0;background:none;min-height:28px;min-width:28px;padding:0 2px;font-size:15px;color:var(--mute);letter-spacing:-2px}
+.chip.w2{font-weight:650}.chip.w2 .w{color:var(--ochre)}
+.chip.w3{font-weight:650;border-width:2.5px}.chip.w3 .w{color:var(--red)}
+.chip:not(.on){text-decoration:line-through;color:var(--mute)}
+.chip .x{border:0;background:none;min-height:24px;padding:0 4px;font-size:16px;color:var(--mute)}
+.chip small{color:var(--mute)}
+.box{background:var(--paper);border-radius:8px;padding:14px 16px;margin:12px 0}
+.check{display:flex;gap:8px;align-items:center;font-weight:400;margin:6px 0;min-height:32px}
+.check input{width:20px;height:20px}
+.status{font-size:14px;color:var(--mute);margin:10px 0;white-space:pre-line}
+.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin:8px 0}
+.bar i{display:block;height:100%;width:0;background:var(--ink);transition:width .3s}
+details.settings{border:1.5px solid var(--line);border-radius:8px;padding:12px 16px;margin:22px 0 0}
+details.settings summary{cursor:pointer;font-weight:500}
+.note{font-size:14px;color:var(--mute)}
+.tally{display:flex;flex-wrap:wrap;gap:8px 22px;margin:14px 0;font-size:15px}
+.tally b{font:650 26px Literata,serif;margin-right:6px}
+.cards{display:grid;gap:14px;margin-top:12px}
+.card{position:relative;border:1.5px solid var(--line);border-radius:8px;padding:18px 18px 16px;background:var(--bg)}
+.card .meta{font-size:14px;color:var(--mute);margin:4px 0 0}
+.card .src{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
+.tag{font-size:13px;border:1px solid var(--line);border-radius:4px;padding:2px 7px;color:var(--mute)}
+.card .head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:start}
+.stamp{font:650 13px "Public Sans",sans-serif;border:2.5px solid currentColor;border-radius:4px;padding:5px 9px;transform:rotate(-4deg);white-space:nowrap;text-align:center;line-height:1.15}
+.stamp span{display:block;font-size:20px;font-family:Literata,serif}
+.lire .stamp{color:var(--red)}.survoler .stamp{color:var(--ochre)}.ecarter .stamp{color:var(--grey)}.attente .stamp{color:var(--line)}
+.card.lire{border-color:color-mix(in srgb,var(--red) 45%,var(--line))}
+.card.ecarter{opacity:.72}
+.card p{margin:10px 0 0;max-width:72ch}
+.card .k{font-weight:650}
+.card details{margin-top:10px;font-size:15px}
+.card details summary{cursor:pointer;color:var(--mute)}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.filters select{width:auto}
+.plan{background:var(--paper);border-radius:8px;padding:18px 20px;margin-top:18px}
+.plan h3{margin:16px 0 6px}.plan ul{margin:6px 0;padding-left:20px}
+.err{color:var(--red)}
+.top{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding:10px max(4vw,16px);background:var(--bg);border-bottom:1.5px solid var(--line)}
+.top .brand{font:650 22px Literata,serif;text-decoration:none}.top .links{display:flex;flex-wrap:wrap;gap:4px}
+.top .links a{padding:8px 12px;border-radius:6px;text-decoration:none;color:var(--mute)}.top .links a.on{background:var(--paper);color:var(--ink);font-weight:500}
+.top .me{margin-left:auto;display:flex;gap:12px;align-items:center;font-size:14px}
+.login{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:20px}
+.yr{font-size:.5em;color:var(--mute);font-weight:500}
+table.t{width:100%;border-collapse:collapse;font-size:15px;margin-top:12px}.t th,.t td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}.t th{font-weight:650;font-size:14px;color:var(--mute)}
+.t td.n,.t th.n{text-align:right;white-space:nowrap}.t tr.click{cursor:pointer}.t tr.click:hover{background:var(--paper)}
+.hist .v{border-left:3px solid var(--line);padding:6px 0 6px 12px;margin:10px 0}.hist .v>b{font-size:14px;color:var(--mute);font-weight:500}
+.cmt{background:var(--paper);border-radius:8px;padding:10px 12px;margin:8px 0;font-size:15px}.cmt .who{font-size:13px;color:var(--mute)}
+.mile{display:inline-flex;gap:6px;align-items:center;border:1.5px solid var(--line);border-radius:999px;padding:4px 12px;margin:4px 6px 4px 0;font-size:14px}.mile.ok{border-color:#2e9b57;color:#2e9b57;font-weight:650}
+.stat{margin-top:10px;gap:10px}.stat select{width:auto;min-height:36px;padding:4px 8px}.stat input{flex:1;min-height:36px;padding:4px 10px;font-size:15px}
+.minibar{display:inline-block;height:8px;background:var(--line);border-radius:4px;width:90px;vertical-align:middle;overflow:hidden}.minibar i{display:block;height:100%;background:var(--ink)}
+@media(max-width:700px){.login{grid-template-columns:minmax(0,1fr)}.t{font-size:13px}}
+.cost td,.cost th{padding:4px 10px 4px 0;text-align:right;white-space:nowrap}.cost td:first-child,.cost th:first-child{text-align:left}.cost{border-collapse:collapse;font-size:14px;margin:6px 0}
+.claude-bar{margin-top:18px;font-size:15px}#aiState b{font-weight:650}#aiState .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;vertical-align:1px}
+@media(max-width:600px){.step{padding-left:30px;margin-left:12px}.num{left:-15px;width:28px;height:28px;font-size:13px}.grid2{grid-template-columns:minmax(0,1fr)}.card .head{grid-template-columns:minmax(0,1fr)}.stamp{justify-self:start}}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<nav class="top" id="topNav" hidden>
+<a class="brand" href="#atelier">Memoire</a>
+<span class="links" id="navLinks"></span>
+<span class="me"><span id="saveState" class="note"></span><span id="meName"></span><button class="small" id="btnLogout">Déconnexion</button></span>
+</nav>
+
+<main class="wrap view" id="vSetup" hidden><h1>Memoire</h1><p class="lead">Configuration manquante : renseignez l'adresse et la clé publique du projet Supabase dans <code>config.js</code>.</p></main>
+
+<main class="wrap view" id="vLogin" hidden>
+<h1>Memoire</h1>
+<p class="lead">Suivi du mémoire de Master : état de l'art, lectures, plan, échanges avec vos enseignants.</p>
+<div class="login">
+<div class="box"><h3>Étudiants et enseignants de l'EDM</h3><p class="note">Connexion avec votre compte @ecole-edm.fr, sans mot de passe.</p><button class="main" id="btnGoogle">Se connecter avec Google (EDM)</button></div>
+<div class="box"><h3>Autres adresses</h3><p class="note">Sur invitation de l'administrateur.</p>
+<label for="lgEmail">Adresse électronique</label><input type="text" id="lgEmail" autocomplete="email">
+<label for="lgPass">Mot de passe</label><input type="password" id="lgPass" autocomplete="current-password">
+<div class="row" style="margin-top:12px"><button class="main" id="btnLogin">Se connecter</button><button id="btnSignup">Créer mon compte</button></div>
+<div class="row" style="margin-top:8px"><button class="small" id="btnMagic">Recevoir un lien de connexion</button><button class="small" id="btnForgot">Mot de passe oublié</button></div>
+</div></div>
+<div class="box" id="newPass" hidden><h3>Nouveau mot de passe</h3><input type="password" id="np1" autocomplete="new-password"><div class="row" style="margin-top:10px"><button class="main" id="btnNewPass">Enregistrer</button></div></div>
+<p class="status" id="lgSt"></p>
+</main>
+
+<main class="wrap view" id="vPending" hidden>
+<h1>Compte en attente</h1>
+<p class="lead">Votre compte (<span id="pendEmail"></span>) n'est pas encore activé. Les adresses @ecole-edm.fr sont activées automatiquement ; pour une autre adresse, demandez une invitation à l'administrateur (contact@ecole-edm.fr).</p>
+</main>
+
+<main class="wrap view" id="vTeacher" hidden></main>
+<main class="wrap view" id="vAdmin" hidden></main>
+
+<div class="wrap view" id="vAtelier" hidden>
+<header>
+<h1>Mon mémoire <span class="yr" id="memYear"></span></h1>
+<p>Partez d'un titre et d'une problématique. Memoire propose des mots-clés et des requêtes, interroge HAL, Cairn, OpenEdition et la littérature anglophone (OpenAlex), puis indique pour chaque référence si elle mérite d'être lue. Tout est enregistré et visible par vos enseignants.</p>
+<div class="row" id="nameRow" hidden style="margin-top:12px"><label for="myName" style="margin:0">Votre nom</label><input type="text" id="myName" style="max-width:280px"><button class="small" id="btnName">Enregistrer</button></div>
+</header>
+
+<div class="row claude-bar"><span id="aiState"></span><button class="small" id="btnCfg">Réglages</button><button class="small" id="btnCost">Coûts IA : 0,00 $</button></div>
+<div class="box" id="costPanel" hidden></div>
+<div class="box" id="envWarn" hidden style="border:2px solid var(--red);margin-top:20px"></div>
+<section class="step" id="s1">
+<div class="num">1</div>
+<h2>Votre sujet</h2>
+<p class="lead">Soyez précis : la qualité du tri dépend surtout de la problématique.</p>
+<label for="title">Titre provisoire du mémoire</label>
+<input type="text" id="title" placeholder="Ex. : Les outils collaboratifs numériques dans le travail hybride">
+<label for="prob">Problématique</label>
+<textarea id="prob" rows="4" placeholder="Ex. : Comment les équipes projet réorganisent-elles leurs formes de coordination lorsque les outils collaboratifs deviennent le lieu principal du travail ?"></textarea>
+<div class="grid2">
+<div><label for="yearFrom">Publications depuis</label><input type="number" id="yearFrom" value="2000" min="1950" max="2030"></div>
+<div><label for="perQuery">Résultats par requête et par source</label><input type="number" id="perQuery" value="8" min="3" max="25"></div>
+</div>
+<div class="row" style="margin-top:16px"><button class="main" id="btnKw">Proposer des mots-clés</button><button id="btnEx">Remplir avec un exemple</button><button id="btnVersion">Enregistrer cette version</button><button id="btnReset">Effacer concepts et requêtes</button><span class="status" id="st1"></span></div>
+
+<details class="settings" id="settings">
+<summary>Réglages de l'assistant Claude</summary>
+<label for="mode">Mode</label>
+<select id="mode">
+<option value="claude">Avec l'assistant Claude</option>
+<option value="none">Sans IA (tri par mots-clés uniquement)</option>
+</select>
+<div class="grid2">
+<div><label for="modelBig">Modèle pour les mots-clés, les traductions et le plan</label><select id="modelBig"><option value="claude-haiku-5-5">Haiku 5.5 - rapide, très économique</option><option value="claude-sonnet-5-5" selected>Sonnet 5.5 - plus fin, environ 20 fois plus cher</option><option value="claude-opus-5-5">Opus 5.5 - le plus fin, environ 40 fois plus cher</option></select></div>
+<div><label for="modelSmall">Modèle pour le tri des articles</label><select id="modelSmall"><option value="claude-haiku-5-5">Haiku 5.5 - rapide, très économique</option><option value="claude-sonnet-5-5">Sonnet 5.5 - plus fin, environ 20 fois plus cher</option><option value="claude-opus-5-5">Opus 5.5 - le plus fin, environ 40 fois plus cher</option></select></div>
+</div>
+<label for="mailto">Courriel (facultatif, recommandé par OpenAlex et Crossref)</label>
+<input type="text" id="mailto" placeholder="prenom.nom@etablissement.fr">
+</details>
+</section>
+
+<section class="step off" id="s2">
+<div class="num">2</div>
+<h2>Mots-clés, requêtes et auteurs</h2>
+<p class="lead" id="reform">Cliquez sur un mot-clé pour l'activer ou le désactiver. Les requêtes sont modifiables, une par ligne.</p>
+<p class="note">Importance : cliquez sur l'étoile d'un concept. <b>☆</b> normal, <b style="color:var(--ochre)">★</b> important, <b style="color:var(--red)">★★</b> essentiel (doit être présent dans les textes retenus). L'importance oriente les requêtes, le classement et l'avis de Claude.</p>
+<h3>Concepts en français</h3><div class="chips" id="kwFr"></div>
+<div class="row"><input type="text" id="addFr" placeholder="Ajouter un concept" style="max-width:320px"><button class="small" id="btnAddFr">Ajouter</button></div>
+<h3 style="margin-top:18px">Concepts en anglais</h3><div class="chips" id="kwEn"></div>
+<div class="row"><input type="text" id="addEn" placeholder="Add a concept" style="max-width:320px"><button class="small" id="btnAddEn">Ajouter</button><button class="small" id="btnTr">Traduire les concepts français</button><button class="small" id="btnRq">Regénérer les requêtes</button></div>
+<div class="grid2">
+<div><label for="qFr">Requêtes en français (HAL, Cairn, OpenEdition)</label><textarea id="qFr" rows="5"></textarea></div>
+<div><label for="qEn">Requêtes en anglais (OpenAlex, HAL)</label><textarea id="qEn" rows="5"></textarea></div>
+</div>
+<label for="authors">Auteurs à suivre (un par ligne)</label>
+<textarea id="authors" rows="3" placeholder="Ex. : Serge Proulx"></textarea>
+<div id="sugAuthors"></div>
+<div class="box" id="angles" hidden></div>
+<h3 style="margin-top:18px">Sources</h3>
+<div class="row" style="gap:4px 22px">
+<label class="check"><input type="checkbox" id="srcHal" checked> HAL</label>
+<label class="check"><input type="checkbox" id="srcCairn" checked> Cairn</label>
+<label class="check"><input type="checkbox" id="srcOe" checked> OpenEdition</label>
+<label class="check"><input type="checkbox" id="srcOa" checked> OpenAlex (anglophone)</label>
+<label class="check"><input type="checkbox" id="halShs" checked> HAL limité aux SHS</label>
+</div>
+<div class="row" style="margin-top:16px"><button class="main" id="btnSearch">Chercher les sources</button></div>
+<div class="bar"><i id="bar2"></i></div>
+<div class="status" id="st2"></div>
+</section>
+
+<section class="step off" id="s3">
+<div class="num">3</div>
+<h2>Tri au regard de la problématique</h2>
+<p class="lead">Claude lit le résumé de chaque référence et dit s'il faut la lire. Les références sans résumé sont jugées sur le titre, avec prudence.</p>
+<div class="row"><label for="nEval" style="margin:0">Nombre de références à évaluer</label><input type="number" id="nEval" value="40" min="5" max="200" style="width:110px"><button class="main" id="btnEval">Évaluer</button><button id="btnPlan">Proposer un plan d'état de l'art</button></div>
+<div class="bar"><i id="bar3"></i></div>
+<div class="status" id="st3"></div>
+<div class="tally" id="tally"></div>
+<div class="filters">
+<select id="fVerdict" aria-label="Filtrer par avis"><option value="">Tous les avis</option><option value="lire">À lire</option><option value="survoler">À survoler</option><option value="ecarter">À écarter</option><option value="attente">Non évalués</option></select>
+<select id="fSrc" aria-label="Filtrer par source"><option value="">Toutes les sources</option><option>HAL</option><option>Cairn</option><option>OpenEdition</option><option>OpenAlex</option></select>
+<select id="fSort" aria-label="Trier"><option value="score">Par pertinence</option><option value="year">Par année</option><option value="cited">Par citations</option></select>
+<button class="small" id="btnCopy">Copier la bibliographie</button>
+<button class="small" id="btnMd">Télécharger la synthèse (.md)</button>
+</div>
+<div id="plan"></div>
+<div class="cards" id="cards"></div>
+</section>
+
+<section class="step" id="s4">
+<div class="num">4</div>
+<h2>Suivi et échanges</h2>
+<p class="lead" id="teachersLine"></p>
+<div class="grid2">
+<div><h3>Versions de la problématique</h3><div id="versions" class="hist"></div></div>
+<div><h3>Jalons</h3><div id="miles"></div><h3 style="margin-top:18px">Commentaires</h3><div id="comments"></div>
+<label for="cmtBody">Écrire à vos enseignants</label><textarea id="cmtBody" rows="3"></textarea><div class="row" style="margin-top:8px"><button class="small" id="btnCmt">Envoyer</button></div></div>
+</div>
+</section>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeUrl=u=>/^https:\/\//.test(u||'')?u:'';
+const S={kwFr:[],kwEn:[],angles:[],items:[],ev:{},plan:''};
+const CONF=window.MEMOIRE_CONFIG||{};
+const sb=(window.supabase&&CONF.url&&CONF.key)?window.supabase.createClient(CONF.url,CONF.key):null;
+let ME=null,MEM=null,BUDGET=null;
+const WSK=['mode','modelBig','modelSmall','mailto','yearFrom','perQuery','qFr','qEn','authors'];
+const acadYear=()=>{const d=new Date();return d.getMonth()>=8?d.getFullYear():d.getFullYear()-1};
+const yearStartISO=()=>new Date(Date.UTC(acadYear(),8,1)).toISOString();
+
+/* ---------- sauvegarde dans la base (différée) ---------- */
+let saveT=null;
+function setSaved(t){$('saveState').textContent=t}
+function saveAll(){if(!MEM)return;clearTimeout(saveT);setSaved('Enregistrement…');saveT=setTimeout(flush,700)}
+async function flush(){
+  if(!MEM)return;const ws={};WSK.forEach(k=>ws[k]=$(k).value);
+  Object.assign(ws,{kwFr:S.kwFr,kwEn:S.kwEn,angles:S.angles,sugAuthors:S.sugAuthors||[]});
+  const {error}=await sb.from('memoires').update({title:$('title').value,problematique:$('prob').value,workspace:ws,plan_draft:S.plan||''}).eq('id',MEM.id);
+  setSaved(error?'Erreur d\'enregistrement : '+error.message:'Enregistré');
+}
+function syncMode(){const on=aiOn();
+  $('aiState').innerHTML=on?'<span class="dot" style="background:#2e9b57"></span>Assistant Claude : <b>activé</b>'+(BUDGET&&!BUDGET.unlimited?' (budget de l\'année : '+usd(BUDGET.spent)+' sur '+usd(BUDGET.limit)+')':''):'<span class="dot" style="background:var(--red)"></span>Assistant Claude : <b>désactivé</b> (mots-clés et tri sans IA)'}
+$('btnCfg').addEventListener('click',()=>{const d=$('settings');d.open=!d.open;if(d.open)d.scrollIntoView({block:'center'})});
+$('mode').addEventListener('change',()=>{syncMode();saveAll()});
+WSK.forEach(k=>$(k).addEventListener('change',saveAll));
+['title','prob'].forEach(k=>$(k).addEventListener('input',saveAll));
+['qFr','qEn'].forEach(k=>$(k).addEventListener('input',()=>{qEdited=true}));
+async function logAct(kind,detail){if(MEM)await sb.from('activity').insert({memoire_id:MEM.id,actor_id:ME.id,kind,detail:detail||{}})}
+
+/* ---------- appel à Claude ---------- */
+/* ---------- suivi des coûts (tarifs API en $ par million de jetons, novembre 2026) ---------- */
+const PRICE={'claude-haiku-5-5':[0.10,0.50],'claude-sonnet-5-5':[2,10],'claude-opus-5-5':[4,20]};
+const MNAME={'claude-haiku-5-5':'Haiku 5.5','claude-sonnet-5-5':'Sonnet 5.5','claude-opus-5-5':'Opus 5.5'};
+const TASKS={kw:'Mots-clés',tr:'Traductions',ev:'Tri des articles',plan:'Plan'};
+const usd=x=>{const d=x===0?2:x<0.01?4:x<0.1?3:2;return x.toLocaleString('fr-FR',{minimumFractionDigits:d,maximumFractionDigits:d})+' $'};
+function costOf(m,i,o){const p=PRICE[m]||PRICE['claude-sonnet-5-5'];const big=m==='claude-haiku-5-5'&&i>100000?5:1;return (i*p[0]+o*p[1])*big/1e6}
+async function loadCost(){if(!ME)return;const {data}=await sb.from('ai_usage').select('task,model,input_tokens,output_tokens,cost_usd').eq('user_id',ME.id).gte('created_at',yearStartISO()).limit(5000);
+  const C={};for(const r of data||[]){const k=r.task+'|'+r.model;const c=C[k]||(C[k]={i:0,o:0,n:0,refs:0,usd:0});c.i+=r.input_tokens;c.o+=r.output_tokens;c.n++;c.usd+=+r.cost_usd;if(r.task==='ev')c.refs+=8}
+  S.cost=C;const spent=Object.values(C).reduce((a,c)=>a+c.usd,0);BUDGET={spent,limit:+ME.ai_budget_usd,unlimited:ME.role==='admin'};renderCost();syncMode()}
+function renderCost(){const C=S.cost||{};let tot=0;const rows=Object.entries(C).map(([k,r])=>{const [t,m]=k.split('|');const c=r.usd!=null?r.usd:costOf(m,r.i,r.o);tot+=c;return `<tr><td>${esc(TASKS[t]||t)}</td><td>${esc(MNAME[m]||m)}</td><td>${r.n}</td><td>${r.i.toLocaleString('fr-FR')}</td><td>${r.o.toLocaleString('fr-FR')}</td><td>${usd(c)}</td></tr>`});
+  $('btnCost').textContent='Coûts IA : '+usd(tot);
+  const ev=Object.entries(C).filter(([k])=>k.startsWith('ev|'));const refs=ev.reduce((a,[,r])=>a+r.refs,0);
+  const ai=refs?ev.reduce((a,[,r])=>a+r.i,0)/refs:900,ao=refs?ev.reduce((a,[,r])=>a+r.o,0)/refs:180;
+  const est=m=>usd(costOf(m,ai*40,ao*40));
+  $('costPanel').innerHTML=`<b>Coûts de l'assistant Claude</b> <span class="note">(estimation à partir des jetons facturés, tarifs publics de l'API)</span>
+  ${rows.length?`<div class="scroll"><table class="cost"><tr><th>Tâche</th><th>Modèle</th><th>Appels</th><th>Jetons entrée</th><th>Jetons sortie</th><th>Coût</th></tr>${rows.join('')}<tr><th>Total</th><th></th><th></th><th></th><th></th><th>${usd(tot)}</th></tr></table></div>`:'<p class="note">Aucun appel à Claude pour l\'instant.</p>'}
+  <p class="note">Pour trier 40 références${refs?' (d\'après vos évaluations)':' (estimation)'} : Haiku 5.5 ≈ ${est('claude-haiku-5-5')}, Sonnet 5.5 ≈ ${est('claude-sonnet-5-5')}, Opus 5.5 ≈ ${est('claude-opus-5-5')}.</p>
+  <p class="note">Coûts de l'année universitaire en cours. ${BUDGET&&!BUDGET.unlimited?'Budget : '+usd(BUDGET.limit)+' ; pour davantage, demandez à l\'administrateur.':''}</p>`;
+}
+$('btnCost').addEventListener('click',()=>{const p=$('costPanel');p.hidden=!p.hidden;renderCost()});
+
+async function llm(prompt,model,max=2500,task='kw'){
+  const {data,error}=await sb.functions.invoke('claude',{body:{model,max_tokens:max,messages:[{role:'user',content:prompt}],task,memoire_id:MEM&&MEM.id}});
+  if(error){let msg=error.message;try{const j=await error.context.json();msg=(j.error&&j.error.message)||msg}catch(e){}throw new Error(msg)}
+  if(data&&data.budget)BUDGET=data.budget;loadCost();
+  return ((data&&data.content)||[]).filter(b=>b.type==='text').map(b=>b.text).join('');
+}
+function parseJSON(t){
+  t=String(t||'').replace(/```(?:json)?/gi,'');
+  const a=t.indexOf('['),o=t.indexOf('{');const st=(a>-1&&(o<0||a<o))?a:o;const e=Math.max(t.lastIndexOf(']'),t.lastIndexOf('}'));
+  const body=t.slice(st,e+1);
+  try{return JSON.parse(body)}catch(e1){}
+  // réparation : guillemets droits non échappés à l'intérieur des textes, virgules finales
+  const fix=x=>{let o='',inS=false;for(let i=0;i<x.length;i++){const c=x[i];
+      if(!inS){if(c==='"')inS=true;o+=c;continue}
+      if(c==='\\'){o+=c+(x[i+1]||'');i++;continue}
+      if(c==='"'){const rest=x.slice(i+1);if(/^\s*([}\]:]|,\s*["{\[\d\-tfn\]}]|$)/.test(rest)){inS=false;o+=c}else o+='\\"';continue}
+      if(c==='\n'){o+='\\n';continue}
+      o+=c}
+    return o.replace(/,\s*([\]}])/g,'$1')};
+  try{return JSON.parse(fix(body))}catch(e2){}
+  // dernier recours : récupérer objet par objet
+  if(t.trim().startsWith('[')||a===st){const out=[];let depth=0,inS=false,esc=false,start=-1;
+    for(let i=st+1;i<t.length;i++){const c=t[i];if(inS){if(esc)esc=false;else if(c==='\\')esc=true;else if(c==='"'){const nx=t.slice(i+1).match(/^\s*([:,}\]])/);if(nx||depth===0)inS=false}continue}
+      if(c==='"'){inS=true;continue}if(c==='{'){if(depth===0)start=i;depth++}else if(c==='}'){depth--;if(depth===0&&start>-1){const chunk=t.slice(start,i+1);try{out.push(JSON.parse(chunk))}catch(e){try{out.push(JSON.parse(fix(chunk)))}catch(e3){}}start=-1}}}
+    if(out.length)return out}
+  throw new Error('Réponse de Claude illisible (JSON mal formé).');
+}
+const aiOn=()=>$('mode').value!=='none';
+const aiNote=()=>'';
+
+/* ---------- traduction sans IA : glossaire du domaine, puis MyMemory ---------- */
+const GLOSS={"sciences de l'information et de la communication":"information and communication sciences","sociologie des usages":"sociology of uses","appropriation":"appropriation","usages":"uses","usage":"use","usager":"user","usagers":"users","utilisateur":"user","utilisateurs":"users","pratiques":"practices","pratique":"practice","travail collaboratif":"collaborative work","travail coopératif":"cooperative work","coopération":"cooperation","collaboration":"collaboration","coordination":"coordination","travail d'articulation":"articulation work","travail hybride":"hybrid work","télétravail":"remote work","travail à distance":"remote work","outils collaboratifs":"collaboration tools","outils numériques":"digital tools","plateformes numériques":"digital platforms","plateforme":"platform","plateformes":"platforms","numérique":"digital","transformation numérique":"digital transformation","transition numérique":"digital transition","réseaux sociaux":"social media","réseaux sociaux numériques":"social network sites","médias sociaux":"social media","médias":"media","médiation":"mediation","médiations":"mediation","médiatisation":"mediatization","dispositif":"apparatus","dispositifs":"devices","dispositif sociotechnique":"sociotechnical system","sociotechnique":"sociotechnical","communication organisationnelle":"organizational communication","communication des organisations":"organizational communication","organisation":"organization","organisations":"organizations","management":"management","innovation":"innovation","innovation ouverte":"open innovation","design":"design","design participatif":"participatory design","conception participative":"participatory design","codesign":"co-design","co-conception":"co-design","design d'interaction":"interaction design","design de service":"service design","design thinking":"design thinking","expérience utilisateur":"user experience","ergonomie":"ergonomics","ergonomie cognitive":"cognitive ergonomics","activité":"activity","théorie de l'activité":"activity theory","interface":"interface","interfaces":"interfaces","interaction homme-machine":"human-computer interaction","interaction humain-machine":"human-computer interaction","intelligence artificielle":"artificial intelligence","ia générative":"generative ai","ia":"artificial intelligence","hybride":"hybrid","hybrides":"hybrid","distance":"distance","présentiel":"face-to-face","mental":"mental","mentale":"mental","collaboratif":"collaborative","collaborative":"collaborative","collaboratifs":"collaborative","coopératif":"cooperative","social":"social","sociale":"social","sociaux":"social","sociales":"social","professionnalité":"professionalism","quotidien":"everyday life","vie quotidienne":"everyday life","agence":"agency","agences":"agencies","professionnel":"professional","professionnelle":"professional","professionnels":"professional","professionnelles":"professional","pratiques professionnelles":"professional practices","numériques":"digital","seniors":"older adults","personnes âgées":"older adults","vieillissement":"ageing","vidéo":"video","vidéos":"videos","vidéos courtes":"short videos","court":"short","courtes":"short","services publics":"public services","service public":"public service","services":"services","service":"service","démarche":"approach","démarches":"approaches","TikTok":"TikTok","YouTube":"YouTube","Instagram":"Instagram","Facebook":"Facebook","LinkedIn":"LinkedIn","Twitter":"Twitter","influenceurs":"influencers","influence":"influence","créateurs de contenu":"content creators","contenus":"content","contenu":"content","étudiants":"students","enseignants":"teachers","salariés":"employees","managers":"managers","cadres":"managers","collaborateurs":"co-workers","clients":"customers","citoyens":"citizens","agents":"agents","patients":"patients","soignants":"caregivers","administration":"public administration","administrations":"public administrations","collectivités":"local authorities","association":"association","associations":"associations","usines":"factories","industrie":"industry","start-up":"start-ups","startups":"start-ups","outils":"tools","outil":"tool","logiciel":"software","logiciels":"software","application":"app","applications":"apps","objets connectés":"connected objects","robot":"robot","robots":"robots","sécurité":"safety","risques":"risks","risque":"risk","prévention":"prevention","conception":"design","concepteurs":"designers","designers":"designers","prototype":"prototype","prototypage":"prototyping","évaluation":"evaluation","accessibilité":"accessibility","handicap":"disability","visuel":"visual","visuelle":"visual","image":"image","images":"images","photographie":"photography","son":"sound","podcast":"podcast","radio":"radio","télévision":"television","presse":"press","lecture":"reading","livre":"book","bibliothèques":"libraries","bibliothèque":"library","archives":"archives","mémoire":"memory","récits":"narratives","storytelling":"storytelling","intelligence artificielle générative":"generative artificial intelligence","grands modèles de langage":"large language models","modèles de langage":"language models","agents conversationnels":"conversational agents","agent conversationnel":"conversational agent","chatbot":"chatbot","ChatGPT":"ChatGPT","automatisation":"automation","rse":"corporate social responsibility","responsabilité sociale des entreprises":"corporate social responsibility","ux":"user experience","ihm":"human-computer interaction","tic":"information and communication technologies","technologies de l'information et de la communication":"information and communication technologies","créativité":"creativity","création":"creation","industries créatives":"creative industries","industries culturelles":"cultural industries","métiers de la communication":"communication professions","communicants":"communication professionals","relations publiques":"public relations","communication publique":"public communication","communication politique":"political communication","désinformation":"disinformation","fausses informations":"fake news","fact-checking":"fact-checking","vérification":"verification","esprit critique":"critical thinking","éducation aux médias":"media literacy","usages numériques":"digital uses","pratiques numériques":"digital practices","pratiques informationnelles":"information practices","recherche d'information":"information seeking","veille":"monitoring","collectif":"collective","collectifs":"collectives","action collective":"collective action","travail collectif":"collective work","prise de décision":"decision making","décision":"decision","prescription":"prescription","acceptabilité":"acceptability","acceptation":"technology acceptance","adoption":"adoption","résistance":"resistance","changement organisationnel":"organizational change","conduite du changement":"change management","qualité de vie au travail":"quality of working life","risques psychosociaux":"psychosocial risks","bien-être":"well-being","charge de travail":"workload","charge mentale":"mental workload","sens du travail":"meaningful work","reconnaissance":"recognition","expertise":"expertise","créatifs":"creatives","algorithmes":"algorithms","algorithme":"algorithm","données":"data","données personnelles":"personal data","données massives":"big data","document":"document","documents":"documents","documentation":"documentation","information":"information","informations":"information","connaissances":"knowledge","gestion des connaissances":"knowledge management","savoirs":"knowledge","apprentissage":"learning","formation":"training","éducation":"education","école":"school","enseignement":"teaching","jeunes":"young people","adolescents":"adolescents","identité":"identity","identités":"identities","genre":"gender","inégalités":"inequalities","fracture numérique":"digital divide","inclusion numérique":"digital inclusion","littératie":"literacy","culture":"culture","culture numérique":"digital culture","patrimoine":"heritage","musée":"museum","musées":"museums","journalisme":"journalism","information-communication":"information and communication","public":"public","publics":"audiences","réception":"reception","audience":"audience","espace public":"public sphere","débat public":"public debate","participation":"participation","démocratie":"democracy","politique":"politics","controverse":"controversy","controverses":"controversies","confiance":"trust","écriture":"writing","écrits":"writings","sémiotique":"semiotics","discours":"discourse","récit":"narrative","marque":"brand","publicité":"advertising","marketing":"marketing","consommation":"consumption","santé":"health","soin":"care","soins":"care","hôpital":"hospital","environnement":"environment","écologie":"ecology","sobriété numérique":"digital sobriety","numérique responsable":"sustainable digital","durabilité":"sustainability","transition écologique":"ecological transition","territoire":"territory","territoires":"territories","ville":"city","mobilité":"mobility","travail":"work","emploi":"employment","métier":"occupation","métiers":"occupations","compétences":"skills","professionnalisation":"professionalization","entreprise":"company","entreprises":"companies","équipes":"teams","équipe":"team","projet":"project","gestion de projet":"project management","réunion":"meeting","réunions":"meetings","visioconférence":"videoconferencing","messagerie":"messaging","messagerie instantanée":"instant messaging","courriel":"email","temporalités":"temporalities","temps":"time","espace":"space","espaces":"spaces","matérialité":"materiality","affordance":"affordance","affordances":"affordances","émotions":"emotions","engagement":"engagement","attention":"attention","surveillance":"surveillance","contrôle":"control","autonomie":"autonomy","pouvoir":"power","régulation":"regulation","normes":"norms","éthique":"ethics","jeu vidéo":"video games","jeux vidéo":"video games","ludification":"gamification","smartphone":"smartphone","mobile":"mobile","internet":"internet","web":"web","en ligne":"online","communauté":"community","communautés":"communities","communautés en ligne":"online communities","communs":"commons","sciences ouvertes":"open science","science ouverte":"open science","recherche":"research","méthodologie":"methodology","ethnographie":"ethnography","enquête":"survey","entretiens":"interviews","observation":"observation"};
+const nrm=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[’]/g,"'");
+const GN=Object.fromEntries(Object.entries(GLOSS).map(([k,v])=>[nrm(k),v]));
+const GKEYS=Object.keys(GN).sort((a,b)=>b.length-a.length);
+function phrasesFrOld(text){const t=' '+nrm(text).replace(/[^a-z' -]/g,' ')+' ';const out=[];for(const k of GKEYS)if(t.includes(' '+k+' ')&&!out.some(o=>nrm(o).includes(k)))out.push(Object.keys(GLOSS).find(x=>nrm(x)===k));return out}
+const wEn=n=>{for(const v of [n,n.replace(/s$/,''),n.replace(/es$/,''),n.replace(/e$/,''),n.replace(/x$/,'')])if(GN[v])return GN[v];return null};
+function wordByWord(t){const parts=nrm(t).split(/\s+/);const de=parts.findIndex(p=>['de','des','du','d'].includes(p));
+  if(de>0){const a=parts.slice(0,de).map(wEn),b=parts.slice(de+1).map(wEn);if([...a,...b].every(Boolean))return b.join(' ')+' '+a.join(' ')}
+  const w=parts.map(wEn);if(!w.every(Boolean))return null;if(w.length===2)return w[1]+' '+w[0];return w.join(' ')}
+async function toEn(terms){
+  const out=[],miss=[];
+  const brand=[];for(const t of terms){const g=GN[nrm(t)]||GLOSS[GSP[nrm(t).replace(/'/g,' ')]]||wordByWord(t);if(g)out.push(g);else if(/^[A-Z]{2,}/.test(t))brand.push(t);else miss.push(t)}out.push(...brand);
+  for(const t of miss.slice(0,12)){
+    try{const m=$('mailto').value.trim();const r=await fetch('https://api.mymemory.translated.net/get?langpair=fr|en&q='+encodeURIComponent(t)+(m?'&de='+encodeURIComponent(m):''));const d=await r.json();const tr=(d.responseData||{}).translatedText||'';
+      if(tr&&!/MYMEMORY|QUERY LENGTH/i.test(tr)&&d.responseStatus==200)out.push(tr.toLowerCase());else{const w=t.split(' ').map(x=>wEn(nrm(x))).filter(Boolean);if(w.length)out.push(w.join(' '))}}catch(e){}
+  }
+  return [...new Set(out)];
+}
+function buildQueries(terms){
+  const L=terms.map(t=>typeof t==='string'?{t,w:1}:t).filter(t=>t&&t.t).sort((a,b)=>(b.w||1)-(a.w||1));
+  const q=t=>'"'+t.t.replace(/"/g,'')+'"';const r=[];if(!L.length)return [];
+  const ess=L.filter(t=>t.w===3),rest=L.filter(t=>t.w!==3);
+  if(ess.length){const base=ess.map(q).join(' AND ');rest.slice(0,5).forEach(t=>r.push(base+' AND '+q(t)));r.push(base);
+    if(ess.length>1)ess.forEach(t=>r.push(q(t)+' AND '+rest.slice(0,2).map(q).join(' OR ')));}
+  else{const [a,...others]=L;others.slice(0,4).forEach(b=>r.push(q(a)+' AND '+q(b)));if(L.length>2)r.push(q(L[1])+' AND '+q(L[2]));L.slice(0,3).forEach(t=>r.push(q(t)));}
+  return [...new Set(r.map(x=>x.replace(/ AND $/,'')))];
+}
+let qEdited=false;
+function autoQueries(){if(qEdited)return;$('qFr').value=buildQueries(S.kwFr.filter(k=>k.on)).join('\n');$('qEn').value=buildQueries(S.kwEn.filter(k=>k.on)).join('\n')}
+
+/* ---------- étape 1 : mots-clés ---------- */
+const STOP=new Set('le la les un une des du de d l et ou en au aux à a dans par pour sur avec sans sous entre comment quels quelles quel quelle quoi ce ces cet cette qui que qu dont leur leurs son sa ses se sont est être font fait il ils elle elles on nous vous plus moins lors lorsque ne pas'.split(' '));
+const GSP=Object.fromEntries(Object.entries(GLOSS).map(([k,v])=>[nrm(k).replace(/'/g,' '),k]));
+const GSPK=Object.keys(GSP).sort((a,b)=>b.split(' ').length-a.split(' ').length||b.length-a.length);
+const GENERIC=new Set('comment mesure maniere manieres facon facons forme formes role roles place enjeu enjeux question questions cadre contexte contextes mise oeuvre effet effets impact impacts analyse analyses etude etudes cas lieu lieux principal principale principaux nouveau nouveaux nouvelle nouvelles certain certains certaines different differents differentes divers diverses ainsi alors aussi afin autour travers partir face quant meme tous toutes tout toute chez tres peut peuvent cette celle celles ceux elles deviennent devient devenir permettent permet lorsque quand leurs notamment particulier general generale aujourd hui actuel actuelle actuels contemporain contemporaine type types niveau niveaux part parts ensemble rapport rapports egard sein travers moment temps lien liens processus logique logiques dynamique dynamiques modalites condition conditions facteurs element elements aspect aspects point points maniere sujet objet objets moyen moyens fois'.split(' '));
+const VERBS=new Set('faire etre avoir permettre devenir comprendre analyser etudier interroger questionner transformer contribuer favoriser articuler mobiliser construire developper produire reorganiser modifier changer utiliser employer accompagner'.split(' '));
+const KEEP_ENT=new Set('agent agents client clients patient patients president accident accidents talent talents parent parents etudiant etudiants enseignant enseignants dirigeant dirigeants participant participants intelligent intelligente'.split(' '));
+function tokensFr(text){
+  return text.replace(/[’]/g,"'").split(/[\s,;:.!?()«»"\[\]/]+/).filter(Boolean).map(raw=>{
+    let w=raw.replace(/^(l|d|qu|n|s|c|j|m|t|jusqu|lorsqu|puisqu)'/i,'');
+    const acro=/^[A-ZÉ]{2,5}s?$/.test(w)||/^.+[A-Z]/.test(w);
+    const n=nrm(w).replace(/[^a-z0-9-]/g,'');
+    const verb=/-(t-)?(elles?|ils?|on|je|tu|nous|vous)$/.test(n)||VERBS.has(n)||(/ent$/.test(n)&&!/ment$/.test(n)&&!KEEP_ENT.has(n)&&n.length>4);
+    const stop=STOP.has(n)||GENERIC.has(n)||verb||(!acro&&n.length<4)||/^\d+$/.test(n);
+    return {w:acro?w:w.toLowerCase(),n,stop,acro};
+  });
+}
+function extractFr(title,prob){
+  const score=new Map();const add=(t,v)=>score.set(t,(score.get(t)||0)+v);
+  for(const [txt,wt] of [[title,2],[prob,1]]){
+    const T=tokensFr(txt);const N=T.map(t=>t.n);
+    // 1. termes du glossaire (expressions d'abord)
+    const used=new Set();
+    for(const k of GSPK){const kw=k.split(' ');for(let i=0;i+kw.length<=N.length;i++){if(kw.every((x,j)=>N[i+j]===x)&&![...Array(kw.length).keys()].some(j=>used.has(i+j))){add(GSP[k],(kw.length>1?4:2)*wt);if(kw.length>1)for(let j=0;j<kw.length;j++)used.add(i+j)}}}
+    // 2. expressions nominales : "A B", "A B C", "A de/des/du/d' B"
+    for(let i=0;i<T.length;i++){
+      if(T[i].stop||used.has(i))continue;
+      if(T[i+1]&&!T[i+1].stop){add(T[i].w+' '+T[i+1].w,3*wt);if(T[i+2]&&!T[i+2].stop)add(T[i].w+' '+T[i+1].w+' '+T[i+2].w,1*wt)}
+      if(T[i+1]&&['de','des','du','d'].includes(T[i+1].n)&&T[i+2]&&!T[i+2].stop)add(T[i].w+' '+T[i+1].w+' '+T[i+2].w,2*wt);
+      add(T[i].w,1*wt);
+    }
+  }
+  let c=[...score.entries()].sort((a,b)=>b[1]-a[1]||b[0].split(' ').length-a[0].split(' ').length).map(x=>x[0]);
+  const out=[];
+  for(const t of c){const n=nrm(t);if(out.some(o=>{const on=nrm(o);return (' '+on+' ').includes(' '+n+' ')||(' '+n+' ').includes(' '+on+' ')}))continue;out.push(t);if(out.length>=10)break}
+  return out.map(t=>t.replace(/\b(ia|rse|ux|ihm|tic|tice)\b/g,m=>m.toUpperCase()));
+}
+function naiveKw(t){const w=t.toLowerCase().replace(/[’']/g,' ').split(/[^a-zàâçéèêëîïôûùüÿœæ-]+/).filter(x=>x.length>3&&!STOP.has(x));return [...new Set(w)].slice(0,10)}
+$('btnKw').addEventListener('click',async()=>{
+  const title=$('title').value.trim(),prob=$('prob').value.trim();
+  if(!title&&!prob){$('st1').textContent='Indiquez au moins un titre ou une problématique.';return}
+  const b=$('btnKw');b.disabled=true;$('st1').textContent=aiOn()?'Claude réfléchit aux mots-clés…':'';
+  await saveVersion('');
+  try{
+    if(!aiOn()){
+      const k=extractFr(title,prob);
+      $('st1').textContent='Traduction des concepts en anglais…';
+      S.kwFr=[];S.kwEn=[];
+      for(const [i,t] of k.entries()){const w=i<2?2:1;const en=(await toEn([t]))[0]||'';S.kwFr.push({t,on:true,w,en});if(en&&!S.kwEn.some(x=>nrm(x.t)===nrm(en)))S.kwEn.push({t:en,on:true,w})}
+      qEdited=false;autoQueries();S.angles=[];S.sugAuthors=[];
+      $('reform').textContent=(aiNote()||'Mode sans IA.')+' Concepts extraits du titre et de la problématique, traduits par un glossaire du domaine. Vérifiez-les et complétez-les avant de chercher.';
+    }else{
+      const p=`Tu es documentaliste-chercheur et tu aides un étudiant de Master 2 en sciences de l'information et de la communication (SIC) à préparer l'état de l'art de son mémoire. Les champs pertinents sont : SIC, sciences de l'information, sociologie des usages, design (dont design d'interaction et design participatif), ergonomie, CSCW et HCI, communication des organisations, médiations numériques.
+
+Titre : ${title}
+Problématique : ${prob}
+
+Produis uniquement un objet JSON, sans texte autour, de la forme :
+{"reformulation":"la problématique reformulée en une phrase plus opératoire",
+"concepts":[{"fr":"concept en français","en":"terme anglais","poids":1}],
+"requetes_fr":["4 à 6 requêtes combinant 2 ou 3 concepts, expressions entre guillemets, opérateurs AND / OR en majuscules ; chaque requête contient au moins un concept essentiel"],
+"requetes_en":["4 à 6 requêtes équivalentes en anglais, même syntaxe"],
+"auteurs":[{"nom":"Prénom Nom","pourquoi":"apport en quelques mots"}],
+"angles":["3 à 5 axes possibles pour organiser l'état de l'art"]}
+Pour les concepts : 8 à 12 ; "fr" tel qu'employé dans la littérature francophone, expression autonome compréhensible hors contexte qui garde ses composantes (« IA générative » et non « générative », « pratiques professionnelles » et non « professionnelles »), sans verbes ni mots génériques comme « formes », « rôle » ou « enjeux » ; "en" tel qu'employé dans la littérature anglophone (pas de traduction mot à mot si le champ emploie un autre terme) ; "poids" 3 = essentiel, au cœur de la problématique (au plus 2 concepts), 2 = important, 1 = complémentaire.
+Pour les auteurs, cite 5 à 10 chercheurs réels et reconnus sur ces questions, francophones et anglophones ; n'invente aucun nom.`;
+      const d=parseJSON(await llm(p,$('modelBig').value,2000));
+      if(!Array.isArray(d.concepts)&&!(d.concepts_en||[]).length)d.concepts_en=await toEn(d.concepts_fr||[]);
+      if(Array.isArray(d.concepts)&&d.concepts.length){
+        S.kwFr=[];S.kwEn=[];
+        for(const c of d.concepts){if(!c||!c.fr)continue;const w=Math.min(3,Math.max(1,+c.poids||1));S.kwFr.push({t:c.fr,on:true,w,en:c.en||''});if(c.en&&!S.kwEn.some(x=>nrm(x.t)===nrm(c.en)))S.kwEn.push({t:c.en,on:true,w})}
+      }else{S.kwFr=(d.concepts_fr||[]).map((t,i)=>({t,on:true,w:1,en:(d.concepts_en||[])[i]||''}));S.kwEn=(d.concepts_en||[]).map(t=>({t,on:true,w:1}))}
+      qEdited=false;
+      if(S.kwFr.some(k=>k.w===3)){const ess=S.kwFr.filter(k=>k.w===3).map(k=>nrm(k.t));d.requetes_fr=(d.requetes_fr||[]).filter(q=>ess.some(e=>nrm(q).includes(e)));const essE=S.kwEn.filter(k=>k.w===3).map(k=>nrm(k.t));d.requetes_en=(d.requetes_en||[]).filter(q=>essE.some(e=>nrm(q).includes(e)))}
+      if((d.requetes_fr||[]).length<2)d.requetes_fr=buildQueries(S.kwFr);if((d.requetes_en||[]).length<2)d.requetes_en=buildQueries(S.kwEn);
+      $('qFr').value=(d.requetes_fr||[]).join('\n');$('qEn').value=(d.requetes_en||[]).join('\n');qEdited=true;
+      S.angles=d.angles||[];S.sugAuthors=d.auteurs||[];
+      $('reform').textContent=d.reformulation?('Problématique reformulée : '+d.reformulation):'';
+    }
+    $('st1').textContent='';renderKw();$('s2').classList.remove('off');saveAll();
+    $('s2').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+  }catch(e){$('st1').innerHTML='<span class="err">'+esc(e.message)+'</span>'}
+  b.disabled=false;
+});
+
+function renderKw(){
+  for(const [lst,el] of [[S.kwFr,'kwFr'],[S.kwEn,'kwEn']]){
+    $(el).innerHTML=lst.map((k,i)=>`<span class="chip ${k.on?'on':''} w${k.w||1}" data-l="${el}" data-i="${i}" role="button" tabindex="0" aria-pressed="${k.on}"><button class="w" data-w="1" aria-label="Importance : ${['normal','important','essentiel'][(k.w||1)-1]}" title="Changer l'importance">${['☆','★','★★'][(k.w||1)-1]}</button>${esc(k.t)}<button class="x" data-del="1" aria-label="Retirer">×</button></span>`).join('')||'<span class="note">Aucun concept.</span>';
+  }
+  const sa=S.sugAuthors||[];
+  $('sugAuthors').innerHTML=sa.length?'<p class="note">Auteurs suggérés par Claude (à vérifier, cliquez pour ajouter) :</p><div class="chips">'+sa.map((a,i)=>`<span class="chip" data-au="${i}" role="button" tabindex="0">${esc(a.nom)} <small>${esc(a.pourquoi)}</small></span>`).join('')+'</div>':'';
+  $('angles').hidden=!S.angles.length;
+  $('angles').innerHTML='<b>Axes possibles</b><ul style="margin:6px 0 0;padding-left:20px">'+S.angles.map(a=>'<li>'+esc(a)+'</li>').join('')+'</ul>';
+}
+document.addEventListener('click',e=>{
+  const c=e.target.closest('.chip');if(!c)return;
+  if(c.dataset.au!=null){const a=S.sugAuthors[+c.dataset.au];const cur=$('authors').value.split('\n').map(x=>x.trim()).filter(Boolean);if(!cur.includes(a.nom))cur.push(a.nom);$('authors').value=cur.join('\n');saveAll();return}
+  const lst=c.dataset.l==='kwFr'?S.kwFr:S.kwEn;const i=+c.dataset.i;
+  const pairOf=k=>lst===S.kwFr?(k.en?S.kwEn.find(x=>nrm(x.t)===nrm(k.en)):null):null;
+  if(e.target.dataset.del){const k=lst[i],o=pairOf(k);lst.splice(i,1);if(o)S.kwEn.splice(S.kwEn.indexOf(o),1);autoQueries()}
+  else if(e.target.closest('[data-w]')){const k=lst[i];k.w=(k.w||1)%3+1;k.on=true;
+    // propager à l'équivalent dans l'autre langue
+    if(lst===S.kwFr&&k.en){const o=S.kwEn.find(x=>nrm(x.t)===nrm(k.en));if(o){o.w=k.w;o.on=true}}
+    if(lst===S.kwEn){const o=S.kwFr.find(x=>x.en&&nrm(x.en)===nrm(k.t));if(o){o.w=k.w;o.on=true}}
+    autoQueries();}
+  else{const k=lst[i];k.on=!k.on;const o=pairOf(k);if(o)o.on=k.on;autoQueries()}
+  renderKw();saveAll();
+});
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('chip')){e.preventDefault();e.target.click()}});
+const addLine=(id,t)=>{const q='"'+t.replace(/"/g,'')+'"';const cur=lines(id);if(!cur.includes(q)){cur.push(q);$(id).value=cur.join('\n')}};
+async function addKw(lst,inp){
+  const v=$(inp).value.trim();if(!v)return;
+  if(lst.some(k=>nrm(k.t)===nrm(v))){$(inp).value='';return}
+  const nk={t:v,on:true,w:1};lst.push(nk);$(inp).value='';
+  const fr=lst===S.kwFr;addLine(fr?'qFr':'qEn',v);renderKw();saveAll();
+  if(!fr)return;
+  const st=$('kwEn');const note=document.createElement('span');note.className='note';note.textContent='Traduction de « '+v+' »…';st.appendChild(note);
+  let en=[];
+  try{if(aiOn())en=parseJSON(await llm('Donne le terme anglais effectivement employé dans la littérature scientifique (sciences de l\'information et de la communication, sociologie des usages, design, ergonomie) pour le concept français suivant : « '+v+' ». Réponds uniquement par un tableau JSON contenant une seule chaîne.',$('modelBig').value,200,'tr'))}catch(e){}
+  if(!en.length||typeof en[0]!=='string')en=await toEn([v]);
+  const t=(en[0]||'').trim();
+  if(t){nk.en=t;if(!S.kwEn.some(k=>nrm(k.t)===nrm(t))){S.kwEn.push({t,on:true,w:nk.w});addLine('qEn',t)}}
+  renderKw();saveAll();
+  if(!t){const n=document.createElement('span');n.className='note';n.textContent='Pas de traduction trouvée pour « '+v+' » : ajoutez le terme anglais à la main.';$('kwEn').appendChild(n)}
+}
+let resetArmed=null;
+$('btnReset').addEventListener('click',()=>{
+  const b=$('btnReset');
+  if(!resetArmed){b.textContent='Confirmer l\'effacement ?';b.classList.add('main');resetArmed=setTimeout(()=>{resetArmed=null;b.textContent='Effacer concepts et requêtes';b.classList.remove('main')},5000);return}
+  clearTimeout(resetArmed);resetArmed=null;b.textContent='Effacer concepts et requêtes';b.classList.remove('main');
+  ['qFr','qEn','authors','addFr','addEn'].forEach(k=>$(k).value='');
+  Object.assign(S,{kwFr:[],kwEn:[],angles:[],sugAuthors:[]});qEdited=false;
+  ['st1','st2','sugAuthors'].forEach(k=>$(k).textContent='');$('angles').hidden=true;
+  renderKw();saveAll();
+  $('st1').textContent='Concepts, requêtes et auteurs effacés. Le titre, la problématique et le corpus sont conservés.';
+});
+$('btnAddFr').addEventListener('click',()=>addKw(S.kwFr,'addFr'));$('btnAddEn').addEventListener('click',()=>addKw(S.kwEn,'addEn'));
+$('addFr').addEventListener('keydown',e=>{if(e.key==='Enter')addKw(S.kwFr,'addFr')});$('addEn').addEventListener('keydown',e=>{if(e.key==='Enter')addKw(S.kwEn,'addEn')});
+
+$('btnTr').addEventListener('click',async()=>{const b=$('btnTr');b.disabled=true;const fr=S.kwFr.filter(k=>k.on).map(k=>k.t);let en=[];
+  try{if(aiOn()){en=parseJSON(await llm('Traduis ces concepts de sciences de l\'information et de la communication par les termes effectivement employés dans la littérature anglophone. Réponds uniquement par un tableau JSON de chaînes, dans le même ordre : '+JSON.stringify(fr),$('modelBig').value,800,'tr'))}else{for(const t of fr)en.push((await toEn([t]))[0]||'')}}catch(e){en=[];for(const t of fr)en.push((await toEn([t]))[0]||'')}
+  const frK=S.kwFr.filter(k=>k.on);
+  en.forEach((t,i)=>{if(!t||typeof t!=='string')return;const f=frK[i];if(f)f.en=t;const ex=S.kwEn.find(x=>nrm(x.t)===nrm(t));if(ex){if(f){ex.w=f.w||1;ex.on=true}}else S.kwEn.push({t,on:true,w:(f&&f.w)||1})});
+  $('qEn').value=buildQueries(S.kwEn.filter(k=>k.on)).join('\n');renderKw();saveAll();b.disabled=false});
+$('btnRq').addEventListener('click',()=>{qEdited=false;autoQueries();saveAll()});
+$('btnEx').addEventListener('click',()=>{$('title').value='Les outils collaboratifs numériques dans le travail hybride';$('prob').value='Comment les équipes projet réorganisent-elles leurs formes de coordination et de coopération lorsque les outils collaboratifs numériques deviennent le lieu principal du travail ?';saveAll()});
+
+/* ---------- étape 2 : sources ---------- */
+const R={noYear:false,noShs:false};const yr=()=>R.noYear?1900:(+$('yearFrom').value||1900);
+const lines=id=>$(id).value.split('\n').map(x=>x.trim()).filter(Boolean);
+const plainQ=q=>q.replace(/\b(AND|OR|NOT)\b/g,' ').replace(/["()]/g,' ').replace(/\s+/g,' ').trim();
+const stripTags=s=>String(s||'').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').replace(/^\s*(Résumé|Abstract)\s*/i,'').trim();
+const normT=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]/g,'').slice(0,90);
+const mail=()=>{const m=$('mailto').value.trim();return m?'&mailto='+encodeURIComponent(m):''};
+async function getJSON(u,tries=3){for(let i=0;;i++){try{const r=await fetch(u);if(r.ok)return await r.json();if((r.status<429&&r.status!=408)||i>=tries-1)throw new Error(r.status)}catch(e){if(i>=tries-1)throw e}await new Promise(r=>setTimeout(r,1500*(i+1)))}}
+function invAbs(ix){if(!ix)return '';const w=[];for(const [k,v] of Object.entries(ix))v.forEach(p=>w[p]=k);return w.join(' ')}
+
+async function halSearch(q,extraFq){
+  const fq=['docType_s:(ART OR COMM OR COUV OR OUV OR DOUV OR THESE)','producedDateY_i:['+yr()+' TO *]'];
+  if($('halShs').checked&&!R.noShs)fq.push('level0_domain_s:shs');if(extraFq)fq.push(extraFq);
+  const u='https://api.archives-ouvertes.fr/search/?wt=json&rows='+(+$('perQuery').value||8)+'&q='+encodeURIComponent(q)+fq.map(f=>'&fq='+encodeURIComponent(f)).join('')+'&fl=halId_s,title_s,abstract_s,authFullName_s,producedDateY_i,uri_s,journalTitle_s,bookTitle_s,conferenceTitle_s,docType_s,doiId_s';
+  const d=await getJSON(u);
+  return (d.response.docs||[]).map(x=>({src:'HAL',title:(x.title_s||[])[0],authors:(x.authFullName_s||[]).slice(0,6),year:x.producedDateY_i,venue:x.journalTitle_s||x.bookTitle_s||x.conferenceTitle_s||({THESE:'Thèse',OUV:'Ouvrage',COMM:'Communication'}[x.docType_s]||''),abstract:(x.abstract_s||[]).join(' '),url:x.uri_s,doi:(x.doiId_s||'').toLowerCase()}));
+}
+async function crossref(q,prefix,label){
+  const u='https://api.crossref.org/works?rows='+(+$('perQuery').value||8)+'&query.bibliographic='+encodeURIComponent(plainQ(q))+'&filter=prefix:'+prefix+',from-pub-date:'+yr()+'&select=DOI,title,author,abstract,container-title,issued,URL'+mail();
+  const d=await getJSON(u);
+  return (d.message.items||[]).filter(x=>x.title&&x.title[0]).map(x=>({src:label,title:stripTags(x.title[0]),authors:(x.author||[]).slice(0,6).map(a=>[a.given,a.family].filter(Boolean).join(' ')),year:((x.issued||{})['date-parts']||[[null]])[0][0],venue:(x['container-title']||[])[0]||'',abstract:stripTags(x.abstract),url:'https://doi.org/'+x.DOI,doi:x.DOI.toLowerCase()}));
+}
+const OA_SEL='&select=id,doi,title,publication_year,primary_location,abstract_inverted_index,authorships,cited_by_count';
+function oaMap(x){const doi=(x.doi||'').replace('https://doi.org/','').toLowerCase();const src=(x.primary_location||{}).source||{};return {src:'OpenAlex',title:x.title,authors:(x.authorships||[]).slice(0,6).map(a=>a.author.display_name),year:x.publication_year,venue:src.display_name||'',abstract:invAbs(x.abstract_inverted_index),url:doi?'https://doi.org/'+doi:x.id,doi,cited:x.cited_by_count}}
+async function openalex(q,authorId){
+  const base='https://api.openalex.org/works?per-page='+(+$('perQuery').value||8)+'&search='+encodeURIComponent(q)+OA_SEL+mail();
+  const f=['type:article|book-chapter|book','publication_year:>'+(yr()-1)];
+  if(authorId)f.push('author.id:'+authorId);
+  try{const d=await getJSON(base+'&filter='+f.concat(authorId?[]:['primary_topic.field.id:33|32|12|17|14']).join(','));return d.results.map(oaMap)}
+  catch(e){const d=await getJSON(base+'&filter='+f.join(','));return d.results.map(oaMap)}
+}
+async function oaAuthor(name){const d=await getJSON('https://api.openalex.org/authors?per-page=1&search='+encodeURIComponent(name)+mail());const a=d.results[0];return a?a.id.split('/').pop():null}
+async function enrichAbstracts(items){
+  const need=items.filter(x=>!x.abstract&&x.doi);
+  for(let i=0;i<need.length;i+=40){
+    const chunk=need.slice(i,i+40);
+    try{const d=await getJSON('https://api.openalex.org/works?per-page=50&filter=doi:'+chunk.map(x=>x.doi).join('|')+'&select=doi,abstract_inverted_index,cited_by_count'+mail());
+      for(const r of d.results){const doi=(r.doi||'').replace('https://doi.org/','').toLowerCase();const it=chunk.find(x=>x.doi===doi);if(it){it.abstract=invAbs(r.abstract_inverted_index);if(it.cited==null)it.cited=r.cited_by_count}}}catch(e){}
+  }
+}
+function kwScore(it){const txt=nrm(it.title+' '+(it.abstract||''));let s=0;
+  const hit=k=>{const w=nrm(k.t).replace(/"/g,'');if(txt.includes(w))return w.includes(' ')?3:2;return w.split(' ').some(p=>p.length>4&&txt.includes(p))?1:0};
+  const on=[...S.kwFr,...S.kwEn].filter(k=>k.on);
+  for(const k of on)s+=hit(k)*[1,1,2,4][k.w||1];
+  // concept essentiel absent (ni en français ni en anglais) : forte pénalité
+  for(const k of S.kwFr.filter(k=>k.on&&k.w===3)){const pair=S.kwEn.find(x=>k.en&&nrm(x.t)===nrm(k.en));if(!hit(k)&&!(pair&&hit(pair)))s=s*0.4}
+  return Math.round(s+(it.abstract?1:0))}
+
+const MIN_OK=10;let lastErr='';
+const orQ=q=>q.replace(/\bAND\b/g,'OR');
+async function runJobs(qFr,qEn,auth,kwOr,found,errs,counts,label){
+  const jobs=[];
+  for(const q of qFr){if($('srcHal').checked)jobs.push(['HAL',q,()=>halSearch(q)]);if($('srcCairn').checked)jobs.push(['Cairn',q,()=>crossref(q,'10.3917','Cairn')]);if($('srcOe').checked)jobs.push(['OpenEdition',q,()=>crossref(q,'10.4000','OpenEdition')])}
+  for(const q of qEn){if($('srcOa').checked)jobs.push(['OpenAlex',q,()=>openalex(q)]);if($('srcHal').checked)jobs.push(['HAL',q,()=>halSearch(q)])}
+  for(const a of auth){
+    if($('srcHal').checked)jobs.push(['HAL',a,()=>halSearch(kwOr,'authFullName_t:"'+a.replace(/"/g,'')+'"')]);
+    if($('srcOa').checked)jobs.push(['OpenAlex',a,async()=>{const id=await oaAuthor(a);return id?openalex(kwOr,id):[]}]);
+  }
+  let done=0;const total=jobs.length;
+  const run=async()=>{while(jobs.length){const [src,q,fn]=jobs.shift();try{const r=await fn();r.forEach(x=>x.via=q);found.push(...r);counts[src]=(counts[src]||0)+r.length}catch(e){errs.push(src);lastErr=src+' : '+(e&&e.message||e)}done++;$('bar2').style.width=(100*done/total)+'%';$('st2').textContent=label+'… '+done+' / '+total+' requêtes, '+found.length+' résultats bruts.'}};
+  await Promise.all([run(),run(),run()]);
+  return total;
+}
+function dedupe(found){
+  const map=new Map();
+  for(const it of found){if(!it.title)continue;const key=it.doi||normT(it.title);const k2=normT(it.title);let ex=map.get(key)||[...map.values()].find(v=>normT(v.title)===k2);
+    if(ex){if(!ex.srcs.includes(it.src))ex.srcs.push(it.src);if(!ex.abstract&&it.abstract)ex.abstract=it.abstract;if(ex.cited==null&&it.cited!=null)ex.cited=it.cited;ex.hits++}
+    else map.set(key,{...it,srcs:[it.src],hits:1})}
+  return [...map.values()];
+}
+$('btnSearch').addEventListener('click',async()=>{
+  const b=$('btnSearch');b.disabled=true;R.noYear=false;R.noShs=false;
+  let qFr=lines('qFr'),qEn=lines('qEn');const auth=lines('authors');
+  const fr=S.kwFr.filter(k=>k.on).map(k=>k.t),en=S.kwEn.filter(k=>k.on).map(k=>k.t);
+  if(!qFr.length&&fr.length)qFr=buildQueries(S.kwFr.filter(k=>k.on));
+  if(!qEn.length&&en.length)qEn=buildQueries(S.kwEn.filter(k=>k.on));
+  if(!qEn.length&&fr.length&&$('srcOa').checked){$('st2').textContent='Traduction des concepts pour OpenAlex…';const t=await toEn(fr);if(t.length){S.kwEn=t.map((x,i)=>({t:x,on:true,w:(S.kwFr.filter(k=>k.on)[i]||{}).w||1}));renderKw();qEn=buildQueries(S.kwEn);$('qEn').value=qEn.join('\n')}}
+  const kwOr=[...fr,...en].slice(0,8).map(k=>'"'+k.replace(/"/g,'')+'"').join(' OR ')||'*';
+  if(!qFr.length&&!qEn.length&&!auth.length){$('st2').textContent='Aucune requête : ajoutez au moins un concept ou une requête.';b.disabled=false;return}
+  const found=[],errs=[],counts={},steps=[];
+  let n=await runJobs(qFr,qEn,auth,kwOr,found,errs,counts,'Interrogation des sources');
+  if(!n){$('st2').textContent='Aucune source sélectionnée.';b.disabled=false;return}
+  let items=dedupe(found);
+  const terms=[...fr,...en,...qFr.concat(qEn).flatMap(q=>(q.match(/"([^"]+)"/g)||[]).map(x=>x.replace(/"/g,'')))].map(nrm).filter(t=>t.length>3);
+  const rel=()=>items.filter(it=>{const t=nrm(it.title+' '+(it.abstract||''));return terms.some(w=>t.includes(w))}).length;
+  // élargissement automatique si trop peu de résultats
+  if(rel()<MIN_OK&&errs.length<n){
+    steps.push('opérateurs AND remplacés par OR');
+    await runJobs(qFr.map(orQ),qEn.map(orQ),[],kwOr,found,errs,counts,'Peu de résultats : élargissement des requêtes');
+    items=dedupe(found);
+  }
+  if(rel()<MIN_OK&&errs.length<n*2){
+    R.noYear=true;R.noShs=true;steps.push('chaque concept cherché seul, sans limite d\'année ni restriction SHS');
+    const one=a=>a.map(t=>'"'+t.replace(/"/g,'')+'"');
+    await runJobs(one(fr.length?fr:qFr.map(plainQ)),one(en),[],kwOr,found,errs,counts,'Encore peu de résultats : recherche concept par concept');
+    items=dedupe(found);R.noYear=false;R.noShs=false;
+  }
+  $('st2').textContent='Récupération des résumés manquants…';await enrichAbstracts(items);
+  items.forEach((it,i)=>{it.pre=kwScore(it)+it.hits});
+  items.sort((a,b)=>b.pre-a.pre);
+  $('st2').textContent='Enregistrement du corpus…';
+  try{await persistRefs(items)}catch(e){$('st2').innerHTML='<span class="err">Enregistrement impossible : '+esc(e.message)+'</span>';b.disabled=false;return}
+  const withAbs=items.filter(x=>x.abstract).length;
+  const per=['HAL','Cairn','OpenEdition','OpenAlex'].filter(k=>counts[k]!=null||errs.includes(k)).map(k=>k+' '+(counts[k]||0)).join(' · ');
+  const relevant=rel();
+  let msg=items.length+' références uniques ('+withAbs+' avec résumé), dont '+relevant+' contiennent au moins un de vos concepts. '+per+'.';
+  if(steps.length)msg+='\nRecherche élargie automatiquement : '+steps.join(', puis ')+'.';
+  if([...new Set(errs)].length){const c={};errs.forEach(e=>c[e]=(c[e]||0)+1);msg+='\nRequêtes sans réponse (résultats partiels) : '+Object.entries(c).map(([k,v])=>k+' '+v).join(', ')+'.'}
+  if(items.length&&relevant<3)msg+='\nAttention : presque aucune de ces références ne contient vos concepts ; elles sont probablement hors sujet. Essayez des termes plus généraux ou des synonymes, des concepts en anglais, une année de départ plus ancienne ou un auteur de référence.';
+  if(!items.length){
+    msg=errs.length>=n?diagnose()
+      :'Aucune référence trouvée, même après élargissement. Pistes : employer des termes plus généraux ou des synonymes (« outils collaboratifs » plutôt qu\'un nom de logiciel), ajouter des concepts en anglais, abaisser l\'année de départ, ajouter un auteur de référence, ou reformuler la problématique en mots plus courants dans la littérature.';
+  }
+  $('st2').textContent=msg;$('bar2').style.width='100%';
+  if(items.length)$('s3').classList.remove('off');
+  if(!aiOn())await autoClassify();
+  await sb.from('searches').insert({memoire_id:MEM.id,queries:{fr:qFr,en:qEn,authors:auth},counts,total:items.length,relevant});
+  logAct('search',{total:items.length,relevant});
+  render();saveAll();b.disabled=false;
+});
+
+/* ---------- étape 3 : évaluation ---------- */
+$('btnEval').addEventListener('click',async()=>{
+  if(!aiOn()){$('st3').textContent='Le mode sans IA classe déjà les références par mots-clés. Choisissez un autre mode dans les réglages (étape 1) pour une évaluation commentée.';return}
+  const b=$('btnEval');b.disabled=true;
+  const todo=S.items.filter(x=>!S.ev[x.id]||S.ev[x.id].auto).slice(0,+$('nEval').value||40);
+  const batches=[];for(let i=0;i<todo.length;i+=8)batches.push(todo.slice(i,i+8));
+  let done=0,fail=0;
+  let lastE='';
+  const one=async(batch,depth)=>{
+    const refs=batch.map((x,i)=>({id:'r'+(i+1),titre:x.title,auteurs:x.authors.join(', '),annee:x.year,support:x.venue,resume:(x.abstract||'(pas de résumé disponible)').slice(0,1600)}));
+    const p=`Tu aides un étudiant de Master 2 en sciences de l'information et de la communication à décider quels textes lire pour son état de l'art.
+
+Titre du mémoire : ${$('title').value}
+Problématique : ${$('prob').value}
+${S.angles.length?'Axes envisagés : '+S.angles.join(' ; '):''}
+${impLine()}
+
+Pour chaque référence ci-dessous, juge sa pertinence au regard de la problématique, en t'appuyant uniquement sur le titre et le résumé fournis. Sans résumé, reste prudent : verdict "survoler" au mieux, et dis-le. Tiens compte de l'importance des concepts : un texte qui n'aborde aucun concept essentiel est au mieux à survoler, sauf s'il apporte un cadre théorique directement utile ; un texte qui croise plusieurs concepts essentiels ou importants mérite une note élevée.
+Réponds uniquement par un tableau JSON, un objet par référence, dans le même ordre :
+[{"id":"...","verdict":"lire" | "survoler" | "ecarter","score":0-100,"resume":"ce que dit le texte, en 2 phrases","apport":"en quoi il éclaire ou non la problématique, en 1 ou 2 phrases, avec le concept ou l'angle utile","axe":"l'axe de l'état de l'art auquel il se rattache, ou vide"}]
+Rédige en français, même pour les textes anglophones. Dans les textes, n'emploie jamais de guillemets droits (") : utilise les guillemets français « ».
+
+Références :
+${JSON.stringify(refs)}`;
+    let ok=0;
+    try{const arr=parseJSON(await llm(p,$('modelSmall').value,4000,'ev'));for(const r of (Array.isArray(arr)?arr:[arr])){const it=r&&batch[+(String(r.id||'').replace(/\D/g,''))-1];if(it){S.ev[it.id]={...r,id:it.id};ok++}}{const c=(S.cost||{})['ev|'+$('modelSmall').value];if(c)c.refs+=batch.length}}
+    catch(e){lastE=e.message;if(/rate|limit|429|overloaded|529/i.test(e.message))await new Promise(r=>setTimeout(r,4000))}
+    await saveEval(batch.filter(x=>S.ev[x.id]&&!S.ev[x.id].auto),$('modelSmall').value);
+    const missing=batch.filter(x=>!S.ev[x.id]||S.ev[x.id].auto);
+    if(missing.length&&batch.length>1&&depth<2){const h=Math.ceil(missing.length/2);await one(missing.slice(0,h),depth+1);await one(missing.slice(h),depth+1);return}
+    if(depth===0||!batch.length){}
+    fail+=missing.length;
+  };
+  const step=async(batch)=>{await one(batch,0);done++;$('bar3').style.width=(100*done/batches.length)+'%';$('st3').textContent='Évaluation en cours… '+todo.filter(x=>S.ev[x.id]&&!S.ev[x.id].auto).length+' / '+todo.length;render()};
+  const q=[...batches];await Promise.all([0,1].map(async()=>{while(q.length)await step(q.shift())}));
+  const n=S.items.filter(x=>S.ev[x.id]&&!S.ev[x.id].auto).length;
+  let m=n+' références évaluées par Claude.';
+  if(fail)m+=' '+fail+' n\'ont pas pu l\'être'+(lastE?' ('+lastE+')':'')+' : relancez « Évaluer » pour réessayer.';
+  else if(S.items.length>n)m+=' Relancez « Évaluer » pour traiter les suivantes.';
+  $('st3').textContent=m;logAct('evaluation',{evaluated:n});
+  saveAll();b.disabled=false;
+});
+
+$('btnPlan').addEventListener('click',async()=>{
+  if(!aiOn()){$('st3').textContent='Le plan demande un mode avec IA.';return}
+  const keep=S.items.filter(x=>S.ev[x.id]&&S.ev[x.id].verdict!=='ecarter').sort((a,b)=>(S.ev[b.id].score||0)-(S.ev[a.id].score||0)).slice(0,40);
+  if(keep.length<3){$('st3').textContent='Évaluez d\'abord des références : il en faut au moins trois jugées utiles.';return}
+  const b=$('btnPlan');b.disabled=true;$('st3').textContent='Claude esquisse un plan…';
+  const refs=keep.map(x=>({ref:(x.authors[0]||'Anonyme').split(' ').pop()+(x.authors.length>1?' et al.':'')+', '+(x.year||'s.d.'),titre:x.title,apport:S.ev[x.id].apport,axe:S.ev[x.id].axe||''}));
+  const p=`Tu aides un étudiant de Master 2 en sciences de l'information et de la communication.
+Titre : ${$('title').value}
+Problématique : ${$('prob').value}
+${impLine()}
+À partir des seules références ci-dessous (déjà jugées pertinentes), propose un plan d'état de l'art en 3 à 5 parties. Pour chaque partie : un titre qui énonce une idée, 2 ou 3 phrases sur ce que la partie établit, et les références à mobiliser au format (Nom, année). Termine par une partie « Angles morts » : ce que ces références ne couvrent pas et qu'il faudrait chercher, avec 3 à 5 requêtes suggérées.
+N'ajoute aucune référence absente de la liste. Réponds en Markdown simple : titres ###, listes à tirets, gras avec **.
+
+Références :
+${JSON.stringify(refs)}`;
+  try{S.plan=await llm(p,$('modelBig').value,3000,'plan');$('st3').textContent='';render();saveAll();logAct('plan',{});$('plan').scrollIntoView({behavior:'smooth'})}catch(e){$('st3').innerHTML='<span class="err">'+esc(e.message)+'</span>'}
+  b.disabled=false;
+});
+function impLine(){const f=w=>S.kwFr.filter(k=>k.on&&k.w===w).map(k=>k.t+(k.en?' / '+k.en:'')).join(' ; ');const e=f(3),i=f(2);return (e?'Concepts essentiels : '+e+'\n':'')+(i?'Concepts importants : '+i:'')}
+function md(t){return esc(t).split('\n').map(l=>{l=l.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');if(/^#{1,4}\s/.test(l))return '<h3>'+l.replace(/^#+\s/,'')+'</h3>';if(/^\s*[-*]\s/.test(l))return '<li>'+l.replace(/^\s*[-*]\s/,'')+'</li>';return l.trim()?'<p>'+l+'</p>':''}).join('').replace(/(<li>.*?<\/li>)+/g,m=>'<ul>'+m+'</ul>')}
+
+/* ---------- rendu ---------- */
+const VL={lire:['À lire',''],survoler:['À survoler',''],ecarter:['À écarter',''],attente:['Non évalué','']};
+const STL={a_trier:'Mon statut : à trier',a_lire:'À lire',lu:'Lu',retenu:'Retenu',ecarte:'Écarté'};
+function render(){
+  const ev=S.ev,its=S.items;
+  const c={lire:0,survoler:0,ecarter:0,attente:0};its.forEach(x=>c[(ev[x.id]||{}).verdict||'attente']++);
+  $('tally').innerHTML=Object.keys(c).map(k=>`<span><b>${c[k]}</b>${VL[k][0].toLowerCase()}</span>`).join('');
+  const fv=$('fVerdict').value,fs=$('fSrc').value,so=$('fSort').value;
+  let list=its.filter(x=>(!fv||((ev[x.id]||{}).verdict||'attente')===fv)&&(!fs||x.srcs.includes(fs)));
+  const sc=x=>ev[x.id]?(ev[x.id].score||0)+1000:x.pre;
+  list.sort(so==='year'?(a,b)=>(b.year||0)-(a.year||0):so==='cited'?(a,b)=>(b.cited||0)-(a.cited||0):(a,b)=>sc(b)-sc(a));
+  $('cards').innerHTML=list.slice(0,300).map(x=>{const e=ev[x.id]||{};const v=e.verdict||'attente';const u=safeUrl(x.url);
+    return `<article class="card ${v}"><div class="head"><div><h3>${u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(x.title)}</a>`:esc(x.title)}</h3>
+<p class="meta">${esc(x.authors.join(', ')||'Auteur inconnu')} · ${esc(x.year||'s.d.')}${x.venue?' · '+esc(x.venue):''}${x.cited?' · cité '+esc(x.cited)+' fois':''}</p></div>
+<div class="stamp">${VL[v][0]}${e.score!=null&&v!=='attente'?`<span>${esc(e.score)}</span>`:''}</div></div>
+${e.resume?`<p><span class="k">Résumé.</span> ${esc(e.resume)}</p>`:''}${e.apport?`<p><span class="k">Pour votre problématique.</span> ${esc(e.apport)}</p>`:''}${e.axe?`<p class="note">Axe : ${esc(e.axe)}</p>`:''}
+<div class="src">${x.srcs.map(s=>`<span class="tag">${esc(s)}</span>`).join('')}${x.abstract?'':'<span class="tag">sans résumé</span>'}<span class="tag">trouvé via : ${esc(String(x.via).slice(0,60))}</span></div>
+${x.abstract?`<details><summary>Résumé d'origine</summary><p>${esc(x.abstract)}</p></details>`:''}
+<div class="row stat"><select data-st="${esc(x.id)}" aria-label="Mon statut">${Object.entries(STL).map(([k,l])=>`<option value="${k}"${(x.status||'a_trier')===k?' selected':''}>${l}</option>`).join('')}</select><input data-nt="${esc(x.id)}" placeholder="Note de lecture" value="${esc(x.note||'')}"></div></article>`}).join('')||'<p class="note">Aucune référence pour ces filtres.</p>';
+  $('plan').innerHTML=S.plan?'<div class="plan"><h2>Esquisse de plan</h2>'+md(S.plan)+'</div>':'';
+}
+['fVerdict','fSrc','fSort'].forEach(k=>$(k).addEventListener('change',render));
+
+/* ---------- exports ---------- */
+function cite(x){const a=x.authors.length?x.authors.slice(0,3).join(', ')+(x.authors.length>3?' et al.':''):'Anonyme';return `${a} (${x.year||'s.d.'}). ${x.title}.${x.venue?' '+x.venue+'.':''} ${x.url||''}`.trim()}
+function kept(){return S.items.filter(x=>{const v=(S.ev[x.id]||{}).verdict;return v==='lire'||v==='survoler'}).sort((a,b)=>(S.ev[b.id].score||0)-(S.ev[a.id].score||0))}
+function mdExport(){const k=kept();let t=`# État de l'art - ${$('title').value}\n\n**Problématique.** ${$('prob').value}\n\n`;
+  for(const v of ['lire','survoler']){t+=`## ${VL[v][0]}\n\n`;for(const x of k.filter(x=>S.ev[x.id].verdict===v)){const e=S.ev[x.id];t+=`- ${cite(x)}\n  - ${e.resume||''}\n  - *Pour la problématique :* ${e.apport||''}\n`}t+='\n'}
+  if(S.plan)t+='## Esquisse de plan\n\n'+S.plan+'\n';return t}
+$('btnCopy').addEventListener('click',async()=>{const k=kept();const t=(k.length?k:S.items).map(cite).join('\n');try{await navigator.clipboard.writeText(t);$('st3').textContent='Bibliographie copiée ('+(k.length||S.items.length)+' références).'}catch(e){$('st3').textContent='Copie refusée par le navigateur.'}});
+$('btnMd').addEventListener('click',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([mdExport()],{type:'text/markdown'}));a.download='memoire-etat-de-l-art.md';document.body.appendChild(a);a.click();a.remove()});
+
+function inPreview(){let top=true;try{top=window.self===window.top}catch(e){top=false}return !top||['about:','blob:','data:'].includes(location.protocol)}
+function diagnose(){
+  const where=location.protocol==='file:'?'fichier ouvert directement sur l\'ordinateur':location.protocol==='https:'||location.protocol==='http:'?'page hébergée sur '+location.host:'aperçu intégré';
+  let m='Aucune source n\'a répondu (détail technique : '+(lastErr||'inconnu')+' ; contexte : '+where+').\n';
+  if(inPreview())m+='La page est affichée dans un aperçu qui bloque toute connexion à internet. Ouvrez Memoire directement dans votre navigateur.';
+  else m+='Causes possibles : connexion internet absente ; réseau d\'établissement ou pare-feu qui filtre ces sites (api.archives-ouvertes.fr, api.crossref.org, api.openalex.org) ; extension de blocage (bloqueur de publicités, protection de la vie privée) à désactiver pour cette page ; sous Safari, fichier ouvert en local : essayez Chrome ou Firefox, ou hébergez la page sur un serveur.';
+  return m;
+}
+async function selfTest(){
+  const w=$('envWarn');
+  if(inPreview()){w.hidden=false;w.textContent='Cette page est affichée dans un aperçu qui bloque l\'accès à internet : ouvrez Memoire directement dans votre navigateur.';return}
+  try{const r=await fetch('https://api.openalex.org/works?per-page=1&select=id');if(!r.ok)throw new Error(r.status)}
+  catch(e){w.hidden=false;w.textContent='Test de connexion échoué ('+(e.message||e)+') : la page ne parvient pas à joindre les bases bibliographiques. Vérifiez la connexion, désactivez un éventuel bloqueur pour cette page, ou essayez un autre navigateur (Chrome, Firefox) ou un autre réseau.'}
+}
+
+/* ================= Memoire : données du mémoire ================= */
+const rowToItem=r=>({id:r.id,key:r.key,title:r.title,authors:r.authors||[],year:r.year,venue:r.venue||'',abstract:r.abstract||'',url:r.url||'',doi:r.doi||'',srcs:r.sources||[],via:r.via||'',cited:r.cited,pre:+r.pre_score||0,hits:1,status:r.student_status,note:r.student_note||''});
+const rowToEv=r=>r.ai_verdict?{verdict:r.ai_verdict,score:r.ai_score,resume:r.ai_resume,apport:r.ai_apport,axe:r.ai_axe,auto:r.ai_auto}:null;
+async function loadRefs(){
+  const all=[];for(let from=0;;from+=1000){const {data,error}=await sb.from('refs').select('*').eq('memoire_id',MEM.id).order('pre_score',{ascending:false}).range(from,from+999);if(error)throw error;all.push(...data);if(data.length<1000)break}
+  S.items=all.map(rowToItem);S.ev={};for(const r of all){const e=rowToEv(r);if(e)S.ev[r.id]=e}
+}
+async function persistRefs(items){
+  const seen=new Set(),rows=[];
+  for(const it of items){const key=(it.doi||normT(it.title)).slice(0,300);if(!key||seen.has(key))continue;seen.add(key);
+    rows.push({memoire_id:MEM.id,key,doi:it.doi||'',title:String(it.title).slice(0,1000),authors:(it.authors||[]).slice(0,12),year:Number.isFinite(+it.year)&&it.year?+it.year:null,venue:String(it.venue||'').slice(0,300),abstract:String(it.abstract||'').slice(0,8000),url:safeUrl(it.url)||'',sources:it.srcs||[],via:String(it.via||'').slice(0,200),cited:Number.isFinite(+it.cited)?+it.cited:null,pre_score:it.pre||0})}
+  for(let i=0;i<rows.length;i+=200){const {error}=await sb.from('refs').upsert(rows.slice(i,i+200),{onConflict:'memoire_id,key'});if(error)throw error}
+  await loadRefs();
+}
+function refRow(x){return {id:x.id,memoire_id:MEM.id,key:x.key,title:x.title}}
+async function autoClassify(){
+  const rows=[];
+  for(const it of S.items){const e=S.ev[it.id];if(e&&!e.auto)continue;const v=it.pre>=6?'lire':it.pre>=3?'survoler':'ecarter';
+    S.ev[it.id]={verdict:v,score:Math.min(100,Math.round(it.pre*10)),resume:'',apport:'Classement automatique par présence des mots-clés (mode sans IA).',auto:true};
+    rows.push({...refRow(it),ai_verdict:v,ai_score:S.ev[it.id].score,ai_apport:S.ev[it.id].apport,ai_auto:true})}
+  for(let i=0;i<rows.length;i+=200)await sb.from('refs').upsert(rows.slice(i,i+200),{onConflict:'id'});
+}
+async function saveEval(list,model){
+  if(!list.length)return;
+  const rows=list.map(x=>{const e=S.ev[x.id];const v=['lire','survoler','ecarter'].includes(e.verdict)?e.verdict:'survoler';e.verdict=v;
+    return {...refRow(x),ai_verdict:v,ai_score:Math.max(0,Math.min(100,Math.round(+e.score||0))),ai_resume:String(e.resume||'').slice(0,2000),ai_apport:String(e.apport||'').slice(0,2000),ai_axe:String(e.axe||'').slice(0,300),ai_model:model,ai_auto:false}});
+  const {error}=await sb.from('refs').upsert(rows,{onConflict:'id'});if(error)$('st3').innerHTML='<span class="err">Enregistrement de l\'évaluation impossible : '+esc(error.message)+'</span>';
+}
+document.addEventListener('change',async e=>{
+  const st=e.target.dataset&&e.target.dataset.st,nt=e.target.dataset&&e.target.dataset.nt;
+  if(!st&&!nt||!MEM)return;const id=st||nt;const it=S.items.find(x=>x.id===id);if(!it)return;
+  const patch=st?{student_status:e.target.value}:{student_note:e.target.value.slice(0,4000)};
+  if(st)it.status=e.target.value;else it.note=e.target.value;
+  const {error}=await sb.from('refs').update(patch).eq('id',id);setSaved(error?'Erreur : '+error.message:'Enregistré');
+  if(st&&!error)logAct('status',{ref:id,status:e.target.value});
+});
+
+/* ---------- versions, jalons, commentaires (côté étudiant) ---------- */
+async function saveVersion(note){
+  if(!MEM)return;const t=$('title').value.trim(),p=$('prob').value.trim();if(!t&&!p)return;
+  const {data:last}=await sb.from('problem_versions').select('title,problematique').eq('memoire_id',MEM.id).order('created_at',{ascending:false}).limit(1);
+  if(last&&last[0]&&last[0].title===t&&last[0].problematique===p)return false;
+  await sb.from('problem_versions').insert({memoire_id:MEM.id,title:t,problematique:p,note:note||''});logAct('version',{});flush();loadHistory();return true;
+}
+$('btnVersion').addEventListener('click',async()=>{const r=await saveVersion('');$('st1').textContent=r===false?'Cette version est déjà enregistrée.':'Version enregistrée : vos enseignants la voient dans votre suivi.'});
+const fmtD=d=>d?new Date(d).toLocaleString('fr-FR',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+const MILES={problematique:'Problématique validée',corpus:'Corpus de lecture validé',plan:'Plan validé'};
+async function loadNames(ids){ids=[...new Set(ids.filter(Boolean))];if(!ids.length)return {};const {data}=await sb.from('profiles').select('id,full_name,email,role').in('id',ids);return Object.fromEntries((data||[]).map(p=>[p.id,p]))}
+const who=p=>p?(p.full_name||p.email):'?';
+function renderComments(el,list,names){el.innerHTML=list.length?list.map(c=>`<div class="cmt"><div class="who">${esc(who(names[c.author_id]))} · ${esc(fmtD(c.created_at))}${c.target_type!=='memoire'?' · à propos : '+esc({version:'une version',ref:'une référence',plan:'le plan'}[c.target_type]||''):''}</div>${esc(c.body).replace(/\n/g,'<br>')}</div>`).join(''):'<p class="note">Aucun commentaire pour l\'instant.</p>'}
+async function loadHistory(){
+  if(!MEM)return;
+  const [{data:vs},{data:cs},{data:ms},{data:sup}]=await Promise.all([
+    sb.from('problem_versions').select('*').eq('memoire_id',MEM.id).order('created_at',{ascending:false}).limit(50),
+    sb.from('comments').select('*').eq('memoire_id',MEM.id).order('created_at',{ascending:true}).limit(300),
+    sb.from('milestones').select('*').eq('memoire_id',MEM.id),
+    sb.from('supervisions').select('teacher_id').eq('student_id',ME.id)]);
+  const names=await loadNames([...(cs||[]).map(c=>c.author_id),...(sup||[]).map(s=>s.teacher_id),...(ms||[]).map(m=>m.validated_by)]);
+  const t=(sup||[]).map(s=>who(names[s.teacher_id]));
+  $('teachersLine').textContent=t.length?'Suivi par : '+t.join(', ')+'.':'Aucun enseignant ne vous est encore attribué : l\'administrateur s\'en charge.';
+  $('versions').innerHTML=(vs||[]).length?vs.map(v=>`<div class="v"><b>${esc(fmtD(v.created_at))}</b><div><b style="color:var(--ink)">${esc(v.title)}</b></div><div>${esc(v.problematique)}</div></div>`).join(''):'<p class="note">Aucune version enregistrée. Une version est créée à chaque « Proposer des mots-clés » ou avec « Enregistrer cette version ».</p>';
+  const done=Object.fromEntries((ms||[]).map(m=>[m.kind,m]));
+  $('miles').innerHTML=Object.entries(MILES).map(([k,l])=>`<span class="mile ${done[k]?'ok':''}">${done[k]?'✓ ':''}${l}${done[k]?' <span class="note">('+esc(who(names[done[k].validated_by]))+')</span>':''}</span>`).join('');
+  renderComments($('comments'),cs||[],names);
+}
+$('btnCmt').addEventListener('click',async()=>{const v=$('cmtBody').value.trim();if(!v||!MEM)return;const {error}=await sb.from('comments').insert({memoire_id:MEM.id,author_id:ME.id,body:v});if(error){alertBox(error.message);return}$('cmtBody').value='';logAct('comment',{});loadHistory()});
+function alertBox(m){setSaved('Erreur : '+m)}
+
+/* ---------- ouverture de l'atelier ---------- */
+async function loadAtelier(){
+  const y=acadYear();
+  let {data:m,error}=await sb.from('memoires').select('*').eq('student_id',ME.id).eq('year',y).maybeSingle();
+  if(!m&&!error){const r=await sb.from('memoires').insert({student_id:ME.id,year:y}).select().single();m=r.data;error=r.error}
+  if(error){$('st1').innerHTML='<span class="err">'+esc(error.message)+'</span>';return}
+  MEM=m;$('memYear').textContent=y+'-'+(y+1);
+  $('title').value=m.title||'';$('prob').value=m.problematique||'';
+  const ws=m.workspace||{};WSK.forEach(k=>{if(ws[k]!=null&&ws[k]!=='')$(k).value=ws[k]});
+  if(!$('mode').value)$('mode').value='claude';
+  S.kwFr=ws.kwFr||[];S.kwEn=ws.kwEn||[];S.angles=ws.angles||[];S.sugAuthors=ws.sugAuthors||[];S.plan=m.plan_draft||'';
+  qEdited=!!(ws.qFr||ws.qEn);
+  $('nameRow').hidden=!!ME.full_name;
+  await loadRefs();
+  if(S.kwFr.length||S.kwEn.length){renderKw();$('s2').classList.remove('off')}
+  if(S.items.length)$('s3').classList.remove('off');
+  render();syncMode();loadCost();loadHistory();setSaved('');
+}
+$('btnName').addEventListener('click',async()=>{const v=$('myName').value.trim();if(!v)return;const {error}=await sb.from('profiles').update({full_name:v}).eq('id',ME.id);if(!error){ME.full_name=v;$('nameRow').hidden=true;$('meName').textContent=v}});
+
+/* ================= Enseignant ================= */
+async function viewTeacher(arg){
+  const el=$('vTeacher');
+  if(arg)return viewFollow(arg);
+  el.innerHTML='<h1>Mes étudiants</h1><p class="status">Chargement…</p>';
+  const [{data:ov,error},{data:sup}]=await Promise.all([
+    sb.from('memoire_overview').select('*').order('full_name'),
+    ME.role==='admin'?sb.from('profiles').select('id,full_name,email').eq('role','etudiant').eq('active',true):sb.from('supervisions').select('student_id').eq('teacher_id',ME.id)]);
+  if(error){el.innerHTML='<h1>Mes étudiants</h1><p class="err">'+esc(error.message)+'</p>';return}
+  const years=[...new Set((ov||[]).map(r=>r.year))].sort((a,b)=>b-a);if(!years.includes(acadYear()))years.unshift(acadYear());
+  const y=+(sessionStorage.getItem('memYear')||acadYear());
+  const rows=(ov||[]).filter(r=>r.year===y);
+  const ids=ME.role==='admin'?(sup||[]).map(p=>p.id):(sup||[]).map(s=>s.student_id);
+  const notStarted=ids.filter(id=>!rows.some(r=>r.student_id===id));
+  const names=await loadNames(notStarted);
+  const maxRead=Math.max(1,...rows.map(r=>r.refs_read+r.refs_kept));
+  const days=d=>d?Math.floor((Date.now()-new Date(d))/864e5):null;
+  el.innerHTML=`<h1>${ME.role==='admin'?'Tous les étudiants':'Mes étudiants'}</h1>
+<div class="row"><label for="tYear" style="margin:0">Année</label><select id="tYear" style="width:auto">${years.map(v=>`<option value="${v}"${v===y?' selected':''}>${v}-${v+1}</option>`).join('')}</select><span class="note">${rows.length} mémoire(s) en cours${notStarted.length?', '+notStarted.length+' étudiant(s) pas encore commencé(s)':''}</span></div>
+<div class="scroll"><table class="t"><thead><tr><th>Étudiant</th><th>Sujet</th><th class="n">Versions</th><th class="n">Corpus</th><th class="n">Évaluées</th><th>Lues et retenues</th><th>Plan</th><th>Jalons</th><th class="n">Commentaires</th><th>Dernière activité</th></tr></thead><tbody>
+${rows.map(r=>{const d=days(r.last_activity||r.updated_at);return `<tr class="click" data-go="${esc(r.id)}"><td><b>${esc(r.full_name||r.email)}</b></td><td>${esc(r.title||'(sans titre)')}</td><td class="n">${r.versions}</td><td class="n">${r.refs_total}</td><td class="n">${r.refs_evaluated}</td><td><span class="minibar"><i style="width:${Math.round(100*(r.refs_read+r.refs_kept)/maxRead)}%"></i></span> ${r.refs_read} lues, ${r.refs_kept} retenues</td><td>${r.has_plan?'Esquisse':'-'}</td><td>${(r.milestones||[]).map(k=>esc(MILES[k]||k).split(' ')[0]).join(', ')||'-'}</td><td class="n">${r.open_comments}</td><td${d!=null&&d>14?' class="err"':''}>${d==null?'-':d===0?'aujourd\'hui':'il y a '+d+' j'}</td></tr>`}).join('')}
+${notStarted.map(id=>`<tr><td><b>${esc(who(names[id]))}</b></td><td colspan="9" class="note">Pas encore commencé</td></tr>`).join('')}
+</tbody></table></div>${!rows.length&&!notStarted.length?'<p class="note">Aucun étudiant ne vous est attribué pour l\'instant. L\'administrateur gère les attributions.</p>':''}`;
+  $('tYear').onchange=()=>{sessionStorage.setItem('memYear',$('tYear').value);viewTeacher()};
+  el.querySelectorAll('[data-go]').forEach(tr=>tr.onclick=()=>{location.hash='suivi-'+tr.dataset.go});
+}
+async function viewFollow(mid){
+  const el=$('vTeacher');el.innerHTML='<p class="status">Chargement…</p>';
+  const [{data:m},{data:vs},{data:rs},{data:cs},{data:ms},{data:acts}]=await Promise.all([
+    sb.from('memoires').select('*').eq('id',mid).maybeSingle(),
+    sb.from('problem_versions').select('*').eq('memoire_id',mid).order('created_at',{ascending:false}),
+    sb.from('refs').select('id,title,authors,year,venue,url,ai_verdict,ai_score,ai_apport,ai_auto,student_status,student_note,sources').eq('memoire_id',mid).order('ai_score',{ascending:false,nullsFirst:false}).limit(1000),
+    sb.from('comments').select('*').eq('memoire_id',mid).order('created_at'),
+    sb.from('milestones').select('*').eq('memoire_id',mid),
+    sb.from('activity').select('kind,created_at,detail').eq('memoire_id',mid).order('created_at',{ascending:false}).limit(15)]);
+  if(!m){el.innerHTML='<p class="err">Mémoire introuvable ou non accessible.</p>';return}
+  const names=await loadNames([m.student_id,...(cs||[]).map(c=>c.author_id),...(ms||[]).map(x=>x.validated_by)]);
+  const ws=m.workspace||{};const done=Object.fromEntries((ms||[]).map(x=>[x.kind,x]));
+  const groups={retenu:'Retenues',lu:'Lues',a_lire:'À lire',a_trier:'À trier',ecarte:'Écartées'};
+  const VLx={lire:'À lire',survoler:'À survoler',ecarter:'À écarter'};
+  const chips=(ws.kwFr||[]).filter(k=>k.on).map(k=>`<span class="chip on w${k.w||1}">${['','','★ ','★★ '][k.w||1]}${esc(k.t)}</span>`).join('');
+  const ACT={search:'Recherche de sources',evaluation:'Tri par l\'IA',plan:'Plan proposé',version:'Nouvelle version de la problématique',comment:'Commentaire',status:'Statut de lecture modifié'};
+  el.innerHTML=`<p><a href="#etudiants">← Retour à la liste</a></p>
+<h1>${esc(who(names[m.student_id]))} <span class="yr">${m.year}-${m.year+1}</span></h1>
+<div class="box"><h3>${esc(m.title||'(sans titre)')}</h3><p>${esc(m.problematique||'Problématique non renseignée.')}</p>${chips?'<div class="chips">'+chips+'</div>':''}</div>
+<h2 style="margin-top:24px">Jalons</h2><div>${Object.entries(MILES).map(([k,l])=>`<label class="mile ${done[k]?'ok':''}"><input type="checkbox" data-mile="${k}"${done[k]?' checked':''}> ${l}${done[k]?' <span class="note">('+esc(who(names[done[k].validated_by]))+', '+esc(fmtD(done[k].validated_at))+')</span>':''}</label>`).join('')}</div>
+<div class="grid2" style="margin-top:24px">
+<div><h2>Commentaires</h2><div id="fCmts"></div><label for="fBody">Votre commentaire</label><textarea id="fBody" rows="4"></textarea>
+<div class="row" style="margin-top:8px"><select id="fTarget" style="width:auto"><option value="memoire">Sur le mémoire</option><option value="version">Sur la problématique</option><option value="plan">Sur le plan</option></select><button class="main small" id="fSend">Envoyer</button></div></div>
+<div><h2>Versions de la problématique</h2><div class="hist">${(vs||[]).map(v=>`<div class="v"><b>${esc(fmtD(v.created_at))}</b><div><b style="color:var(--ink)">${esc(v.title)}</b></div><div>${esc(v.problematique)}</div></div>`).join('')||'<p class="note">Aucune version.</p>'}</div>
+<h2 style="margin-top:20px">Activité récente</h2><div class="hist">${(acts||[]).map(a=>`<div class="v"><b>${esc(fmtD(a.created_at))}</b> ${esc(ACT[a.kind]||a.kind)}${a.detail&&a.detail.total?' : '+esc(a.detail.total)+' références':''}${a.detail&&a.detail.evaluated?' : '+esc(a.detail.evaluated)+' évaluées':''}</div>`).join('')||'<p class="note">Aucune activité.</p>'}</div></div>
+</div>
+<h2 style="margin-top:24px">Corpus (${(rs||[]).length} références)</h2>
+${Object.entries(groups).map(([k,l])=>{const L=(rs||[]).filter(r=>r.student_status===k);if(!L.length)return '';return `<h3 style="margin-top:16px">${l} (${L.length})</h3><div class="scroll"><table class="t stack"><thead><tr><th>Référence</th><th>Avis de l'IA</th><th>Note de l'étudiant</th></tr></thead><tbody>${L.slice(0,k==='a_trier'?40:300).map(r=>{const u=safeUrl(r.url);return `<tr><td>${u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(r.title)}</a>`:esc(r.title)}<div class="note">${esc((r.authors||[]).slice(0,3).join(', '))} · ${esc(r.year||'s.d.')}${r.venue?' · '+esc(r.venue):''}</div></td><td>${r.ai_verdict&&!r.ai_auto?esc(VLx[r.ai_verdict])+' ('+esc(r.ai_score)+')<div class="note">'+esc(r.ai_apport||'')+'</div>':'<span class="note">non évaluée</span>'}</td><td>${esc(r.student_note||'')}</td></tr>`}).join('')}</tbody></table></div>${k==='a_trier'&&L.length>40?'<p class="note">… et '+(L.length-40)+' autres à trier.</p>':''}`}).join('')||'<p class="note">Aucune référence pour l\'instant.</p>'}
+<h2 style="margin-top:24px">Esquisse de plan</h2>${m.plan_draft?'<div class="plan">'+md(m.plan_draft)+'</div>':'<p class="note">Pas encore de plan.</p>'}`;
+  renderComments($('fCmts'),cs||[],names);
+  $('fSend').onclick=async()=>{const v=$('fBody').value.trim();if(!v)return;const {error}=await sb.from('comments').insert({memoire_id:mid,author_id:ME.id,body:v,target_type:$('fTarget').value});if(error){alert(error.message);return}viewFollow(mid)};
+  el.querySelectorAll('[data-mile]').forEach(cb=>cb.onchange=async()=>{const k=cb.dataset.mile;
+    const r=cb.checked?await sb.from('milestones').upsert({memoire_id:mid,kind:k,validated_by:ME.id,validated_at:new Date().toISOString()}):await sb.from('milestones').delete().eq('memoire_id',mid).eq('kind',k);
+    if(r.error)setSaved('Erreur : '+r.error.message);viewFollow(mid)});
+}
+
+/* ================= Administration ================= */
+async function viewAdmin(){
+  const el=$('vAdmin');el.innerHTML='<h1>Administration</h1><p class="status">Chargement…</p>';
+  const [{data:ps},{data:inv},{data:sup},{data:use}]=await Promise.all([
+    sb.from('profiles').select('*').order('created_at',{ascending:false}),
+    sb.from('invitations').select('*').order('created_at',{ascending:false}),
+    sb.from('supervisions').select('*'),
+    sb.from('ai_usage').select('user_id,cost_usd').gte('created_at',yearStartISO()).limit(20000)]);
+  const spent={};(use||[]).forEach(u=>spent[u.user_id]=(spent[u.user_id]||0)+(+u.cost_usd));
+  const byId=Object.fromEntries((ps||[]).map(p=>[p.id,p]));
+  const studs=(ps||[]).filter(p=>p.role==='etudiant'&&p.active),teach=(ps||[]).filter(p=>p.role!=='etudiant'&&p.active);
+  const total=Object.values(spent).reduce((a,b)=>a+b,0);
+  const opt=(L,sel)=>L.map(p=>`<option value="${esc(p.id)}"${p.id===sel?' selected':''}>${esc(who(p))}</option>`).join('');
+  el.innerHTML=`<h1>Administration</h1>
+<div class="tally"><span><b>${(ps||[]).length}</b>comptes</span><span><b>${studs.length}</b>étudiants actifs</span><span><b>${teach.length}</b>enseignants et admins</span><span><b>${esc(usd(total))}</b>dépense IA de l'année</span></div>
+<h2>Attributions enseignant - étudiant</h2>
+<div class="row"><select id="aStud" style="max-width:280px">${opt(studs)}</select><select id="aTeach" style="max-width:280px">${opt(teach)}</select><button class="main small" id="aAdd">Attribuer</button></div>
+<div class="scroll"><table class="t"><thead><tr><th>Étudiant</th><th>Enseignant</th><th></th></tr></thead><tbody>${(sup||[]).map(s=>`<tr><td>${esc(who(byId[s.student_id]))}</td><td>${esc(who(byId[s.teacher_id]))}</td><td><button class="small" data-unsup="${esc(s.student_id)}|${esc(s.teacher_id)}">Retirer</button></td></tr>`).join('')||'<tr><td colspan="3" class="note">Aucune attribution.</td></tr>'}</tbody></table></div>
+<h2 style="margin-top:28px">Invitations (adresses hors EDM, enseignants)</h2>
+<div class="row"><input type="text" id="iEmail" placeholder="adresse@exemple.fr" style="max-width:320px"><select id="iRole" style="width:auto"><option value="etudiant">Étudiant</option><option value="enseignant">Enseignant</option><option value="admin">Admin</option></select><button class="main small" id="iAdd">Inviter</button></div>
+<p class="note">La personne crée ensuite son compte sur la page de connexion (rubrique « Autres adresses ») avec cette adresse ; son rôle est appliqué automatiquement. Pour une personne déjà inscrite, modifiez son rôle ci-dessous.</p>
+<div class="scroll"><table class="t"><thead><tr><th>Adresse</th><th>Rôle</th><th>Statut</th><th></th></tr></thead><tbody>${(inv||[]).map(i=>`<tr><td>${esc(i.email)}</td><td>${esc(i.role)}</td><td>${i.used_at?'Compte créé':'En attente'}</td><td><button class="small" data-uninv="${esc(i.email)}">Supprimer</button></td></tr>`).join('')||'<tr><td colspan="4" class="note">Aucune invitation.</td></tr>'}</tbody></table></div>
+<h2 style="margin-top:28px">Comptes</h2>
+<div class="scroll"><table class="t"><thead><tr><th>Nom et adresse</th><th>Rôle</th><th>Actif</th><th class="n">Budget IA ($)</th><th class="n">Dépensé</th><th></th></tr></thead><tbody>
+${(ps||[]).map(p=>`<tr><td><b>${esc(p.full_name||'-')}</b><div class="note">${esc(p.email)}</div></td><td><select data-role="${esc(p.id)}" style="width:auto">${['etudiant','enseignant','admin'].map(r=>`<option${p.role===r?' selected':''}>${r}</option>`).join('')}</select></td><td><input type="checkbox" data-act="${esc(p.id)}"${p.active?' checked':''}></td><td class="n"><input type="number" step="0.5" min="0" data-bud="${esc(p.id)}" value="${esc(p.ai_budget_usd)}" style="width:90px"></td><td class="n">${esc(usd(spent[p.id]||0))}</td><td><button class="small" data-save="${esc(p.id)}">Enregistrer</button></td></tr>`).join('')}
+</tbody></table></div><p class="status" id="aSt"></p>`;
+  const st=m=>{$('aSt').textContent=m};
+  $('aAdd').onclick=async()=>{const {error}=await sb.from('supervisions').insert({student_id:$('aStud').value,teacher_id:$('aTeach').value});if(error)return st(error.message);viewAdmin()};
+  $('iAdd').onclick=async()=>{const e=$('iEmail').value.trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))return st('Adresse invalide.');const {error}=await sb.from('invitations').upsert({email:e,role:$('iRole').value,invited_by:ME.id});if(error)return st(error.message);viewAdmin()};
+  el.querySelectorAll('[data-unsup]').forEach(b=>b.onclick=async()=>{const [s,t]=b.dataset.unsup.split('|');await sb.from('supervisions').delete().eq('student_id',s).eq('teacher_id',t);viewAdmin()});
+  el.querySelectorAll('[data-uninv]').forEach(b=>b.onclick=async()=>{await sb.from('invitations').delete().eq('email',b.dataset.uninv);viewAdmin()});
+  el.querySelectorAll('[data-save]').forEach(b=>b.onclick=async()=>{const id=b.dataset.save;
+    const q=s=>el.querySelector(`[${s}="${CSS.escape(id)}"]`);
+    const {error}=await sb.from('profiles').update({role:q('data-role').value,active:q('data-act').checked,ai_budget_usd:+q('data-bud').value||0}).eq('id',id);
+    st(error?error.message:'Compte enregistré.')});
+}
+
+/* ================= Connexion et navigation ================= */
+function show(id){document.querySelectorAll('.view').forEach(v=>v.hidden=v.id!==id)}
+const lgSt=m=>{$('lgSt').textContent=m};
+const redirect=()=>location.origin+location.pathname;
+$('btnGoogle').onclick=async()=>{const {error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:redirect(),queryParams:{hd:'ecole-edm.fr',prompt:'select_account'}}});if(error)lgSt(error.message)};
+$('btnLogin').onclick=async()=>{const {error}=await sb.auth.signInWithPassword({email:$('lgEmail').value.trim(),password:$('lgPass').value});if(error)lgSt(error.message==='Invalid login credentials'?'Adresse ou mot de passe incorrect.':error.message)};
+$('btnSignup').onclick=async()=>{const email=$('lgEmail').value.trim(),password=$('lgPass').value;if(password.length<8)return lgSt('Choisissez un mot de passe d\'au moins 8 caractères.');
+  const {data,error}=await sb.auth.signUp({email,password,options:{emailRedirectTo:redirect()}});if(error)return lgSt(error.message);lgSt(data.session?'Compte créé.':'Compte créé : confirmez votre adresse avec le lien reçu par courriel, puis connectez-vous.')};
+$('btnMagic').onclick=async()=>{const email=$('lgEmail').value.trim();if(!email)return lgSt('Indiquez votre adresse.');const {error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:redirect(),shouldCreateUser:false}});lgSt(error?error.message:'Lien envoyé : consultez votre messagerie.')};
+$('btnForgot').onclick=async()=>{const email=$('lgEmail').value.trim();if(!email)return lgSt('Indiquez votre adresse.');const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:redirect()});lgSt(error?error.message:'Courriel de réinitialisation envoyé.')};
+$('btnNewPass').onclick=async()=>{const {error}=await sb.auth.updateUser({password:$('np1').value});lgSt(error?error.message:'Mot de passe modifié.');if(!error){$('newPass').hidden=true;boot()}};
+$('btnLogout').onclick=async()=>{await sb.auth.signOut();location.hash='';location.reload()};
+
+function navFor(role){const L=[];if(role==='etudiant'||role==='admin')L.push(['atelier','Mon mémoire']);if(role!=='etudiant')L.push(['etudiants',role==='admin'?'Étudiants':'Mes étudiants']);if(role==='admin')L.push(['admin','Administration']);return L}
+async function route(){
+  if(!ME||!ME.active)return;
+  const h=location.hash.replace('#','');const L=navFor(ME.role);
+  let v=h.startsWith('suivi-')?'etudiants':h;if(!L.some(l=>l[0]===v))v=L[0][0];
+  $('navLinks').innerHTML=L.map(([k,l])=>`<a href="#${k}" class="${k===v?'on':''}">${l}</a>`).join('');
+  if(v==='atelier'){show('vAtelier');if(!MEM)await loadAtelier()}
+  else if(v==='etudiants'){show('vTeacher');await viewTeacher(h.startsWith('suivi-')?h.slice(6):null)}
+  else if(v==='admin'){show('vAdmin');await viewAdmin()}
+}
+window.addEventListener('hashchange',route);
+let booted=false;
+async function boot(){
+  const {data:{session}}=await sb.auth.getSession();
+  if(!session){$('topNav').hidden=true;show('vLogin');return}
+  const {data:p,error}=await sb.from('profiles').select('*').eq('id',session.user.id).maybeSingle();
+  if(error||!p){show('vPending');$('pendEmail').textContent=session.user.email;$('topNav').hidden=false;return}
+  ME=p;$('topNav').hidden=false;$('meName').textContent=p.full_name||p.email;
+  if(!p.active){$('navLinks').innerHTML='';show('vPending');$('pendEmail').textContent=p.email;return}
+  booted=true;route();
+}
+
+/* ---------- démarrage ---------- */
+if(!sb){show('vSetup')}
+else{
+  sb.auth.onAuthStateChange((ev,session)=>{if(ev==='PASSWORD_RECOVERY'){show('vLogin');$('newPass').hidden=false;return}if(ev==='SIGNED_IN'&&!booted)boot();if(ev==='SIGNED_OUT'){ME=null;MEM=null}});
+  boot();
+}
+selfTest();
+}
+</script>
+</body>
+</html>

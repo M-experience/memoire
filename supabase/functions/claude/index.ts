@@ -1,0 +1,90 @@
+// Fonction « claude » de Memoire : relaie les appels à l'API Anthropic,
+// garde la clé côté serveur, applique le budget annuel de chaque utilisateur
+// et enregistre la consommation (jetons et coût) dans ai_usage.
+import { createClient } from "jsr:@supabase/supabase-js@2";
+
+const PRICE: Record<string, [number, number]> = {
+  "claude-haiku-5-5": [0.10, 0.50],
+  "claude-sonnet-5-5": [2, 10],
+  "claude-opus-5-5": [4, 20],
+};
+const TASKS = new Set(["kw", "tr", "ev", "plan"]);
+const MAX_TOKENS = 4000;
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+
+function cost(model: string, i: number, o: number) {
+  const p = PRICE[model] ?? PRICE["claude-sonnet-5-5"];
+  const mult = model === "claude-haiku-5-5" && i > 100000 ? 5 : 1;
+  return ((i * p[0] + o * p[1]) * mult) / 1e6;
+}
+
+// année universitaire : à partir du 1er septembre
+function yearStart() {
+  const d = new Date();
+  const y = d.getUTCMonth() >= 8 ? d.getUTCFullYear() : d.getUTCFullYear() - 1;
+  return new Date(Date.UTC(y, 8, 1)).toISOString();
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return json(405, { error: { message: "Méthode non autorisée" } });
+
+  const url = Deno.env.get("SUPABASE_URL")!;
+  const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
+  if (!apiKey) return json(500, { error: { message: "Clé Anthropic non configurée sur le serveur (secret ANTHROPIC_API_KEY)." } });
+
+  const admin = createClient(url, service, { auth: { persistSession: false } });
+  const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+  const { data: u, error: ue } = await admin.auth.getUser(token);
+  if (ue || !u?.user) return json(401, { error: { message: "Session invalide : reconnectez-vous." } });
+  const uid = u.user.id;
+
+  const { data: prof } = await admin.from("profiles").select("role, active, ai_budget_usd").eq("id", uid).single();
+  if (!prof?.active) return json(403, { error: { message: "Compte non activé : demandez l'accès à l'administrateur." } });
+
+  let body: any;
+  try { body = await req.json(); } catch { return json(400, { error: { message: "Requête invalide" } }); }
+  const model = PRICE[body.model] ? body.model : "claude-haiku-5-5";
+  const task = TASKS.has(body.task) ? body.task : "kw";
+  const messages = Array.isArray(body.messages) ? body.messages.slice(0, 4) : null;
+  if (!messages?.length) return json(400, { error: { message: "Requête invalide" } });
+  const memoire_id = typeof body.memoire_id === "string" ? body.memoire_id : null;
+
+  // budget annuel (les administrateurs n'ont pas de plafond)
+  let spent = 0;
+  if (prof.role !== "admin") {
+    const { data: rows } = await admin.from("ai_usage").select("cost_usd").eq("user_id", uid).gte("created_at", yearStart());
+    spent = (rows || []).reduce((a: number, r: any) => a + Number(r.cost_usd), 0);
+    if (spent >= Number(prof.ai_budget_usd)) {
+      return json(429, { error: { message: `Budget IA de l'année atteint (${Number(prof.ai_budget_usd).toFixed(2)} $). Demandez une rallonge à l'administrateur.`, code: "budget" } });
+    }
+  }
+
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
+    body: JSON.stringify({ model, max_tokens: Math.min(Number(body.max_tokens) || 2000, MAX_TOKENS), messages }),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) return json(r.status, { error: { message: data?.error?.message || `Erreur Anthropic ${r.status}` } });
+
+  const us = data.usage || {};
+  const i = (us.input_tokens || 0) + (us.cache_creation_input_tokens || 0) + (us.cache_read_input_tokens || 0);
+  const o = us.output_tokens || 0;
+  const c = cost(model, i, o);
+  await admin.from("ai_usage").insert({ user_id: uid, memoire_id, task, model, input_tokens: i, output_tokens: o, cost_usd: c });
+
+  return json(200, {
+    content: data.content,
+    usage: { input_tokens: i, output_tokens: o, cost_usd: c },
+    budget: { spent: spent + c, limit: Number(prof.ai_budget_usd), unlimited: prof.role === "admin" },
+  });
+});
