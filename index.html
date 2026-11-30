@@ -27,13 +27,13 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Public Sans"
 h1,h2,h3{font-family:Literata,Georgia,serif;font-weight:650;line-height:1.1;text-wrap:balance;margin:0}
 h1{font-size:clamp(30px,4.4vw,46px)}h2{font-size:24px}h3{font-size:18px;line-height:1.3}
 a{color:inherit}
-.wrap{max-width:1040px;margin:0 auto;padding:clamp(24px,4vw,56px) max(4vw,16px) 80px}
+.wrap{max-width:min(1440px,94vw);margin:0 auto;padding:clamp(24px,4vw,56px) max(4vw,16px) 80px}
 header p{color:var(--mute);max-width:62ch;margin:12px 0 0}
 .step{position:relative;padding:28px 0 28px 56px;border-left:2px solid var(--line);margin-left:16px}
 .step:last-of-type{border-left-color:transparent}
 .num{position:absolute;left:-18px;top:26px;width:34px;height:34px;border-radius:50%;background:var(--bg);border:2px solid var(--ink);display:grid;place-items:center;font:650 15px "Public Sans",sans-serif}
 .step.off{opacity:.45;pointer-events:none}
-.step .lead{color:var(--mute);margin:6px 0 16px;max-width:66ch}
+.step .lead{color:var(--mute);margin:6px 0 16px;max-width:90ch}
 label{display:block;font-weight:500;margin:14px 0 6px}
 input[type=text],input[type=password],input[type=number],textarea,select{width:100%;font:16px/1.4 inherit;font-family:inherit;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:6px;padding:10px 12px;min-height:44px}
 textarea{resize:vertical;min-height:96px}
@@ -856,15 +856,15 @@ function renderClean(c){
   el.hidden=false;
   el.innerHTML=`${nonEv.length?`<p style="margin:0 0 8px"><b>Pourquoi ${nonEv.length} référence(s) non évaluée(s) ?</b> Chaque recherche, générale ou par axe, ajoute ses résultats au corpus, mais Claude n'évalue que ${esc($('nEval').value||40)} références par clic sur « Évaluer », en commençant par les plus proches de vos concepts. Les autres attendent : relancez « Évaluer » pour les traiter, ou retirez-les.</p>`:''}
 <div class="row"><button class="small" data-clean="non"${delNon?'':' disabled'}>Retirer les non évaluées (${delNon})</button><button class="small" data-clean="ecart"${delEc?'':' disabled'}>Retirer les « à écarter » (${delEc})</button><span class="status" id="stClean"></span></div>
-<p class="note" style="margin:6px 0 0">Les références que vous avez marquées « à lire », « lu » ou « retenu », ou annotées, ne sont jamais retirées. Une référence retirée peut revenir lors d'une prochaine recherche.</p>`;
+<p class="note" style="margin:6px 0 0">Les références que vous avez marquées « à lire », « lu » ou « retenu », ou annotées, ne sont jamais retirées. La suppression est définitive ; une référence supprimée peut seulement revenir si une nouvelle recherche la retrouve.</p>`;
   el.querySelectorAll('[data-clean]').forEach(bt=>bt.onclick=async()=>{
     const kind=bt.dataset.clean;
-    if(bt.dataset.armed!=='1'){bt.dataset.armed='1';const t=bt.textContent;bt.textContent='Confirmer : '+t.toLowerCase();bt.classList.add('main');setTimeout(()=>{if(bt.isConnected){bt.dataset.armed='';bt.textContent=t;bt.classList.remove('main')}},5000);return}
-    const L=(kind==='non'?nonEv:ecart).filter(x=>!keepRef(x));const ids=L.map(x=>x.id);bt.disabled=true;
-    for(let i=0;i<ids.length;i+=100){const {error}=await sb.from('refs').delete().in('id',ids.slice(i,i+100));if(error){$('stClean').innerHTML='<span class="err">'+esc(error.message)+'</span>';return}}
+    const L=(kind==='non'?nonEv:ecart).filter(x=>!keepRef(x));const ids=L.map(x=>x.id);bt.disabled=true;$('stClean').textContent='Suppression de '+ids.length+' référence(s)…';let n=0;
+    for(let i=0;i<ids.length;i+=100){const {data:del,error}=await sb.from('refs').delete().in('id',ids.slice(i,i+100)).select('id');if(error){$('stClean').innerHTML='<span class="err">'+esc(error.message)+'</span>';bt.disabled=false;return}n+=(del||[]).length}
+
     const gone=new Set(ids);S.items=S.items.filter(x=>!gone.has(x.id));ids.forEach(id=>delete S.ev[id]);
     logAct('cleanup',{kind,removed:ids.length});render();renderAxes();
-    const st=$('stClean');if(st)st.textContent=ids.length+' référence(s) retirée(s) du corpus.';
+    await loadRefs();render();renderAxes();const st=$('stClean');if(st)st.innerHTML=esc(n+' référence(s) supprimée(s) définitivement du corpus.')+(n<ids.length?' <span class="err">'+(ids.length-n)+' n\'ont pas pu être supprimées.</span>':'');
   });
 }
 
