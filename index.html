@@ -1038,8 +1038,8 @@ function alertBox(m){setSaved('Erreur : '+m)}
 async function loadAtelier(){
   const y=acadYear();
   let {data:m,error}=await sb.from('memoires').select('*').eq('student_id',ME.id).eq('year',y).maybeSingle();
-  if(!m&&!error){let t0='';try{const {data:sj}=await sb.rpc('my_roster_sujet');t0=String(sj||'').split('\n')[0].replace(/^peut[ -]?[eê]tre\s*:\s*/i,'').trim().slice(0,300)}catch(e){}
-    const r=await sb.from('memoires').insert({student_id:ME.id,year:y,title:t0}).select().single();m=r.data;error=r.error}
+  if(!m&&!error){let t0='',p0='';try{const {data:st}=await sb.rpc('my_roster_start');const r0=(st||[])[0]||{};t0=String(r0.sujet||'').split('\n')[0].replace(/^peut[ -]?[eê]tre\s*:\s*/i,'').trim().slice(0,300);p0=String(r0.problematique||'').trim().slice(0,4000)}catch(e){}
+    const r=await sb.from('memoires').insert({student_id:ME.id,year:y,title:t0,problematique:p0}).select().single();m=r.data;error=r.error}
   if(error){$('st1').innerHTML='<span class="err">'+esc(error.message)+'</span>';return}
   MEM=m;$('memYear').textContent=y+'-'+(y+1);
   $('title').value=m.title||'';$('prob').value=m.problematique||'';
@@ -1286,7 +1286,7 @@ async function viewTeacher(arg){
   let info={};try{const {data:ri}=await sb.rpc('roster_info');(ri||[]).forEach(r=>info[lc(r.email)]=r)}catch(e){}
   const emailOf={};Object.entries(names).forEach(([id,p])=>emailOf[id]=lc(p.email));rows.forEach(r=>emailOf[r.student_id]=lc(r.email));
   const clsOf=e=>{const i=info[lc(e)];return i&&i.classe?'<span class="note"> · '+esc(i.classe)+'</span>':''};
-  const sujOf=(e,fallback)=>{const i=info[lc(e)];return i&&(i.sujet||i.motif)?`${i.sujet?esc(i.sujet.split('\n')[0]):'<span class="note">Sujet non renseigné</span>'}${i.motif?'<div class="note">'+esc(i.motif)+'</div>':''}`:fallback};
+  const sujOf=(e,fallback)=>{const i=info[lc(e)];return i&&(i.sujet||i.motif)?`${i.sujet?esc(i.sujet.split('\n')[0]):'<span class="note">Sujet non renseigné</span>'}${i.problematique?'<div class="note" style="color:var(--ink)">'+esc(i.problematique.length>220?i.problematique.slice(0,220)+'…':i.problematique)+'</div>':''}${i.motif?'<div class="note">'+esc(i.motif)+'</div>':''}`:fallback};
   const maxRead=Math.max(1,...rows.map(r=>r.refs_read+r.refs_kept));
   const days=d=>d?Math.floor((Date.now()-new Date(d))/864e5):null;
   el.innerHTML=`<h1>${esc(heading)}</h1>
@@ -1311,6 +1311,9 @@ async function viewFollow(mid){
     sb.from('milestones').select('*').eq('memoire_id',mid),
     sb.from('activity').select('kind,created_at,detail').eq('memoire_id',mid).order('created_at',{ascending:false}).limit(15)]);
   if(!m){el.innerHTML='<p class="err">Mémoire introuvable ou non accessible.</p>';return}
+  let cad=null;try{const {data:sp}=await sb.from('profiles').select('email').eq('id',m.student_id).maybeSingle();const {data:ri}=await sb.rpc('roster_info');cad=(ri||[]).find(r=>sp&&r.email===String(sp.email).toLowerCase())||null}catch(e){}
+  const CADL={concepts:'Concepts et auteurs clés',terrain:'Terrain',donnees:'Données et mode de collecte',methode:'Méthode d\'analyse'};
+  const cadHtml=cad&&(cad.cadrage||cad.sujet||cad.classe)?`<details class="box" style="margin-top:12px"><summary><b>Fiche de cadrage (tableau de suivi)</b>${cad.classe?' · '+esc(cad.classe):''}</summary>${cad.sujet?'<p><b>Sujet :</b> '+esc(cad.sujet)+'</p>':''}${cad.problematique&&cad.problematique!==m.problematique?'<p><b>Question de recherche :</b> '+esc(cad.problematique)+'</p>':''}${Object.entries(CADL).map(([k,l])=>cad.cadrage&&cad.cadrage[k]?'<p><b>'+l+' :</b> '+esc(cad.cadrage[k]).replace(/\n/g,'<br>')+'</p>':'').join('')}${cad.motif?'<p class="note">Motif de l\'affectation : '+esc(cad.motif)+'</p>':''}</details>`:'';
   const names=await loadNames([m.student_id,...(cs||[]).map(c=>c.author_id),...(ms||[]).map(x=>x.validated_by)]);
   const ws=m.workspace||{};const done=Object.fromEntries((ms||[]).map(x=>[x.kind,x]));
   const groups={retenu:'Retenues',lu:'Lues',a_lire:'À lire',a_trier:'À trier',ecarte:'Écartées'};
@@ -1319,7 +1322,7 @@ async function viewFollow(mid){
   const ACT={search:'Recherche de sources',evaluation:'Tri par l\'IA',plan:'Plan proposé',version:'Nouvelle version de la problématique',comment:'Commentaire',status:'Statut de lecture modifié',axes:'Fiches d\'axes',cleanup:'Nettoyage du corpus'};
   el.innerHTML=`<p><a href="#etudiants">← Retour à la liste</a></p>
 <h1>${esc(who(names[m.student_id]))} <span class="yr">${m.year}-${m.year+1}</span></h1>
-<div class="box"><h3>${esc(m.title||'(sans titre)')}</h3><p>${esc(m.problematique||'Problématique non renseignée.')}</p>${chips?'<div class="chips">'+chips+'</div>':''}</div>
+<div class="box"><h3>${esc(m.title||'(sans titre)')}</h3><p>${esc(m.problematique||'Problématique non renseignée.')}</p>${chips?'<div class="chips">'+chips+'</div>':''}</div>${cadHtml}
 ${tSee('axes')&&(ws.axes||[]).length?`<h2 style="margin-top:24px">Axes de l'état de l'art</h2>`+ws.axes.map(a=>{const R=(rs||[]).filter(r=>(r.axis_ids||[]).includes(a.id));const lu=R.filter(r=>r.student_status==='lu'||r.student_status==='retenu').length,ret=R.filter(r=>r.student_status==='retenu').length;const ok=(a.reperes||[]).filter(x=>x.found===true).length;return `<div class="axis"><h3>${esc(a.titre||'(sans titre)')}</h3>${a.question?`<p>${esc(a.question)}</p>`:''}<div class="cov"><span><b>${R.length}</b>trouvées</span><span><b>${lu}</b>lues</span><span class="${ret<3?'weak':''}"><b>${ret}</b>retenues</span><span><b>${ok}</b>repères vérifiés sur ${(a.reperes||[]).length}</span></div>${a.angle_mort?`<p class="note">Angle mort signalé : ${esc(a.angle_mort)}</p>`:''}</div>`}).join(''):''}
 ${tSee('jalons')?`<h2 style="margin-top:24px">Jalons</h2><div>${Object.entries(MILES).map(([k,l])=>`<label class="mile ${done[k]?'ok':''}"><input type="checkbox" data-mile="${k}"${done[k]?' checked':''}> ${l}${done[k]?' <span class="note">('+esc(who(names[done[k].validated_by]))+', '+esc(fmtD(done[k].validated_at))+')</span>':''}</label>`).join('')}</div>`:''}
 <div class="grid2" style="margin-top:24px">

@@ -1,3 +1,4 @@
 -- 006 : colonnes classe, sujet, motif dans roster ; my_pending_students renvoie classe et sujet
 -- 007 : fonctions roster_info() (enseignant : ses étudiants ; admin : tous) et my_roster_sujet() (titre pré-rempli)
 -- (appliquées sur le projet Supabase ; voir l'historique des migrations)
+-- 008 : roster.problematique et roster.cadrage (concepts, terrain, données, méthode) ; roster_info() les renvoie ; my_roster_start() pour pré-remplir titre et problématique
