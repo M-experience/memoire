@@ -138,6 +138,7 @@ table.t{width:100%;border-collapse:collapse;font-size:15px;margin-top:12px}.t th
 @media(max-width:600px){.step{padding-left:30px;margin-left:12px}.num{left:-15px;width:28px;height:28px;font-size:13px}.grid2{grid-template-columns:minmax(0,1fr)}.card .head{grid-template-columns:minmax(0,1fr)}.stamp{justify-self:start}}
 @media(prefers-reduced-motion:reduce){.bar i{transition:none}}
 .previewBar[hidden]{display:none}
+.sbxBar{background:light-dark(#fff1e6,#2e2218);border:2px solid light-dark(#e9a46a,#7a5333);border-radius:12px;padding:12px 16px;margin:0 0 18px}.sbxBar[hidden]{display:none}
 /* zones de couleur */
 #vAtelier .step{isolation:isolate;padding-right:22px;padding-bottom:34px;margin-bottom:14px;--zone:transparent;--zb:var(--line)}
 #vAtelier .step::after{content:"";position:absolute;inset:10px 0 0 30px;background:var(--zone);border:1.5px solid var(--zb);border-radius:14px;z-index:-1}
@@ -202,7 +203,8 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 
 <div class="wrap view" id="vAtelier" hidden>
 <header>
-<h1>Mon mémoire <span class="yr" id="memYear"></span></h1>
+<div class="sbxBar" id="sbxBar" hidden><div><b>Espace d'essai</b> pour <span id="sbxName"></span>. Vous pouvez tout tester ici : rien n'est écrit dans l'espace de l'étudiant, qui garde seulement son titre et sa problématique.</div><div class="row" style="margin:8px 0 0"><button class="small main" id="sbxSave">Sauvegarder l'essai et quitter</button><button class="small" id="sbxPurge">Purger l'essai</button><button class="small" id="sbxQuit">Quitter (reprendre plus tard)</button></div></div>
+<h1><span id="atTitle">Mon mémoire</span> <span class="yr" id="memYear"></span></h1>
 <p>Partez d'un titre et d'une problématique. Memoire propose des mots-clés et des requêtes, interroge HAL, Cairn, OpenEdition et la littérature anglophone (OpenAlex), puis indique pour chaque référence si elle mérite d'être lue. Tout est enregistré et visible par vos enseignants.</p>
 <div class="row" id="nameRow" hidden style="margin-top:12px"><label for="myName" style="margin:0">Votre nom</label><input type="text" id="myName" style="max-width:280px"><button class="small" id="btnName">Enregistrer</button></div>
 </header>
@@ -337,8 +339,9 @@ const safeUrl=u=>/^https:\/\//.test(u||'')?u:'';
 const S={kwFr:[],kwEn:[],angles:[],items:[],ev:{},plan:''};
 const CONF=window.MEMOIRE_CONFIG||{};
 const sb=(window.supabase&&CONF.url&&CONF.key)?window.supabase.createClient(CONF.url,CONF.key):null;
-let ME=null,MEM=null,BUDGET=null;
+let ME=null,MEM=null,BUDGET=null,SANDBOX=null,MEMKEY=null;
 const WSK=['mode','modelBig','modelSmall','mailto','yearFrom','perQuery','qFr','qEn','authors'];
+const WSDEF={};WSK.forEach(k=>{const e=document.getElementById(k);if(e)WSDEF[k]=e.value});
 const acadYear=()=>{const d=new Date();return d.getMonth()>=8?d.getFullYear():d.getFullYear()-1};
 const yearStartISO=()=>new Date(Date.UTC(acadYear(),8,1)).toISOString();
 
@@ -347,7 +350,7 @@ let saveT=null;
 function setSaved(t){$('saveState').textContent=t}
 function saveAll(){if(!MEM)return;clearTimeout(saveT);setSaved('Enregistrement…');saveT=setTimeout(flush,700)}
 async function flush(){
-  if(!MEM)return;const ws={};WSK.forEach(k=>ws[k]=$(k).value);
+  clearTimeout(saveT);if(!MEM)return;const ws={};WSK.forEach(k=>ws[k]=$(k).value);if(MEM.workspace&&MEM.workspace.sandboxName)ws.sandboxName=MEM.workspace.sandboxName;
   Object.assign(ws,{clips:S.clips||[],kwFr:S.kwFr,kwEn:S.kwEn,angles:S.angles,sugAuthors:S.sugAuthors||[],axes:(S.axes||[]).map(({_busy,_err,...a})=>a)});
   const {error}=await sb.from('memoires').update({title:$('title').value,problematique:$('prob').value,workspace:ws,plan_draft:S.plan||''}).eq('id',MEM.id);
   setSaved(error?'Erreur d\'enregistrement : '+error.message:'Enregistré');
@@ -1035,26 +1038,42 @@ $('btnCmt').addEventListener('click',async()=>{const v=$('cmtBody').value.trim()
 function alertBox(m){setSaved('Erreur : '+m)}
 
 /* ---------- ouverture de l'atelier ---------- */
-async function loadAtelier(){
-  const y=acadYear();
-  let {data:m,error}=await sb.from('memoires').select('*').eq('student_id',ME.id).eq('year',y).maybeSingle();
-  if(!m&&!error){let t0='',p0='';try{const {data:st}=await sb.rpc('my_roster_start');const r0=(st||[])[0]||{};t0=String(r0.sujet||'').split('\n')[0].replace(/^peut[ -]?[eê]tre\s*:\s*/i,'').trim().slice(0,300);p0=String(r0.problematique||'').trim().slice(0,4000)}catch(e){}
+async function sandboxStart(email){
+  // titre et problématique de départ : mémoire réel de l'étudiant s'il est lisible, sinon tableau de suivi
+  let t='',p='',name=email;
+  try{const {data:pr}=await sb.from('profiles').select('id,full_name').eq('email',email).maybeSingle();if(pr){name=pr.full_name||email;const {data:mm}=await sb.from('memoires').select('title,problematique').eq('student_id',pr.id).is('sandbox_for',null).eq('year',acadYear()).maybeSingle();if(mm){t=mm.title||'';p=mm.problematique||''}}}catch(e){}
+  if(!t&&!p){try{const {data:ri}=await sb.rpc('roster_info');const r=(ri||[]).find(x=>x.email===email);if(r){name=r.full_name||name;t=String(r.sujet||'').split('\n')[0].replace(/^peut[ -]?[eê]tre\s*:\s*/i,'').trim().slice(0,300);p=String(r.problematique||'').trim()}}catch(e){}}
+  return {t,p,name};
+}
+async function loadAtelier(sbx){
+  const y=acadYear();SANDBOX=sbx||null;
+  let m,error;
+  if(sbx){({data:m,error}=await sb.from('memoires').select('*').eq('student_id',ME.id).eq('sandbox_for',sbx).eq('archived',false).order('updated_at',{ascending:false}).limit(1).maybeSingle());
+    if(!m&&!error){const st=await sandboxStart(sbx);const r=await sb.from('memoires').insert({student_id:ME.id,year:y,sandbox_for:sbx,title:st.t,problematique:st.p,workspace:{sandboxName:st.name}}).select().single();m=r.data;error=r.error}}
+  else ({data:m,error}=await sb.from('memoires').select('*').eq('student_id',ME.id).eq('year',y).is('sandbox_for',null).maybeSingle());
+  if(!sbx&&!m&&!error){let t0='',p0='';try{const {data:st}=await sb.rpc('my_roster_start');const r0=(st||[])[0]||{};t0=String(r0.sujet||'').split('\n')[0].replace(/^peut[ -]?[eê]tre\s*:\s*/i,'').trim().slice(0,300);p0=String(r0.problematique||'').trim().slice(0,4000)}catch(e){}
     const r=await sb.from('memoires').insert({student_id:ME.id,year:y,title:t0,problematique:p0}).select().single();m=r.data;error=r.error}
   if(error){$('st1').innerHTML='<span class="err">'+esc(error.message)+'</span>';return}
-  MEM=m;$('memYear').textContent=y+'-'+(y+1);
+  MEM=m;MEMKEY=sbx?'sbx:'+sbx:'own';$('memYear').textContent=y+'-'+(y+1);
   $('title').value=m.title||'';$('prob').value=m.problematique||'';
-  const ws=m.workspace||{};WSK.forEach(k=>{if(ws[k]!=null&&ws[k]!=='')$(k).value=ws[k]});
+  const ws=m.workspace||{};WSK.forEach(k=>{$(k).value=(ws[k]!=null&&ws[k]!=='')?ws[k]:(WSDEF[k]||'')});
+  syncSandbox(ws.sandboxName||sbx);RF=null;renderRf();['st1','st2','stRf','stV'].forEach(k=>{if($(k))$(k).textContent=''});
   if(!$('mode').value)$('mode').value='claude';
   S.kwFr=ws.kwFr||[];S.kwEn=ws.kwEn||[];S.angles=ws.angles||[];S.sugAuthors=ws.sugAuthors||[];S.axes=ws.axes||[];S.clips=ws.clips||[];S.plan=m.plan_draft||'';
   qEdited=!!(ws.qFr||ws.qEn);
   $('nameRow').hidden=!!ME.full_name;
   await loadRefs();
-  if(S.kwFr.length||S.kwEn.length){renderKw();$('s2body').classList.remove('off');$('sAx').classList.remove('off')}
-  if((S.axes||[]).length)$('sAx').classList.remove('off');
-  if(S.items.length)$('s3').classList.remove('off');
+  renderKw();const hasKw=!!(S.kwFr.length||S.kwEn.length);$('s2body').classList.toggle('off',!hasKw);$('sAx').classList.toggle('off',!(hasKw||(S.axes||[]).length));$('s3').classList.toggle('off',!S.items.length);
   render();renderAxes();renderClips();fillRfTarget();syncSettings();['title','prob'].forEach(k=>growBig($(k)));syncMode();loadCost();loadHistory();setSaved('');
 }
 $('btnName').addEventListener('click',async()=>{const v=$('myName').value.trim();if(!v)return;const {error}=await sb.from('profiles').update({full_name:v}).eq('id',ME.id);if(!error){ME.full_name=v;$('nameRow').hidden=true;$('meName').textContent=v}});
+
+function syncSandbox(name){const on=!!SANDBOX;$('sbxBar').hidden=!on;if(on)$('sbxName').textContent=name||SANDBOX;$('atTitle').textContent=on?'Essai : '+(name||SANDBOX):'Mon mémoire';
+  $('s4').style.display=on?'none':'';const nb=document.querySelector('#secNav [data-go=s4]');if(nb)nb.style.display=on?'none':''}
+async function leaveSandbox(){await flush();MEM=null;MEMKEY=null;SANDBOX=null;location.hash='#etudiants'}
+$('sbxQuit').onclick=leaveSandbox;
+$('sbxSave').onclick=async()=>{if(!MEM)return;await flush();const {error}=await sb.from('memoires').update({archived:true}).eq('id',MEM.id);if(error){setSaved('Erreur : '+error.message);return}leaveSandbox()};
+$('sbxPurge').onclick=async()=>{if(!MEM||!SANDBOX)return;if(!confirm('Purger cet essai ? Tout ce qui a été généré dans l\'essai sera supprimé définitivement. L\'espace de l\'étudiant n\'est pas concerné.'))return;clearTimeout(saveT);const {error}=await sb.from('memoires').delete().eq('id',MEM.id).not('sandbox_for','is',null);if(error){setSaved('Erreur : '+error.message);return}MEM=null;MEMKEY=null;SANDBOX=null;location.hash='#etudiants'};
 
 /* ================= Axes de l'état de l'art ================= */
 const newAxId=()=>'ax'+Math.random().toString(36).slice(2,9);
@@ -1287,16 +1306,22 @@ async function viewTeacher(arg){
   const emailOf={};Object.entries(names).forEach(([id,p])=>emailOf[id]=lc(p.email));rows.forEach(r=>emailOf[r.student_id]=lc(r.email));
   const clsOf=e=>{const i=info[lc(e)];return i&&i.classe?'<span class="note"> · '+esc(i.classe)+'</span>':''};
   const sujOf=(e,fallback)=>{const i=info[lc(e)];return i&&(i.sujet||i.motif)?`${i.sujet?esc(i.sujet.split('\n')[0]):'<span class="note">Sujet non renseigné</span>'}${i.problematique?'<div class="note" style="color:var(--ink)">'+esc(i.problematique.length>220?i.problematique.slice(0,220)+'…':i.problematique)+'</div>':''}${i.motif?'<div class="note">'+esc(i.motif)+'</div>':''}`:fallback};
+  const essBtn=e=>e?`<div><button class="link" data-essai="${esc(lc(e))}" title="Ouvrir un espace d'essai avec le titre et la problématique de cet étudiant">Essayer son espace</button></div>`:'';
+  const {data:mine}=await sb.from('memoires').select('id,sandbox_for,archived,updated_at,title,workspace').eq('student_id',ME.id).not('sandbox_for','is',null).order('updated_at',{ascending:false});
   const maxRead=Math.max(1,...rows.map(r=>r.refs_read+r.refs_kept));
   const days=d=>d?Math.floor((Date.now()-new Date(d))/864e5):null;
   el.innerHTML=`<h1>${esc(heading)}</h1>
 ${adm?`<div class="row viewas"><label for="tAs" style="margin:0">Voir comme</label><select id="tAs" style="width:auto"><option value="">L'administrateur : tous les étudiants</option>${staff.map(t=>`<option value="${esc(t.email)}"${t.email===viewAs?' selected':''}>${esc(t.name)}${t.id?'':' (pas encore connecté)'}</option>`).join('')}</select>${viewAs?'<span class="note">Vous voyez la liste telle que cet enseignant la voit. Vos actions restent celles de l\'administrateur.</span>':''}</div>`:''}
 <div class="row"><label for="tYear" style="margin:0">Année</label><select id="tYear" style="width:auto">${years.map(v=>`<option value="${v}"${v===y?' selected':''}>${v}-${v+1}</option>`).join('')}</select><span class="note">${rows.length} mémoire(s) en cours${notStarted.length?', '+notStarted.length+' étudiant(s) pas encore commencé(s)':''}</span></div>
 <div class="scroll"><table class="t"><thead><tr><th>Étudiant</th><th>Sujet</th><th class="n">Versions</th><th class="n">Corpus</th><th class="n">Évaluées</th><th>Lues et retenues</th><th>Plan</th><th>Jalons</th><th class="n">Commentaires</th><th>Dernière activité</th></tr></thead><tbody>
-${rows.map(r=>{const d=days(r.last_activity||r.updated_at);return `<tr class="click" data-go="${esc(r.id)}"><td><b>${esc(r.full_name||r.email)}</b>${clsOf(r.email)}</td><td>${esc(r.title||'(sans titre)')}</td><td class="n">${r.versions}</td><td class="n">${r.refs_total}</td><td class="n">${r.refs_evaluated}</td><td><span class="minibar"><i style="width:${Math.round(100*(r.refs_read+r.refs_kept)/maxRead)}%"></i></span> ${r.refs_read} lues, ${r.refs_kept} retenues</td><td>${r.has_plan?'Esquisse':'-'}</td><td>${(r.milestones||[]).map(k=>esc(MILES[k]||k).split(' ')[0]).join(', ')||'-'}</td><td class="n">${r.open_comments}</td><td${d!=null&&d>14?' class="err"':''}>${d==null?'-':d===0?'aujourd\'hui':'il y a '+d+' j'}</td></tr>`}).join('')}
-${notStarted.map(id=>`<tr><td><b>${esc(who(names[id]))}</b>${clsOf(emailOf[id])}</td><td>${sujOf(emailOf[id],'')}</td><td colspan="8" class="note">Pas encore commencé</td></tr>`).join('')}
-${(pendS||[]).map(p=>`<tr><td><b>${esc(p.full_name||p.email)}</b>${clsOf(p.email)}</td><td>${sujOf(p.email,'')}</td><td colspan="8" class="note">Pas encore connecté à Memoire</td></tr>`).join('')}
+${rows.map(r=>{const d=days(r.last_activity||r.updated_at);return `<tr class="click" data-go="${esc(r.id)}"><td><b>${esc(r.full_name||r.email)}</b>${clsOf(r.email)}${essBtn(r.email)}</td><td>${esc(r.title||'(sans titre)')}</td><td class="n">${r.versions}</td><td class="n">${r.refs_total}</td><td class="n">${r.refs_evaluated}</td><td><span class="minibar"><i style="width:${Math.round(100*(r.refs_read+r.refs_kept)/maxRead)}%"></i></span> ${r.refs_read} lues, ${r.refs_kept} retenues</td><td>${r.has_plan?'Esquisse':'-'}</td><td>${(r.milestones||[]).map(k=>esc(MILES[k]||k).split(' ')[0]).join(', ')||'-'}</td><td class="n">${r.open_comments}</td><td${d!=null&&d>14?' class="err"':''}>${d==null?'-':d===0?'aujourd\'hui':'il y a '+d+' j'}</td></tr>`}).join('')}
+${notStarted.map(id=>`<tr><td><b>${esc(who(names[id]))}</b>${clsOf(emailOf[id])}${essBtn(emailOf[id])}</td><td>${sujOf(emailOf[id],'')}</td><td colspan="8" class="note">Pas encore commencé</td></tr>`).join('')}
+${(pendS||[]).map(p=>`<tr><td><b>${esc(p.full_name||p.email)}</b>${clsOf(p.email)}${essBtn(p.email)}</td><td>${sujOf(p.email,'')}</td><td colspan="8" class="note">Pas encore connecté à Memoire</td></tr>`).join('')}
 </tbody></table></div>${!rows.length&&!notStarted.length&&!(pendS||[]).length?`<p class="note">${viewAs?'Aucun étudiant n\'est attribué à cet enseignant pour l\'instant. Les attributions se font dans Administration.':'Aucun étudiant ne vous est attribué pour l\'instant. L\'administrateur gère les attributions.'}</p>`:''}`;
+  if((mine||[]).length)el.insertAdjacentHTML('beforeend',`<h2 style="margin-top:28px">Mes essais</h2><p class="note">Espaces d'essai que vous avez ouverts. Ils ne sont jamais visibles par les étudiants.</p><div class="scroll"><table class="t"><thead><tr><th>Étudiant</th><th>Titre</th><th>État</th><th>Modifié</th><th></th></tr></thead><tbody>${mine.map(x=>`<tr><td><b>${esc((x.workspace&&x.workspace.sandboxName)||x.sandbox_for)}</b></td><td>${esc(x.title||'')}</td><td>${x.archived?'Sauvegardé':'En cours'}</td><td>${esc(fmtD(x.updated_at))}</td><td><button class="small" data-esopen="${esc(x.id)}" data-esmail="${esc(x.sandbox_for)}">${x.archived?'Rouvrir':'Reprendre'}</button> <button class="link danger" data-esdel="${esc(x.id)}">Purger</button></td></tr>`).join('')}</tbody></table></div>`);
+  el.querySelectorAll('[data-essai]').forEach(b=>b.onclick=e=>{e.stopPropagation();location.hash='essai-'+encodeURIComponent(b.dataset.essai)});
+  el.querySelectorAll('[data-esopen]').forEach(b=>b.onclick=async()=>{const em=b.dataset.esmail;await sb.from('memoires').update({archived:true}).eq('student_id',ME.id).eq('sandbox_for',em).eq('archived',false);await sb.from('memoires').update({archived:false}).eq('id',b.dataset.esopen);MEMKEY=null;const hh='#essai-'+encodeURIComponent(em);if(location.hash===hh)route();else location.hash=hh});
+  el.querySelectorAll('[data-esdel]').forEach(b=>b.onclick=async()=>{if(!confirm('Purger cet essai définitivement ?'))return;const {error}=await sb.from('memoires').delete().eq('id',b.dataset.esdel).not('sandbox_for','is',null);if(error){alert(error.message);return}if(MEM&&MEM.id===b.dataset.esdel){MEM=null;MEMKEY=null}viewTeacher()});
   if($('tAs'))$('tAs').onchange=()=>{try{sessionStorage.setItem('memViewAs',$('tAs').value)}catch(e){}viewTeacher()};
   $('tYear').onchange=()=>{sessionStorage.setItem('memYear',$('tYear').value);viewTeacher()};
   el.querySelectorAll('[data-go]').forEach(tr=>tr.onclick=()=>{location.hash='suivi-'+tr.dataset.go});
@@ -1428,9 +1453,12 @@ function navFor(role){const L=[];if(role==='etudiant'||role==='admin'||(role==='
 async function route(){
   if(!ME||!ME.active)return;
   const h=location.hash.replace('#','');const L=navFor(role());
+  if(h.startsWith('essai-')&&ME.role!=='etudiant'){const em=decodeURIComponent(h.slice(6)).toLowerCase();
+    $('navLinks').innerHTML=L.map(([k,l])=>`<a href="#${k}" class="${k==='etudiants'?'on':''}">${l}</a>`).join('');
+    show('vAtelier');if(MEMKEY!=='sbx:'+em){if(MEM)await flush();await loadAtelier(em)}return}
   let v=h.startsWith('suivi-')?'etudiants':h;if(!L.some(l=>l[0]===v))v=L[0][0];
   $('navLinks').innerHTML=L.map(([k,l])=>`<a href="#${k}" class="${k===v?'on':''}">${l}</a>`).join('');
-  if(v==='atelier'){show('vAtelier');if(!MEM)await loadAtelier()}
+  if(v==='atelier'){show('vAtelier');if(MEMKEY!=='own'){if(MEM)await flush();await loadAtelier()}}
   else if(v==='etudiants'){show('vTeacher');await viewTeacher(h.startsWith('suivi-')?h.slice(6):null)}
   else if(v==='admin'){show('vAdmin');await viewAdmin()}
 }

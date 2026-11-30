@@ -2,3 +2,5 @@
 -- 007 : fonctions roster_info() (enseignant : ses étudiants ; admin : tous) et my_roster_sujet() (titre pré-rempli)
 -- (appliquées sur le projet Supabase ; voir l'historique des migrations)
 -- 008 : roster.problematique et roster.cadrage (concepts, terrain, données, méthode) ; roster_info() les renvoie ; my_roster_start() pour pré-remplir titre et problématique
+-- 009 : espaces d'essai (memoires.sandbox_for, memoires.archived), unicité (student_id, year) limitée aux mémoires réels,
+--       création d'essais réservée aux enseignants et admins, purge par l'auteur, vue memoire_overview sans les essais
