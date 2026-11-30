@@ -257,6 +257,7 @@ table.t{width:100%;border-collapse:collapse;font-size:15px;margin-top:12px}.t th
 <div class="bar"><i id="bar3"></i></div>
 <div class="status" id="st3"></div>
 <div class="tally" id="tally"></div>
+<div class="box" id="cleanBar" hidden></div>
 <div class="filters">
 <select id="fVerdict" aria-label="Filtrer par avis"><option value="">Tous les avis</option><option value="lire">À lire</option><option value="survoler">À survoler</option><option value="ecarter">À écarter</option><option value="attente">Non évalués</option></select>
 <select id="fSrc" aria-label="Filtrer par source"><option value="">Toutes les sources</option><option>HAL</option><option>Cairn</option><option>OpenEdition</option><option>OpenAlex</option></select>
@@ -766,6 +767,7 @@ function render(){
   const ev=S.ev,its=S.items;
   const c={lire:0,survoler:0,ecarter:0,attente:0};its.forEach(x=>c[(ev[x.id]||{}).verdict||'attente']++);
   $('tally').innerHTML=Object.keys(c).map(k=>`<span><b>${c[k]}</b>${VL[k][0].toLowerCase()}</span>`).join('');
+  renderClean(c);
   const fv=$('fVerdict').value,fs=$('fSrc').value,so=$('fSort').value;
   let list=its.filter(x=>(!fv||((ev[x.id]||{}).verdict||'attente')===fv)&&(!fs||x.srcs.includes(fs)));
   const sc=x=>ev[x.id]?(ev[x.id].score||0)+1000:x.pre;
@@ -781,6 +783,28 @@ ${x.abstract?`<details><summary>Résumé d'origine</summary><p>${esc(x.abstract)
   $('plan').innerHTML=S.plan?'<div class="plan"><h2>Esquisse de plan</h2>'+md(S.plan)+'</div>':'';
 }
 ['fVerdict','fSrc','fSort'].forEach(k=>$(k).addEventListener('change',render));
+
+/* ---------- nettoyage du corpus ---------- */
+const keepRef=x=>['a_lire','lu','retenu'].includes(x.status)||!!(x.note&&x.note.trim());
+function renderClean(c){
+  const el=$('cleanBar');if(!el||!MEM)return;
+  const nonEv=S.items.filter(x=>!S.ev[x.id]||S.ev[x.id].auto),ecart=S.items.filter(x=>S.ev[x.id]&&!S.ev[x.id].auto&&S.ev[x.id].verdict==='ecarter');
+  const delNon=nonEv.filter(x=>!keepRef(x)).length,delEc=ecart.filter(x=>!keepRef(x)).length;
+  if(!nonEv.length&&!ecart.length){el.hidden=true;return}
+  el.hidden=false;
+  el.innerHTML=`${nonEv.length?`<p style="margin:0 0 8px"><b>Pourquoi ${nonEv.length} référence(s) non évaluée(s) ?</b> Chaque recherche, générale ou par axe, ajoute ses résultats au corpus, mais Claude n'évalue que ${esc($('nEval').value||40)} références par clic sur « Évaluer », en commençant par les plus proches de vos concepts. Les autres attendent : relancez « Évaluer » pour les traiter, ou retirez-les.</p>`:''}
+<div class="row"><button class="small" data-clean="non"${delNon?'':' disabled'}>Retirer les non évaluées (${delNon})</button><button class="small" data-clean="ecart"${delEc?'':' disabled'}>Retirer les « à écarter » (${delEc})</button><span class="status" id="stClean"></span></div>
+<p class="note" style="margin:6px 0 0">Les références que vous avez marquées « à lire », « lu » ou « retenu », ou annotées, ne sont jamais retirées. Une référence retirée peut revenir lors d'une prochaine recherche.</p>`;
+  el.querySelectorAll('[data-clean]').forEach(bt=>bt.onclick=async()=>{
+    const kind=bt.dataset.clean;
+    if(bt.dataset.armed!=='1'){bt.dataset.armed='1';const t=bt.textContent;bt.textContent='Confirmer : '+t.toLowerCase();bt.classList.add('main');setTimeout(()=>{if(bt.isConnected){bt.dataset.armed='';bt.textContent=t;bt.classList.remove('main')}},5000);return}
+    const L=(kind==='non'?nonEv:ecart).filter(x=>!keepRef(x));const ids=L.map(x=>x.id);bt.disabled=true;
+    for(let i=0;i<ids.length;i+=100){const {error}=await sb.from('refs').delete().in('id',ids.slice(i,i+100));if(error){$('stClean').innerHTML='<span class="err">'+esc(error.message)+'</span>';return}}
+    const gone=new Set(ids);S.items=S.items.filter(x=>!gone.has(x.id));ids.forEach(id=>delete S.ev[id]);
+    logAct('cleanup',{kind,removed:ids.length});render();renderAxes();
+    const st=$('stClean');if(st)st.textContent=ids.length+' référence(s) retirée(s) du corpus.';
+  });
+}
 
 /* ---------- exports ---------- */
 function cite(x){const a=x.authors.length?x.authors.slice(0,3).join(', ')+(x.authors.length>3?' et al.':''):'Anonyme';return `${a} (${x.year||'s.d.'}). ${x.title}.${x.venue?' '+x.venue+'.':''} ${x.url||''}`.trim()}
@@ -1139,7 +1163,7 @@ async function viewFollow(mid){
   const groups={retenu:'Retenues',lu:'Lues',a_lire:'À lire',a_trier:'À trier',ecarte:'Écartées'};
   const VLx={lire:'À lire',survoler:'À survoler',ecarter:'À écarter'};
   const chips=(ws.kwFr||[]).filter(k=>k.on).map(k=>`<span class="chip on w${k.w||1}">${['','','★ ','★★ '][k.w||1]}${esc(k.t)}</span>`).join('');
-  const ACT={search:'Recherche de sources',evaluation:'Tri par l\'IA',plan:'Plan proposé',version:'Nouvelle version de la problématique',comment:'Commentaire',status:'Statut de lecture modifié'};
+  const ACT={search:'Recherche de sources',evaluation:'Tri par l\'IA',plan:'Plan proposé',version:'Nouvelle version de la problématique',comment:'Commentaire',status:'Statut de lecture modifié',axes:'Fiches d\'axes',cleanup:'Nettoyage du corpus'};
   el.innerHTML=`<p><a href="#etudiants">← Retour à la liste</a></p>
 <h1>${esc(who(names[m.student_id]))} <span class="yr">${m.year}-${m.year+1}</span></h1>
 <div class="box"><h3>${esc(m.title||'(sans titre)')}</h3><p>${esc(m.problematique||'Problématique non renseignée.')}</p>${chips?'<div class="chips">'+chips+'</div>':''}</div>
