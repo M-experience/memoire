@@ -138,6 +138,7 @@ table.t{width:100%;border-collapse:collapse;font-size:15px;margin-top:12px}.t th
 @media(max-width:600px){.step{padding-left:30px;margin-left:12px}.num{left:-15px;width:28px;height:28px;font-size:13px}.grid2{grid-template-columns:minmax(0,1fr)}.card .head{grid-template-columns:minmax(0,1fr)}.stamp{justify-self:start}}
 @media(prefers-reduced-motion:reduce){.bar i{transition:none}}
 .previewBar[hidden]{display:none}
+.planhd{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.planhd h2{margin:0}
 textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#title.big{min-height:0;font-size:20px;font-weight:600}#prob.big{min-height:80px}
 .reform{margin:10px 0 4px}.reform>summary{cursor:pointer;color:var(--ink);font-weight:600;font-size:15px}
 .rfor{display:inline-flex;gap:6px;align-items:center;font-size:14px}.rfor select{width:auto;max-width:340px;padding:4px 6px;font-size:14px}
@@ -810,7 +811,8 @@ ${e.resume?`<p><span class="k">Résumé.</span> ${esc(e.resume)}</p>`:''}${e.app
 <div class="src">${x.srcs.map(s=>`<span class="tag">${esc(s)}</span>`).join('')}${x.abstract?'':'<span class="tag">sans résumé</span>'}<span class="tag">trouvé via : ${esc(String(x.via).slice(0,60))}</span></div>
 ${x.abstract?`<details><summary>Résumé d'origine</summary><p>${esc(x.abstract)}</p></details>`:''}
 <div class="row stat"><select data-st="${esc(x.id)}" aria-label="Mon statut">${Object.entries(STL).map(([k,l])=>`<option value="${k}"${(x.status||'a_trier')===k?' selected':''}>${l}</option>`).join('')}</select><input data-nt="${esc(x.id)}" placeholder="Note de lecture" value="${esc(x.note||'')}"></div></article>`}).join('')||'<p class="note">Aucune référence pour ces filtres.</p>';
-  $('plan').innerHTML=S.plan?'<div class="plan"><h2>Esquisse de plan</h2>'+md(S.plan)+'</div>':'';
+  $('plan').innerHTML=S.plan?'<div class="plan"><div class="planhd"><h2>Esquisse de plan</h2><button class="small" id="btnCopyPlan" title="Copier le plan, titres et mise en forme compris, pour le coller dans un traitement de texte">Copier le plan</button></div>'+md(S.plan)+'</div>':'';
+  if(S.plan)$('btnCopyPlan').onclick=e=>copyText(e.target,mdPlain(S.plan),'<h2>Esquisse de plan</h2>'+md(S.plan));
 }
 ['fVerdict','fSrc','fSort'].forEach(k=>$(k).addEventListener('change',render));
 
@@ -898,6 +900,14 @@ document.addEventListener('change',async e=>{
   if(st&&!error){logAct('status',{ref:id,status:e.target.value});renderAxes()}
 });
 
+/* ---------- copier dans le presse-papiers ---------- */
+async function copyText(btn,plain,html){const old=btn.textContent;
+  try{if(html&&window.ClipboardItem&&navigator.clipboard.write){await navigator.clipboard.write([new ClipboardItem({'text/plain':new Blob([plain],{type:'text/plain'}),'text/html':new Blob([html],{type:'text/html'})})])}
+    else await navigator.clipboard.writeText(plain);btn.textContent='Copié ✓'}
+  catch(e){const t=document.createElement('textarea');t.value=plain;document.body.appendChild(t);t.select();let ok=false;try{ok=document.execCommand('copy')}catch(_){}t.remove();btn.textContent=ok?'Copié ✓':'Copie impossible'}
+  setTimeout(()=>{btn.textContent=old},1600)}
+
+const mdPlain=t=>String(t||'').replace(/^#{1,6}\s*/gm,'').replace(/^\s*[-*]\s+/gm,'• ').replace(/\*\*(.+?)\*\*/g,'$1');
 /* ---------- reformulation de la problématique ---------- */
 const RFDIR={general:'Plus générale',specifique:'Plus spécifique',orienter:'Orientée'};
 let RF=null;
@@ -930,7 +940,8 @@ document.querySelectorAll('[data-rf]').forEach(b=>b.addEventListener('click',asy
 }));
 function renderRf(){const el=$('rfOut');if(!RF){el.innerHTML='';return}
   const lab=RFDIR[RF.dir]+(RF.target?' vers « '+RF.target+' »':'');
-  el.innerHTML=`<div class="rfgrid"><div class="rfc cur"><h4>Version actuelle</h4><div>${esc(RF.base)}</div></div>${RF.list.map((v,i)=>`<div class="rfc"><h4>${esc(lab)} - ${i+1}</h4><div>${esc(v.problematique)}</div><div class="ch"><b>Ce qui change :</b> ${esc(v.change)}</div><div class="ch"><b>Implications :</b> ${esc(v.implications)}</div>${RF.pick===i?`<textarea rows="2" id="rfJust" placeholder="Pourquoi retenir cette variante ?${justifReq()?' (obligatoire)':' (facultatif)'}"></textarea><div class="row"><button class="main small" id="rfOk"${justifReq()?' disabled':''}>Confirmer</button><button class="small" id="rfCancel">Annuler</button></div>`:`<div class="row"><button class="small" data-rfpick="${i}">Adopter</button></div>`}</div>`).join('')}</div><div class="row"><button class="link" id="rfClose">Fermer les variantes</button></div>`;
+  el.innerHTML=`<div class="rfgrid"><div class="rfc cur"><h4>Version actuelle</h4><div>${esc(RF.base)}</div><div class="row" style="margin-top:auto"><button class="small" data-rfcopy="base">Copier</button></div></div>${RF.list.map((v,i)=>`<div class="rfc"><h4>${esc(lab)} - ${i+1}</h4><div>${esc(v.problematique)}</div><div class="ch"><b>Ce qui change :</b> ${esc(v.change)}</div><div class="ch"><b>Implications :</b> ${esc(v.implications)}</div>${RF.pick===i?`<textarea rows="2" id="rfJust" placeholder="Pourquoi retenir cette variante ?${justifReq()?' (obligatoire)':' (facultatif)'}"></textarea><div class="row"><button class="main small" id="rfOk"${justifReq()?' disabled':''}>Confirmer</button><button class="small" id="rfCancel">Annuler</button></div>`:`<div class="row"><button class="small" data-rfpick="${i}">Adopter</button><button class="small" data-rfcopy="${i}">Copier</button></div>`}</div>`).join('')}</div><div class="row"><button class="link" id="rfClose">Fermer les variantes</button></div>`;
+  el.querySelectorAll('[data-rfcopy]').forEach(b=>b.onclick=()=>{const k=b.dataset.rfcopy;copyText(b,k==='base'?RF.base:RF.list[+k].problematique)});
   el.querySelectorAll('[data-rfpick]').forEach(b=>b.onclick=()=>{RF.pick=+b.dataset.rfpick;renderRf();const t=$('rfJust');t.focus();t.oninput=()=>{$('rfOk').disabled=justifReq()&&!t.value.trim()}});
   if($('rfOk'))$('rfOk').onclick=async()=>{const v=RF.list[RF.pick],j=$('rfJust').value.trim();if(justifReq()&&!j)return;
     $('prob').value=v.problematique;growBig($('prob'));saveAll();await saveVersion('Reformulation ('+lab.toLowerCase()+')'+(j?' : '+j:''));logAct('reformulation',{dir:RF.dir});
@@ -1026,7 +1037,7 @@ ${a._editC?`<textarea class="auto" data-af="concepts" rows="4" aria-label="Conce
 ${reps.length?reps.map(r=>{const u=safeUrl(r.url);return `<div class="rep ${r.found===true?'ok':r.found===false?'ko':'wait'}">${esc(r.auteurs||'')}${r.annee?' ('+esc(r.annee)+')':''}, ${u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(r.titre||'')}</a>`:esc(r.titre||'')}${r.found===false?' <span class="note">introuvable dans OpenAlex et HAL : à vérifier</span>':''}</div>`}).join(''):'<p class="note">Aucun repère.</p>'}
 ${a.angle_mort?`<p class="angle"><b>Angle mort :</b> ${esc(a.angle_mort)}</p>`:''}
 <details class="req"><summary>Requêtes de recherche (${nq})</summary><textarea class="auto" data-af="requetes" rows="4" aria-label="Requêtes : une par ligne ; anglais après la ligne EN:">${esc([...(a.requetes_fr||[]),...((a.requetes_en||[]).length?['EN:',...a.requetes_en]:[])].join('\n'))}</textarea><p class="note">Une requête par ligne ; les requêtes anglaises après la ligne « EN: ».</p></details>
-<div class="row axact"><button class="main small" data-aa="search">Chercher pour cet axe</button>${fichesOn()?'<button class="small" data-aa="prep">Refaire la fiche</button>':''}<span class="status" id="stAx${i}"></span><button class="link danger" data-aa="del">Supprimer l'axe</button></div>`:`${!fichesOn()?`<div class="row axact"><button class="main small" data-aa="search"${(a.concepts||[]).length||(a.requetes_fr||[]).length?'':' disabled title="Ajoutez des concepts ou des requêtes"'}>Chercher pour cet axe</button></div><details class="req" open><summary>Concepts et requêtes de l'axe</summary><label>Concepts (un par ligne : français / anglais ; ★ important, ★★ essentiel)</label><textarea class="auto" data-af="concepts" rows="3">${esc((a.concepts||[]).map(k=>(k.poids===3?'★★ ':k.poids===2?'★ ':'')+k.fr+(k.en?' / '+k.en:'')).join('\n'))}</textarea><label>Requêtes (une par ligne ; anglais après « EN: »)</label><textarea class="auto" data-af="requetes" rows="3">${esc([...(a.requetes_fr||[]),...((a.requetes_en||[]).length?['EN:',...a.requetes_en]:[])].join('\n'))}</textarea></details>`:''}<div class="row axact"><span class="status" id="stAx${i}"></span><button class="link danger" data-aa="del">Supprimer l'axe</button></div>`}
+<div class="row axact"><button class="main small" data-aa="search">Chercher pour cet axe</button>${fichesOn()?'<button class="small" data-aa="prep">Refaire la fiche</button>':''}<span class="status" id="stAx${i}"></span><button class="link danger" data-aa="del">Supprimer l'axe</button></div>`:`<div class="row axact"><span class="status" id="stAx${i}"></span><button class="link danger" data-aa="del">Supprimer l'axe</button></div>`}
 </div></details>`}).join('');
   el.querySelectorAll('textarea.auto').forEach(autoH);
 }
@@ -1249,7 +1260,8 @@ ${(ws.axes||[]).length?`<h2 style="margin-top:24px">Axes de l'état de l'art</h2
 </div>
 <h2 style="margin-top:24px">Corpus (${(rs||[]).length} références)</h2>
 ${Object.entries(groups).map(([k,l])=>{const L=(rs||[]).filter(r=>r.student_status===k);if(!L.length)return '';return `<h3 style="margin-top:16px">${l} (${L.length})</h3><div class="scroll"><table class="t stack"><thead><tr><th>Référence</th><th>Avis de l'IA</th><th>Note de l'étudiant</th></tr></thead><tbody>${L.slice(0,k==='a_trier'?40:300).map(r=>{const u=safeUrl(r.url);return `<tr><td>${u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(r.title)}</a>`:esc(r.title)}<div class="note">${esc((r.authors||[]).slice(0,3).join(', '))} · ${esc(r.year||'s.d.')}${r.venue?' · '+esc(r.venue):''}</div></td><td>${r.ai_verdict&&!r.ai_auto?esc(VLx[r.ai_verdict])+' ('+esc(r.ai_score)+')<div class="note">'+esc(r.ai_apport||'')+'</div>':'<span class="note">non évaluée</span>'}</td><td>${esc(r.student_note||'')}</td></tr>`}).join('')}</tbody></table></div>${k==='a_trier'&&L.length>40?'<p class="note">… et '+(L.length-40)+' autres à trier.</p>':''}`}).join('')||'<p class="note">Aucune référence pour l\'instant.</p>'}
-<h2 style="margin-top:24px">Esquisse de plan</h2>${m.plan_draft?'<div class="plan">'+md(m.plan_draft)+'</div>':'<p class="note">Pas encore de plan.</p>'}`;
+<div class="planhd" style="margin-top:24px"><h2>Esquisse de plan</h2>${m.plan_draft?'<button class="small" id="fCopyPlan">Copier le plan</button>':''}</div>${m.plan_draft?'<div class="plan">'+md(m.plan_draft)+'</div>':'<p class="note">Pas encore de plan.</p>'}`;
+  if(m.plan_draft)$('fCopyPlan').onclick=e=>copyText(e.target,mdPlain(m.plan_draft),'<h2>Esquisse de plan</h2>'+md(m.plan_draft));
   renderComments($('fCmts'),cs||[],names);
   $('fSend').onclick=async()=>{const v=$('fBody').value.trim();if(!v)return;const {error}=await sb.from('comments').insert({memoire_id:mid,author_id:ME.id,body:v,target_type:$('fTarget').value});if(error){alert(error.message);return}viewFollow(mid)};
   el.querySelectorAll('[data-mile]').forEach(cb=>cb.onchange=async()=>{const k=cb.dataset.mile;
