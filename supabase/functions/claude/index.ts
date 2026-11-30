@@ -68,13 +68,11 @@ Deno.serve(async (req) => {
     }
   }
 
-  // sortie structurée : un outil dont le schéma est imposé, et son usage forcé
+  // sortie structurée : JSON conforme à un schéma imposé par l'API (output_config.format)
   const payload: any = { model, max_tokens: Math.min(Number(body.max_tokens) || 2000, MAX_TOKENS), messages };
-  const tool = body.tool;
-  if (tool && typeof tool.name === "string" && /^[a-zA-Z0-9_-]{1,64}$/.test(tool.name) && tool.input_schema && typeof tool.input_schema === "object"
-      && JSON.stringify(tool.input_schema).length < 20000) {
-    payload.tools = [{ name: tool.name, description: String(tool.description || "").slice(0, 500), input_schema: tool.input_schema }];
-    payload.tool_choice = { type: "tool", name: tool.name };
+  const schema = body.schema;
+  if (schema && typeof schema === "object" && JSON.stringify(schema).length < 20000) {
+    payload.output_config = { format: { type: "json_schema", schema } };
   }
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
