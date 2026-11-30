@@ -9,7 +9,7 @@ const PRICE: Record<string, [number, number]> = {
   "claude-opus-5-5": [4, 20],
 };
 const TASKS = new Set(["kw", "tr", "ev", "plan"]);
-const MAX_TOKENS = 4000;
+const MAX_TOKENS = 6000;
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -68,10 +68,18 @@ Deno.serve(async (req) => {
     }
   }
 
+  // sortie structurée : un outil dont le schéma est imposé, et son usage forcé
+  const payload: any = { model, max_tokens: Math.min(Number(body.max_tokens) || 2000, MAX_TOKENS), messages };
+  const tool = body.tool;
+  if (tool && typeof tool.name === "string" && /^[a-zA-Z0-9_-]{1,64}$/.test(tool.name) && tool.input_schema && typeof tool.input_schema === "object"
+      && JSON.stringify(tool.input_schema).length < 20000) {
+    payload.tools = [{ name: tool.name, description: String(tool.description || "").slice(0, 500), input_schema: tool.input_schema }];
+    payload.tool_choice = { type: "tool", name: tool.name };
+  }
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
-    body: JSON.stringify({ model, max_tokens: Math.min(Number(body.max_tokens) || 2000, MAX_TOKENS), messages }),
+    body: JSON.stringify(payload),
   });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) return json(r.status, { error: { message: data?.error?.message || `Erreur Anthropic ${r.status}` } });

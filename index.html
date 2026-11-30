@@ -299,6 +299,31 @@ async function llm(prompt,model,max=2500,task='kw'){
   if(data&&data.budget)BUDGET=data.budget;loadCost();
   return ((data&&data.content)||[]).filter(b=>b.type==='text').map(b=>b.text).join('');
 }
+/* Réponse structurée : Claude remplit un outil dont le schéma est imposé ; l'API renvoie des données déjà analysées. */
+const STR=d=>({type:'string',description:d||''});
+const SCHEMAS={
+  kw:{type:'object',properties:{reformulation:STR('problématique reformulée en une phrase'),
+    concepts:{type:'array',items:{type:'object',properties:{fr:STR('concept en français'),en:STR('terme anglais employé dans la littérature'),poids:{type:'integer',enum:[1,2,3]}},required:['fr','en','poids']}},
+    requetes_fr:{type:'array',items:STR()},requetes_en:{type:'array',items:STR()},
+    auteurs:{type:'array',items:{type:'object',properties:{nom:STR(),pourquoi:STR()},required:['nom','pourquoi']}},
+    angles:{type:'array',items:STR()}},required:['reformulation','concepts','requetes_fr','requetes_en','auteurs','angles']},
+  ev:{type:'object',properties:{evaluations:{type:'array',items:{type:'object',properties:{id:STR('identifiant r1, r2…'),verdict:{type:'string',enum:['lire','survoler','ecarter']},score:{type:'integer'},resume:STR(),apport:STR(),axe:STR()},required:['id','verdict','score','resume','apport']}}},required:['evaluations']},
+  terms:{type:'object',properties:{terms:{type:'array',items:STR()}},required:['terms']}
+};
+async function llmJSON(prompt,model,max,task,schemaName){
+  let lastErr;
+  for(let attempt=0;attempt<2;attempt++){
+    const {data,error}=await sb.functions.invoke('claude',{body:{model,max_tokens:max,messages:[{role:'user',content:prompt}],task,memoire_id:MEM&&MEM.id,tool:{name:'repondre',description:'Transmet la réponse structurée.',input_schema:SCHEMAS[schemaName]}}});
+    if(error){let msg=error.message;try{const j=await error.context.json();msg=(j.error&&j.error.message)||msg}catch(e){}throw new Error(msg)}
+    if(data&&data.budget)BUDGET=data.budget;loadCost();
+    const blocks=(data&&data.content)||[];
+    const tu=blocks.find(b=>b.type==='tool_use');
+    if(tu&&tu.input&&typeof tu.input==='object')return tu.input;
+    const txt=blocks.filter(b=>b.type==='text').map(b=>b.text).join('');
+    try{return parseJSON(txt)}catch(e){lastErr=e}
+  }
+  throw lastErr||new Error('Réponse de Claude incomplète : réessayez.');
+}
 function parseJSON(t){
   t=String(t||'').replace(/```(?:json)?/gi,'');
   const a=t.indexOf('['),o=t.indexOf('{');const st=(a>-1&&(o<0||a<o))?a:o;const e=Math.max(t.lastIndexOf(']'),t.lastIndexOf('}'));
@@ -411,7 +436,7 @@ $('btnKw').addEventListener('click',async()=>{
 Titre : ${title}
 Problématique : ${prob}
 
-Produis uniquement un objet JSON, sans texte autour, de la forme :
+Transmets ta réponse avec l'outil « repondre », selon ce modèle :
 {"reformulation":"la problématique reformulée en une phrase plus opératoire",
 "concepts":[{"fr":"concept en français","en":"terme anglais","poids":1}],
 "requetes_fr":["4 à 6 requêtes combinant 2 ou 3 concepts, expressions entre guillemets, opérateurs AND / OR en majuscules ; chaque requête contient au moins un concept essentiel"],
@@ -420,7 +445,7 @@ Produis uniquement un objet JSON, sans texte autour, de la forme :
 "angles":["3 à 5 axes possibles pour organiser l'état de l'art"]}
 Pour les concepts : 8 à 12 ; "fr" tel qu'employé dans la littérature francophone, expression autonome compréhensible hors contexte qui garde ses composantes (« IA générative » et non « générative », « pratiques professionnelles » et non « professionnelles »), sans verbes ni mots génériques comme « formes », « rôle » ou « enjeux » ; "en" tel qu'employé dans la littérature anglophone (pas de traduction mot à mot si le champ emploie un autre terme) ; "poids" 3 = essentiel, au cœur de la problématique (au plus 2 concepts), 2 = important, 1 = complémentaire.
 Pour les auteurs, cite 5 à 10 chercheurs réels et reconnus sur ces questions, francophones et anglophones ; n'invente aucun nom.`;
-      const d=parseJSON(await llm(p,$('modelBig').value,2000));
+      const d=await llmJSON(p,$('modelBig').value,4000,'kw','kw');
       if(!Array.isArray(d.concepts)&&!(d.concepts_en||[]).length)d.concepts_en=await toEn(d.concepts_fr||[]);
       if(Array.isArray(d.concepts)&&d.concepts.length){
         S.kwFr=[];S.kwEn=[];
@@ -472,7 +497,7 @@ async function addKw(lst,inp){
   if(!fr)return;
   const st=$('kwEn');const note=document.createElement('span');note.className='note';note.textContent='Traduction de « '+v+' »…';st.appendChild(note);
   let en=[];
-  try{if(aiOn())en=parseJSON(await llm('Donne le terme anglais effectivement employé dans la littérature scientifique (sciences de l\'information et de la communication, sociologie des usages, design, ergonomie) pour le concept français suivant : « '+v+' ». Réponds uniquement par un tableau JSON contenant une seule chaîne.',$('modelBig').value,200,'tr'))}catch(e){}
+  try{if(aiOn())en=(await llmJSON('Donne le terme anglais effectivement employé dans la littérature scientifique (sciences de l\'information et de la communication, sociologie des usages, design, ergonomie) pour le concept français suivant : « '+v+' ». Transmets-le comme unique élément de terms.',$('modelBig').value,300,'tr','terms')).terms||[]}catch(e){}
   if(!en.length||typeof en[0]!=='string')en=await toEn([v]);
   const t=(en[0]||'').trim();
   if(t){nk.en=t;if(!S.kwEn.some(k=>nrm(k.t)===nrm(t))){S.kwEn.push({t,on:true,w:nk.w});addLine('qEn',t)}}
@@ -494,7 +519,7 @@ $('btnAddFr').addEventListener('click',()=>addKw(S.kwFr,'addFr'));$('btnAddEn').
 $('addFr').addEventListener('keydown',e=>{if(e.key==='Enter')addKw(S.kwFr,'addFr')});$('addEn').addEventListener('keydown',e=>{if(e.key==='Enter')addKw(S.kwEn,'addEn')});
 
 $('btnTr').addEventListener('click',async()=>{const b=$('btnTr');b.disabled=true;const fr=S.kwFr.filter(k=>k.on).map(k=>k.t);let en=[];
-  try{if(aiOn()){en=parseJSON(await llm('Traduis ces concepts de sciences de l\'information et de la communication par les termes effectivement employés dans la littérature anglophone. Réponds uniquement par un tableau JSON de chaînes, dans le même ordre : '+JSON.stringify(fr),$('modelBig').value,800,'tr'))}else{for(const t of fr)en.push((await toEn([t]))[0]||'')}}catch(e){en=[];for(const t of fr)en.push((await toEn([t]))[0]||'')}
+  try{if(aiOn()){en=(await llmJSON('Traduis ces concepts de sciences de l\'information et de la communication par les termes effectivement employés dans la littérature anglophone, dans le même ordre, un terme par concept : '+JSON.stringify(fr),$('modelBig').value,1000,'tr','terms')).terms||[]}else{for(const t of fr)en.push((await toEn([t]))[0]||'')}}catch(e){en=[];for(const t of fr)en.push((await toEn([t]))[0]||'')}
   const frK=S.kwFr.filter(k=>k.on);
   en.forEach((t,i)=>{if(!t||typeof t!=='string')return;const f=frK[i];if(f)f.en=t;const ex=S.kwEn.find(x=>nrm(x.t)===nrm(t));if(ex){if(f){ex.w=f.w||1;ex.on=true}}else S.kwEn.push({t,on:true,w:(f&&f.w)||1})});
   $('qEn').value=buildQueries(S.kwEn.filter(k=>k.on)).join('\n');renderKw();saveAll();b.disabled=false});
@@ -640,14 +665,14 @@ ${S.angles.length?'Axes envisagés : '+S.angles.join(' ; '):''}
 ${impLine()}
 
 Pour chaque référence ci-dessous, juge sa pertinence au regard de la problématique, en t'appuyant uniquement sur le titre et le résumé fournis. Sans résumé, reste prudent : verdict "survoler" au mieux, et dis-le. Tiens compte de l'importance des concepts : un texte qui n'aborde aucun concept essentiel est au mieux à survoler, sauf s'il apporte un cadre théorique directement utile ; un texte qui croise plusieurs concepts essentiels ou importants mérite une note élevée.
-Réponds uniquement par un tableau JSON, un objet par référence, dans le même ordre :
+Transmets ta réponse avec l'outil « repondre » : dans « evaluations », un objet par référence, dans le même ordre :
 [{"id":"...","verdict":"lire" | "survoler" | "ecarter","score":0-100,"resume":"ce que dit le texte, en 2 phrases","apport":"en quoi il éclaire ou non la problématique, en 1 ou 2 phrases, avec le concept ou l'angle utile","axe":"l'axe de l'état de l'art auquel il se rattache, ou vide"}]
 Rédige en français, même pour les textes anglophones. Dans les textes, n'emploie jamais de guillemets droits (") : utilise les guillemets français « ».
 
 Références :
 ${JSON.stringify(refs)}`;
     let ok=0;
-    try{const arr=parseJSON(await llm(p,$('modelSmall').value,4000,'ev'));for(const r of (Array.isArray(arr)?arr:[arr])){const it=r&&batch[+(String(r.id||'').replace(/\D/g,''))-1];if(it){S.ev[it.id]={...r,id:it.id};ok++}}{const c=(S.cost||{})['ev|'+$('modelSmall').value];if(c)c.refs+=batch.length}}
+    try{const res=await llmJSON(p,$('modelSmall').value,4000,'ev','ev');const arr=res.evaluations||res;for(const r of (Array.isArray(arr)?arr:[arr])){const it=r&&batch[+(String(r.id||'').replace(/\D/g,''))-1];if(it){S.ev[it.id]={...r,id:it.id};ok++}}{const c=(S.cost||{})['ev|'+$('modelSmall').value];if(c)c.refs+=batch.length}}
     catch(e){lastE=e.message;if(/rate|limit|429|overloaded|529/i.test(e.message))await new Promise(r=>setTimeout(r,4000))}
     await saveEval(batch.filter(x=>S.ev[x.id]&&!S.ev[x.id].auto),$('modelSmall').value);
     const missing=batch.filter(x=>!S.ev[x.id]||S.ev[x.id].auto);
