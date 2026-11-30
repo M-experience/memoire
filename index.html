@@ -45,15 +45,16 @@ button.main{background:var(--ink);color:var(--bg)}
 button:disabled{opacity:.5;cursor:wait}
 button.small{min-height:34px;padding:0 12px;font-size:14px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
-.chip{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--line);border-radius:999px;padding:6px 8px 6px 12px;font-size:15px;background:var(--bg);cursor:pointer;min-height:36px}
+.chip{display:inline-flex;align-items:center;gap:4px;border:1.5px solid var(--line);border-radius:999px;padding:3px 6px 3px 10px;font-size:13.5px;line-height:1.3;background:var(--bg);cursor:pointer;min-height:30px}
+.chips{gap:6px!important}
 .chip.on{border-color:var(--ink);background:var(--paper)}
 .sugd{margin:10px 0}.sugd>summary{cursor:pointer;font-weight:500;margin-bottom:6px}.sugd>summary .note{font-weight:400;margin-left:6px}
 .chip[data-au]{max-width:100%;white-space:normal;text-align:left;border-radius:18px}
-.chip .w{border:0;background:none;min-height:28px;min-width:28px;padding:0 2px;font-size:15px;color:var(--mute);letter-spacing:-2px}
+.chip .w{border:0;background:none;min-height:22px;min-width:22px;padding:0 2px;font-size:13px;color:var(--mute);letter-spacing:-2px}
 .chip.w2{font-weight:650}.chip.w2 .w{color:var(--ochre)}
 .chip.w3{font-weight:650;border-width:2.5px}.chip.w3 .w{color:var(--red)}
 .chip[data-l]:not(.on){text-decoration:line-through;color:var(--mute)}
-.chip .x{border:0;background:none;min-height:24px;padding:0 4px;font-size:16px;color:var(--mute)}
+.chip .x{border:0;background:none;min-height:22px;padding:0 3px;font-size:14px;color:var(--mute)}
 .chip small{color:var(--mute)}
 .box{background:var(--paper);border-radius:8px;padding:14px 16px;margin:12px 0}
 .check{display:flex;gap:8px;align-items:center;font-weight:400;margin:6px 0;min-height:32px}
@@ -94,7 +95,7 @@ details.settings summary{cursor:pointer;font-weight:500}
 .axis[open]{border-color:var(--ink)}
 .axis>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:14px 16px}
 .axis>summary::-webkit-details-marker{display:none}
-.axis>summary input{width:20px;height:20px}
+.axck{display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--mute)}.axck label{display:flex;gap:6px;align-items:center;cursor:pointer;white-space:nowrap}.axck input{width:18px;height:18px}
 .axt{font:650 17px/1.3 Literata,serif}
 .axm{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end;font-size:14px;color:var(--mute)}
 .cov-mini b{color:var(--ink);font-size:16px}
@@ -244,7 +245,7 @@ table.t{width:100%;border-collapse:collapse;font-size:15px;margin-top:12px}.t th
 <section class="step off" id="sAx">
 <div class="num">3</div>
 <h2>Axes de l'état de l'art</h2>
-<p class="lead">Chaque axe devient une fiche : une question directrice, ses concepts, ses requêtes, des repères bibliographiques vérifiés et la couverture de vos lectures. Claude propose, vous ajustez.</p>
+<p class="lead">Dans chaque axe, « Fiche » choisit les axes à préparer avec Claude, « Plan » ceux à prendre en compte dans le plan d'état de l'art. Chaque axe devient une fiche : une question directrice, ses concepts, ses requêtes, des repères bibliographiques vérifiés et la couverture de vos lectures. Claude propose, vous ajustez.</p>
 <div class="row"><button class="main" id="btnAxEnrich">Proposer des fiches d'axes</button><button id="btnAxAdd">Ajouter un axe</button><button id="btnAxClassify">Classer le corpus par axe</button><span class="status" id="stAx"></span></div>
 <div id="axes" class="axes"></div>
 </section>
@@ -740,14 +741,16 @@ ${JSON.stringify(refs)}`;
 
 $('btnPlan').addEventListener('click',async()=>{
   if(!aiOn()){$('st3').textContent='Le plan demande un mode avec IA.';return}
-  const keep=S.items.filter(x=>S.ev[x.id]&&S.ev[x.id].verdict!=='ecarter').sort((a,b)=>(S.ev[b.id].score||0)-(S.ev[a.id].score||0)).slice(0,40);
+  const planAx=new Set((S.axes||[]).filter(a=>a.titre&&a.plan!==false).map(a=>a.id)),hasAx=(S.axes||[]).some(a=>a.titre);
+  if(hasAx&&!planAx.size){$('st3').textContent='Cochez « Plan » sur au moins un axe (étape 3).';return}
+  const keep=S.items.filter(x=>S.ev[x.id]&&S.ev[x.id].verdict!=='ecarter'&&(!hasAx||!(x.axes||[]).length||(x.axes||[]).some(id=>planAx.has(id)))).sort((a,b)=>(S.ev[b.id].score||0)-(S.ev[a.id].score||0)).slice(0,40);
   if(keep.length<3){$('st3').textContent='Évaluez d\'abord des références : il en faut au moins trois jugées utiles.';return}
   const b=$('btnPlan');b.disabled=true;$('st3').textContent='Claude esquisse un plan…';
   const refs=keep.map(x=>({ref:(x.authors[0]||'Anonyme').split(' ').pop()+(x.authors.length>1?' et al.':'')+', '+(x.year||'s.d.'),titre:x.title,apport:S.ev[x.id].apport,axe:S.ev[x.id].axe||''}));
   const p=`Tu aides un étudiant de Master 2 en sciences de l'information et de la communication.
 Titre : ${$('title').value}
 Problématique : ${$('prob').value}
-${axesLine()}
+${axesLine(true)}
 ${impLine()}
 À partir des seules références ci-dessous (organise de préférence le plan selon ces axes s'ils tiennent) (déjà jugées pertinentes), propose un plan d'état de l'art en 3 à 5 parties. Pour chaque partie : un titre qui énonce une idée, 2 ou 3 phrases sur ce que la partie établit, et les références à mobiliser au format (Nom, année). Termine par une partie « Angles morts » : ce que ces références ne couvrent pas et qu'il faudrait chercher, avec 3 à 5 requêtes suggérées.
 N'ajoute aucune référence absente de la liste. Réponds en Markdown simple : titres ###, listes à tirets, gras avec **.
@@ -922,7 +925,7 @@ $('btnName').addEventListener('click',async()=>{const v=$('myName').value.trim()
 
 /* ================= Axes de l'état de l'art ================= */
 const newAxId=()=>'ax'+Math.random().toString(36).slice(2,9);
-function axesLine(){const A=(S.axes||[]).filter(a=>a.titre);if(!A.length)return S.angles&&S.angles.length?'Axes envisagés : '+S.angles.join(' ; '):'';
+function axesLine(forPlan){const A=(S.axes||[]).filter(a=>a.titre&&(!forPlan||a.plan!==false));if(!A.length)return S.angles&&S.angles.length?'Axes envisagés : '+S.angles.join(' ; '):'';
   return 'Axes de l\'état de l\'art (pour « axe », reprends exactement l\'un de ces intitulés, ou laisse vide) :\n'+A.map((a,i)=>(i+1)+'. '+a.titre+(a.question?' - '+a.question:'')).join('\n')}
 function axisIdFor(name){if(!name)return null;const n=nrm(String(name)).replace(/^\d+[.)]\s*/,'');const A=S.axes||[];
   const hit=A.find(a=>nrm(a.titre||'')===n)||A.find(a=>{const t=nrm(a.titre||'');return t&&(t.includes(n)||n.includes(t))});return hit?hit.id:null}
@@ -937,7 +940,7 @@ function renderAxes(){
     const chips=(a.concepts||[]).map(k=>`<span class="chip on w${k.poids||1}">${['','','★ ','★★ '][k.poids||1]}${esc(k.fr)}${k.en?' <small>'+esc(k.en)+'</small>':''}</span>`).join('');
     const nq=(a.requetes_fr||[]).length+(a.requetes_en||[]).length;
     return `<details class="axis" data-axi="${i}"${a._open?' open':''}>
-<summary><input type="checkbox" data-asel="1"${a.sel===true?' checked':''} aria-label="À développer avec Claude" title="À développer avec Claude">
+<summary><span class="axck"><label title="Préparer ou refaire cette fiche avec Claude"><input type="checkbox" data-asel="1"${a.sel===true?' checked':''}> Fiche</label><label title="Prendre cet axe en compte dans le plan d'état de l'art"><input type="checkbox" data-aplan="1"${a.plan!==false?' checked':''}> Plan</label></span>
 <span class="axt">${esc(a.titre||'Nouvel axe')}</span>
 <span class="axm">${state}<span class="cov-mini" title="références retenues / trouvées"><b>${c.ret}</b>/${c.n} retenues${c.lu?' · '+c.lu+' lues':''}</span></span></summary>
 <div class="axbody">
@@ -962,10 +965,10 @@ ${a.angle_mort?`<p class="angle"><b>Angle mort :</b> ${esc(a.angle_mort)}</p>`:'
 function autoH(t){t.style.height='auto';t.style.height=Math.max(t.scrollHeight+2,40)+'px'}
 document.addEventListener('input',e=>{if(e.target.classList&&e.target.classList.contains('auto'))autoH(e.target)});
 document.addEventListener('toggle',e=>{const d=e.target;if(d.classList&&d.classList.contains('axis')){const a=(S.axes||[])[+d.dataset.axi];if(a){a._open=d.open;if(d.open)d.querySelectorAll('textarea.auto').forEach(autoH)}}},true);
-document.addEventListener('click',e=>{if(e.target.dataset&&e.target.dataset.asel)e.stopPropagation()},true);
+document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('.axck')){e.stopPropagation();if(e.target.tagName==='LABEL'){e.preventDefault();const i=e.target.querySelector('input');if(i){i.checked=!i.checked;i.dispatchEvent(new Event('change',{bubbles:true}))}}}},true);
 function parseConcepts(t){return t.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const w=l.startsWith('★★')?3:l.startsWith('★')?2:1;const [fr,en]=l.replace(/^★+\s*/,'').split(/\s*\/\s*/);return {fr:fr||'',en:en||'',poids:w}})}
 function parseReq(t){const L=t.split('\n').map(l=>l.trim()).filter(Boolean);const k=L.findIndex(l=>/^EN:?$/i.test(l));return k<0?{fr:L,en:[]}:{fr:L.slice(0,k),en:L.slice(k+1)}}
-document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.asel){const c=e.target.closest('[data-axi]');const a=S.axes[+c.dataset.axi];if(a){a.sel=e.target.checked;saveAll();updAxBtn()}return}});
+document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.aplan){const c=e.target.closest('[data-axi]');const a=S.axes[+c.dataset.axi];if(a){a.plan=e.target.checked;saveAll()}return}if(e.target.dataset&&e.target.dataset.asel){const c=e.target.closest('[data-axi]');const a=S.axes[+c.dataset.axi];if(a){a.sel=e.target.checked;saveAll();updAxBtn()}return}});
 function updAxBtn(){const n=(S.axes||[]).filter(a=>a.titre&&a.sel===true).length,t=(S.axes||[]).filter(a=>a.titre).length;const b=$('btnAxEnrich');if(!b.dataset.busy)b.disabled=!!t&&!n;b.textContent=!t?'Proposer des axes':n?'Développer '+(n>1?'les '+n+' axes cochés':'l\'axe coché'):'Cochez les axes à développer'}
 document.addEventListener('change',e=>{const f=e.target.dataset&&e.target.dataset.af;if(!f)return;const card=e.target.closest('[data-axi]');const a=S.axes[+card.dataset.axi];if(!a)return;
   if(f==='concepts')a.concepts=parseConcepts(e.target.value);else if(f==='requetes'){const r=parseReq(e.target.value);a.requetes_fr=r.fr;a.requetes_en=r.en}else a[f]=e.target.value;saveAll()});
