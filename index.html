@@ -245,7 +245,7 @@ table.t{width:100%;border-collapse:collapse;font-size:15px;margin-top:12px}.t th
 <section class="step off" id="sAx">
 <div class="num">3</div>
 <h2>Axes de l'état de l'art</h2>
-<p class="lead">Dans chaque axe, « Fiche » choisit les axes à préparer avec Claude, « Plan » ceux à prendre en compte dans le plan d'état de l'art. Chaque axe devient une fiche : une question directrice, ses concepts, ses requêtes, des repères bibliographiques vérifiés et la couverture de vos lectures. Claude propose, vous ajustez.</p>
+<p class="lead" id="axLead" data-off="Organisez votre état de l'art en axes : pour chacun, ses concepts, ses requêtes et la couverture de vos lectures. « Plan » indique les axes à prendre en compte dans le plan d'état de l'art." data-on="Dans chaque axe, « Fiche » choisit les axes à préparer avec Claude, « Plan » ceux à prendre en compte dans le plan d'état de l'art. Chaque axe devient une fiche : une question directrice, ses concepts, ses requêtes, des repères bibliographiques vérifiés et la couverture de vos lectures. Claude propose, vous ajustez.">Dans chaque axe, « Fiche » choisit les axes à préparer avec Claude, « Plan » ceux à prendre en compte dans le plan d'état de l'art. Chaque axe devient une fiche : une question directrice, ses concepts, ses requêtes, des repères bibliographiques vérifiés et la couverture de vos lectures. Claude propose, vous ajustez.</p>
 <div class="row"><button class="main" id="btnAxEnrich">Proposer des fiches d'axes</button><button id="btnAxAdd">Ajouter un axe</button><button id="btnAxClassify">Classer le corpus par axe</button><span class="status" id="stAx"></span></div>
 <div id="axes" class="axes"></div>
 </section>
@@ -945,17 +945,17 @@ function renderAxes(){
   if(!A.length){el.innerHTML='<p class="note">Aucun axe pour l\'instant. Les axes proposés avec les mots-clés apparaissent ici ; vous pouvez aussi en ajouter.</p>';return}
   el.innerHTML=A.map((a,i)=>{const c=axisCov(a);const reps=a.reperes||[];const ready=!!(a.question||(a.concepts||[]).length||reps.length);
     const pct=c.n?Math.round(100*c.ret/Math.max(c.n,1)):0;
-    const state=a._busy?'<span class="pill busy">en préparation…</span>':ready?'<span class="pill ok">fiche prête</span>':'<span class="pill todo">fiche à préparer</span>';
+    const state=!fichesOn()&&!ready?'':a._busy?'<span class="pill busy">en préparation…</span>':ready?'<span class="pill ok">fiche prête</span>':'<span class="pill todo">fiche à préparer</span>';
     const chips=(a.concepts||[]).map(k=>`<span class="chip on w${k.poids||1}">${['','','★ ','★★ '][k.poids||1]}${esc(k.fr)}${k.en?' <small>'+esc(k.en)+'</small>':''}</span>`).join('');
     const nq=(a.requetes_fr||[]).length+(a.requetes_en||[]).length;
     return `<details class="axis" data-axi="${i}"${a._open?' open':''}>
-<summary><span class="axck"><label title="Préparer ou refaire cette fiche avec Claude"><input type="checkbox" data-asel="1"${a.sel===true?' checked':''}> Fiche</label><label title="Prendre cet axe en compte dans le plan d'état de l'art"><input type="checkbox" data-aplan="1"${a.plan!==false?' checked':''}> Plan</label></span>
+<summary><span class="axck">${fichesOn()?`<label title="Préparer ou refaire cette fiche avec Claude"><input type="checkbox" data-asel="1"${a.sel===true?' checked':''}> Fiche</label>`:''}<label title="Prendre cet axe en compte dans le plan d'état de l'art"><input type="checkbox" data-aplan="1"${a.plan!==false?' checked':''}> Plan</label></span>
 <span class="axt">${esc(a.titre||'Nouvel axe')}</span>
 <span class="axm">${state}<span class="cov-mini" title="références retenues / trouvées"><b>${c.ret}</b>/${c.n} retenues${c.lu?' · '+c.lu+' lues':''}</span></span></summary>
 <div class="axbody">
 <label>Intitulé</label><textarea class="auto" data-af="titre" rows="1">${esc(a.titre||'')}</textarea>
 ${a._err?`<p class="err">${esc(a._err)}</p>`:''}
-${!ready&&!a._busy?`<div class="axempty"><p>Cette fiche est vide. Claude peut proposer une question directrice, des concepts, des requêtes, des repères vérifiés et l'angle mort de l'axe, en s'appuyant sur votre corpus.</p><button class="main" data-aa="prep">Préparer cette fiche</button></div>`:''}
+${!ready&&!a._busy&&fichesOn()?`<div class="axempty"><p>Cette fiche est vide. Claude peut proposer une question directrice, des concepts, des requêtes, des repères vérifiés et l'angle mort de l'axe, en s'appuyant sur votre corpus.</p><button class="main" data-aa="prep">Préparer cette fiche</button></div>`:''}
 ${a._busy?'<p class="status">Claude prépare cette fiche…</p>':''}
 ${ready?`
 <label>Question directrice</label><textarea class="auto" data-af="question" rows="2" placeholder="Ce que cet axe doit établir pour votre problématique">${esc(a.question||'')}</textarea>
@@ -967,7 +967,7 @@ ${a._editC?`<textarea class="auto" data-af="concepts" rows="4" aria-label="Conce
 ${reps.length?reps.map(r=>{const u=safeUrl(r.url);return `<div class="rep ${r.found===true?'ok':r.found===false?'ko':'wait'}">${esc(r.auteurs||'')}${r.annee?' ('+esc(r.annee)+')':''}, ${u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(r.titre||'')}</a>`:esc(r.titre||'')}${r.found===false?' <span class="note">introuvable dans OpenAlex et HAL : à vérifier</span>':''}</div>`}).join(''):'<p class="note">Aucun repère.</p>'}
 ${a.angle_mort?`<p class="angle"><b>Angle mort :</b> ${esc(a.angle_mort)}</p>`:''}
 <details class="req"><summary>Requêtes de recherche (${nq})</summary><textarea class="auto" data-af="requetes" rows="4" aria-label="Requêtes : une par ligne ; anglais après la ligne EN:">${esc([...(a.requetes_fr||[]),...((a.requetes_en||[]).length?['EN:',...a.requetes_en]:[])].join('\n'))}</textarea><p class="note">Une requête par ligne ; les requêtes anglaises après la ligne « EN: ».</p></details>
-<div class="row axact"><button class="main small" data-aa="search">Chercher pour cet axe</button><button class="small" data-aa="prep">Refaire la fiche</button><span class="status" id="stAx${i}"></span><button class="link danger" data-aa="del">Supprimer l'axe</button></div>`:`<div class="row axact"><span class="status" id="stAx${i}"></span><button class="link danger" data-aa="del">Supprimer l'axe</button></div>`}
+<div class="row axact"><button class="main small" data-aa="search">Chercher pour cet axe</button>${fichesOn()?'<button class="small" data-aa="prep">Refaire la fiche</button>':''}<span class="status" id="stAx${i}"></span><button class="link danger" data-aa="del">Supprimer l'axe</button></div>`:`${!fichesOn()?`<div class="row axact"><button class="main small" data-aa="search"${(a.concepts||[]).length||(a.requetes_fr||[]).length?'':' disabled title="Ajoutez des concepts ou des requêtes"'}>Chercher pour cet axe</button></div><details class="req" open><summary>Concepts et requêtes de l'axe</summary><label>Concepts (un par ligne : français / anglais)</label><textarea class="auto" data-af="concepts" rows="3">${esc((a.concepts||[]).map(k=>k.fr+(k.en?' / '+k.en:'')).join('\n'))}</textarea><label>Requêtes (une par ligne ; anglais après « EN: »)</label><textarea class="auto" data-af="requetes" rows="3">${esc([...(a.requetes_fr||[]),...((a.requetes_en||[]).length?['EN:',...a.requetes_en]:[])].join('\n'))}</textarea></details>`:''}<div class="row axact"><span class="status" id="stAx${i}"></span><button class="link danger" data-aa="del">Supprimer l'axe</button></div>`}
 </div></details>`}).join('');
   el.querySelectorAll('textarea.auto').forEach(autoH);
 }
@@ -978,14 +978,14 @@ document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('.ax
 function parseConcepts(t){return t.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const w=l.startsWith('★★')?3:l.startsWith('★')?2:1;const [fr,en]=l.replace(/^★+\s*/,'').split(/\s*\/\s*/);return {fr:fr||'',en:en||'',poids:w}})}
 function parseReq(t){const L=t.split('\n').map(l=>l.trim()).filter(Boolean);const k=L.findIndex(l=>/^EN:?$/i.test(l));return k<0?{fr:L,en:[]}:{fr:L.slice(0,k),en:L.slice(k+1)}}
 document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.aplan){const c=e.target.closest('[data-axi]');const a=S.axes[+c.dataset.axi];if(a){a.plan=e.target.checked;saveAll()}return}if(e.target.dataset&&e.target.dataset.asel){const c=e.target.closest('[data-axi]');const a=S.axes[+c.dataset.axi];if(a){a.sel=e.target.checked;saveAll();updAxBtn()}return}});
-function updAxBtn(){const n=(S.axes||[]).filter(a=>a.titre&&a.sel===true).length,t=(S.axes||[]).filter(a=>a.titre).length;const b=$('btnAxEnrich');if(!b.dataset.busy)b.disabled=!!t&&!n;b.textContent=!t?'Proposer des axes':n?'Développer '+(n>1?'les '+n+' axes cochés':'l\'axe coché'):'Cochez les axes à développer'}
+function updAxBtn(){$('btnAxEnrich').hidden=!fichesOn();const lead=$('axLead');if(lead)lead.textContent=fichesOn()?lead.dataset.on:lead.dataset.off;const n=(S.axes||[]).filter(a=>a.titre&&a.sel===true).length,t=(S.axes||[]).filter(a=>a.titre).length;const b=$('btnAxEnrich');if(!b.dataset.busy)b.disabled=!!t&&!n;b.textContent=!t?'Proposer des axes':n?'Développer '+(n>1?'les '+n+' axes cochés':'l\'axe coché'):'Cochez les axes à développer'}
 document.addEventListener('change',e=>{const f=e.target.dataset&&e.target.dataset.af;if(!f)return;const card=e.target.closest('[data-axi]');const a=S.axes[+card.dataset.axi];if(!a)return;
   if(f==='concepts')a.concepts=parseConcepts(e.target.value);else if(f==='requetes'){const r=parseReq(e.target.value);a.requetes_fr=r.fr;a.requetes_en=r.en}else a[f]=e.target.value;saveAll()});
 document.addEventListener('click',async e=>{const act=e.target.dataset&&e.target.dataset.aa;if(!act)return;const card=e.target.closest('[data-axi]');const i=+card.dataset.axi;const a=S.axes[i];if(!a)return;
   if(act==='del'){if(e.target.dataset.armed!=='1'){e.target.dataset.armed='1';e.target.textContent='Confirmer la suppression';setTimeout(()=>{if(e.target.isConnected){e.target.dataset.armed='';e.target.textContent='Supprimer l\'axe'}},4000);return}
     S.axes.splice(i,1);renderAxes();saveAll();return}
   if(act==='editc'){a._editC=!a._editC;a._open=true;renderAxes();return}
-  if(act==='prep'){if(!aiOn()){$('stAx'+i).textContent='Cette fonction demande l\'assistant Claude.';return}a._open=true;await prepareAxis(a,corpusForAxes(45));return}
+  if(act==='prep'){if(!fichesOn())return;if(!aiOn()){$('stAx'+i).textContent='Cette fonction demande l\'assistant Claude.';return}a._open=true;await prepareAxis(a,corpusForAxes(45));return}
   if(act==='verify'){e.target.disabled=true;await verifyReperes(a,'stAx'+i);renderAxes();saveAll();return}
   if(act==='search'){e.target.disabled=true;await searchAxis(a,'stAx'+i);e.target.disabled=false}
 });
@@ -1106,6 +1106,7 @@ async function prepareAxis(a,corp,onReady){
   }catch(e){a._busy=false;a._err=e.message;renderAxes();return -1}
 }
 $('btnAxEnrich').addEventListener('click',async()=>{
+  if(!fichesOn())return;
   if(!aiOn()){$('stAx').textContent='Cette fonction demande l\'assistant Claude (voir Réglages).';return}
   const b=$('btnAxEnrich');b.disabled=true;b.dataset.busy='1';
   try{
@@ -1223,7 +1224,10 @@ async function viewAdmin(){
   const MATRIX=S2.length&&T2.length?`<div class="scroll"><table class="t"><thead><tr><th>Étudiant</th>${T2.map(t=>`<th class="n">${esc(t.name||t.email)}</th>`).join('')}</tr></thead><tbody>${S2.map(st=>`<tr><td><b>${esc(st.name||st.email)}</b><div class="note">${esc(st.promo?'M2 '+st.promo+' · ':'')}${st.acc?'connecté':'pas encore connecté'}</div></td>${T2.map(t=>`<td class="n"><input type="checkbox" aria-label="${esc((t.name||t.email)+' suit '+(st.name||st.email))}" data-asg="${esc(st.email+'|'+t.email)}"${assigned.has(st.email+'|'+t.email)?' checked':''}></td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="note">${S2.length} étudiants · ${T2.length} enseignants</p>`:'<p class="note">Aucun étudiant ou enseignant pour l\'instant.</p>';
   el.innerHTML=`<h1>Administration</h1>
 <div class="tally"><span><b>${(ps||[]).length}</b>comptes</span><span><b>${studs.length}</b>étudiants actifs</span><span><b>${teach.length}</b>enseignants et admins</span><span><b>${esc(usd(total))}</b>dépense IA de l'année</span></div>
-<h2>Attributions enseignant - étudiant</h2>
+<h2>Paramètres</h2>
+<label class="check"><input type="checkbox" id="setFiches"${SET.fiches_axes_etudiants===true?' checked':''}> Fiches d'axes préparées par Claude, accessibles aux étudiants</label>
+<p class="note" style="margin-top:0">Désactivé : les étudiants gardent leurs axes (concepts, requêtes, recherche par axe, couverture, classement du corpus) mais ne peuvent pas faire préparer de fiche par Claude. Enseignants et administrateurs y ont toujours accès.</p>
+<h2 style="margin-top:28px">Attributions enseignant - étudiant</h2>
 <p class="note">Cochez le ou les enseignants qui suivent chaque étudiant. Les étudiants repris du Portail apparaissent avant même leur première connexion ; l'attribution s'applique automatiquement quand ils se connectent.</p>
 ${MATRIX}
 <div class="row" style="margin-top:12px"><input type="text" id="tEmail" placeholder="adresse de l'enseignant" style="max-width:280px"><input type="text" id="tName" placeholder="Prénom Nom" style="max-width:220px"><button class="small" id="tAdd">Ajouter un enseignant</button></div>
@@ -1236,6 +1240,7 @@ ${MATRIX}
 ${(ps||[]).map(p=>`<tr><td><b>${esc(p.full_name||'-')}</b><div class="note">${esc(p.email)}</div></td><td><select data-role="${esc(p.id)}" style="width:auto">${['etudiant','enseignant','admin'].map(r=>`<option${p.role===r?' selected':''}>${r}</option>`).join('')}</select></td><td><input type="checkbox" data-act="${esc(p.id)}"${p.active?' checked':''}></td><td class="n"><input type="number" step="0.5" min="0" data-bud="${esc(p.id)}" value="${esc(p.ai_budget_usd)}" style="width:90px"></td><td class="n">${esc(usd(spent[p.id]||0))}</td><td><button class="small" data-save="${esc(p.id)}">Enregistrer</button></td></tr>`).join('')}
 </tbody></table></div><p class="status" id="aSt"></p>`;
   const st=m=>{$('aSt').textContent=m};
+  $('setFiches').onchange=async e=>{const v=e.target.checked;const {error}=await sb.from('app_settings').upsert({key:'fiches_axes_etudiants',value:v,updated_at:new Date().toISOString()});if(error){st(error.message);e.target.checked=!v;return}SET.fiches_axes_etudiants=v;st(v?'Fiches d\'axes activées pour les étudiants.':'Fiches d\'axes masquées pour les étudiants.')};
   el.querySelectorAll('[data-asg]').forEach(cb=>cb.onchange=async()=>{const [se,te]=cb.dataset.asg.split('|');const {error}=await sb.rpc('assign_teacher',{p_student:se,p_teacher:te,p_on:cb.checked});st(error?error.message:'Attribution enregistrée.');if(error)cb.checked=!cb.checked});
   $('tAdd').onclick=async()=>{const e=lc($('tEmail').value.trim());if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))return st('Adresse invalide.');const {error}=await sb.from('roster').upsert({email:e,full_name:$('tName').value.trim(),role:'enseignant',source:'saisie'});if(error)return st(error.message);viewAdmin()};
   $('iAdd').onclick=async()=>{const e=$('iEmail').value.trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))return st('Adresse invalide.');const {error}=await sb.from('invitations').upsert({email:e,role:$('iRole').value,invited_by:ME.id});if(error)return st(error.message);viewAdmin()};
@@ -1271,13 +1276,16 @@ async function route(){
   else if(v==='admin'){show('vAdmin');await viewAdmin()}
 }
 window.addEventListener('hashchange',route);
+const SET={fiches_axes_etudiants:false};
+async function loadSettings(){try{const {data}=await sb.from('app_settings').select('key,value');(data||[]).forEach(r=>SET[r.key]=r.value)}catch(e){}}
+const fichesOn=()=>!ME||ME.role!=='etudiant'||SET.fiches_axes_etudiants===true;
 let booted=false;
 async function boot(){
   const {data:{session}}=await sb.auth.getSession();
   if(!session){$('topNav').hidden=true;show('vLogin');return}
   const {data:p,error}=await sb.from('profiles').select('*').eq('id',session.user.id).maybeSingle();
   if(error||!p){show('vPending');$('pendEmail').textContent=session.user.email;$('topNav').hidden=false;return}
-  ME=p;$('topNav').hidden=false;$('meName').textContent=p.full_name||p.email;
+  ME=p;await loadSettings();$('topNav').hidden=false;$('meName').textContent=p.full_name||p.email;
   if(!p.active){$('navLinks').innerHTML='';show('vPending');$('pendEmail').textContent=p.email;return}
   booted=true;route();
 }
