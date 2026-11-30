@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff6a3d"/>
+      <stop offset="1" stop-color="#c8241b"/>
+    </linearGradient>
+    <linearGradient id="pg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#ffe9df"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+  <!-- livre ouvert -->
+  <path d="M256 150c-42-26-96-34-150-28v232c54-6 108 2 150 28z" fill="url(#pg)"/>
+  <path d="M256 150c42-26 96-34 150-28v232c-54-6-108 2-150 28z" fill="#ffffff"/>
+  <path d="M256 150v232" stroke="#c8241b" stroke-width="8" stroke-linecap="round" opacity=".35"/>
+  <!-- lignes de texte -->
+  <g stroke="#f2b8a6" stroke-width="10" stroke-linecap="round">
+    <path d="M140 190c30-3 60 1 84 10M140 230c30-3 60 1 84 10M140 270c30-3 60 1 84 10"/>
+  </g>
+  <!-- courbe de progression sur la page droite -->
+  <path d="M290 300l36-40 30 22 34-62" fill="none" stroke="#c8241b" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="390" cy="220" r="13" fill="#c8241b"/>
+  <!-- signet -->
+  <path d="M322 96h48v118l-24-20-24 20z" fill="#ffc531"/>
+</svg>
