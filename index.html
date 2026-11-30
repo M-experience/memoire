@@ -221,7 +221,7 @@ table.t{width:100%;border-collapse:collapse;font-size:15px;margin-top:12px}.t th
 <div class="num">3</div>
 <h2>Axes de l'état de l'art</h2>
 <p class="lead">Chaque axe devient une fiche : une question directrice, ses concepts, ses requêtes, des repères bibliographiques vérifiés et la couverture de vos lectures. Claude propose, vous ajustez.</p>
-<div class="row"><button class="main" id="btnAxEnrich">Proposer des fiches d'axes</button><button id="btnAxAdd">Ajouter un axe</button><span class="status" id="stAx"></span></div>
+<div class="row"><button class="main" id="btnAxEnrich">Proposer des fiches d'axes</button><button id="btnAxAdd">Ajouter un axe</button><button id="btnAxClassify">Classer le corpus par axe</button><span class="status" id="stAx"></span></div>
 <div id="axes" class="axes"></div>
 </section>
 
@@ -945,12 +945,58 @@ async function searchAxis(a,stId){
   const st=document.getElementById(stId);if(st)st.textContent=items.length+' références trouvées pour cet axe ('+rows.length+' nouvelles dans l\'axe). Triez-les à l\'étape 4.';
 }
 
+/* corpus transmis à Claude pour les axes : références jugées utiles, les mieux notées d'abord */
+function corpusForAxes(max){
+  const L=S.items.filter(x=>{const e=S.ev[x.id];return x.status==='retenu'||x.status==='lu'||(e&&!e.auto&&e.verdict!=='ecarter')})
+    .sort((a,b)=>((b.status==='retenu')-(a.status==='retenu'))||(((S.ev[b.id]||{}).score||0)-((S.ev[a.id]||{}).score||0))).slice(0,max);
+  const map={},list=L.map((x,i)=>{const id='c'+(i+1);map[id]=x;const e=S.ev[x.id]||{};return {id,ref:(x.authors[0]||'Anonyme').split(' ').pop()+(x.authors.length>1?' et al.':'')+', '+(x.year||'s.d.'),titre:x.title,apport:(e.apport||x.abstract||'').slice(0,300),statut:x.status&&x.status!=='a_trier'?x.status:undefined}});
+  return {list,map};
+}
+async function linkCorpus(map,links){
+  const touched=new Map();
+  for(const [cid,ai] of links){const it=map[String(cid).trim()];const a=S.axes[ai];if(!it||!a)continue;if(!(it.axes||[]).includes(a.id)){it.axes=[...(it.axes||[]),a.id];touched.set(it.id,it)}}
+  const rows=[...touched.values()].map(it=>({...refRow(it),axis_ids:it.axes}));
+  for(let i=0;i<rows.length;i+=200)await sb.from('refs').upsert(rows.slice(i,i+200),{onConflict:'id'});
+  return rows.length;
+}
+/* rattacher aux axes les références déjà triées, sans les réévaluer */
+$('btnAxClassify').addEventListener('click',async()=>{
+  const A=(S.axes||[]).filter(a=>a.titre);if(!A.length){$('stAx').textContent='Créez d\'abord au moins un axe.';return}
+  if(!aiOn()){$('stAx').textContent='Cette fonction demande l\'assistant Claude (voir Réglages).';return}
+  const todo=S.items.filter(x=>{const e=S.ev[x.id];return !(e&&e.verdict==='ecarter'&&!e.auto)&&x.status!=='ecarte'}).slice(0,300);
+  if(!todo.length){$('stAx').textContent='Aucune référence à classer : lancez d\'abord une recherche.';return}
+  const b=$('btnAxClassify');b.disabled=true;let done=0,linked=0;
+  for(let i=0;i<todo.length;i+=30){
+    const batch=todo.slice(i,i+30);const map={};
+    const refs=batch.map((x,k)=>{const id='c'+(k+1);map[id]=x;const e=S.ev[x.id]||{};return {id,titre:x.title,apport:(e.apport||x.abstract||'').slice(0,280)}});
+    $('stAx').textContent='Classement par axe… '+done+' / '+todo.length;
+    const p=`Tu aides un étudiant de Master 2 en sciences de l'information et de la communication.
+Problématique : ${$('prob').value}
+Axes de l'état de l'art :
+${A.map((a,k)=>(k+1)+'. '+a.titre+(a.question?' - '+a.question:'')).join('\n')}
+
+Pour chaque référence ci-dessous, indique dans « axes » les numéros des axes qu'elle documente réellement (zéro, un ou plusieurs). Sois exigeant : un simple mot commun ne suffit pas.
+Références :
+${JSON.stringify(refs)}`;
+    try{const d=await llmJSON(p,$('modelSmall').value,3000,'ev','classer');
+      const links=[];for(const c of d.classements||[])for(const n of c.axes||[]){const ai=S.axes.indexOf(A[n-1]);if(ai>=0)links.push([c.id,ai])}
+      linked+=await linkCorpus(map,links)}catch(e){$('stAx').innerHTML='<span class="err">'+esc(e.message)+'</span>';break}
+    done+=batch.length;
+  }
+  renderAxes();saveAll();logAct('axes',{classees:done,rattachees:linked});
+  if(done)$('stAx').textContent=done+' références examinées, '+linked+' nouvellement rattachées à un axe.';
+  b.disabled=false;
+});
+
 /* fiches d'axes proposées par Claude */
 SCHEMAS.axes=OBJ({axes:ARR(OBJ({titre:STR(),question:STR('question directrice'),concepts:ARR(OBJ({fr:STR(),en:STR(),poids:{type:'integer',enum:[1,2,3]}})),requetes_fr:ARR(STR()),requetes_en:ARR(STR()),
-  reperes:ARR(OBJ({auteurs:STR('noms des auteurs'),annee:{type:'integer'},titre:STR('titre exact du texte')})),angle_mort:STR('ce que la littérature couvre mal pour cet axe')}))});
+  corpus_ids:ARR(STR('identifiant c1, c2… d\'une référence du corpus qui documente cet axe')),
+  reperes:ARR(OBJ({auteurs:STR('noms des auteurs'),annee:{type:'integer'},titre:STR('titre exact du texte')})),angle_mort:STR('ce que le corpus et la littérature couvrent mal pour cet axe')}))});
+SCHEMAS.classer=OBJ({classements:ARR(OBJ({id:STR('identifiant c1, c2…'),axes:ARR({type:'integer'})}))});
 $('btnAxEnrich').addEventListener('click',async()=>{
   if(!aiOn()){$('stAx').textContent='Cette fonction demande l\'assistant Claude (voir Réglages).';return}
   axesFromAngles();const titles=(S.axes||[]).map(a=>a.titre).filter(Boolean);
+  const corp=corpusForAxes(60);
   const b=$('btnAxEnrich');b.disabled=true;$('stAx').textContent='Claude prépare les fiches d\'axes…';
   const p=`Tu es documentaliste-chercheur et tu aides un étudiant de Master 2 en sciences de l'information et de la communication à structurer l'état de l'art de son mémoire.
 Titre : ${$('title').value}
@@ -963,19 +1009,24 @@ Pour chaque axe, fournis :
 - 4 à 6 concepts propres à l'axe, en français et dans la terminologie anglophone effective, avec un poids (3 essentiel, 2 important, 1 complémentaire) ;
 - 2 ou 3 requêtes en français et 2 ou 3 en anglais (expressions entre guillemets, AND / OR en majuscules) ;
 - 3 à 5 repères bibliographiques : textes fondateurs ou incontournables, réels et vérifiables, avec auteurs, année et titre exact ; n'invente rien, préfère en donner moins ;
-- l'angle mort probable de la littérature pour cet axe, en une phrase.
-Rédige en français. N'emploie pas de guillemets droits dans les textes, sauf dans les requêtes.`;
+- dans corpus_ids, les identifiants des références du corpus ci-dessous qui documentent l'axe (une référence peut servir plusieurs axes ; n'en cite aucune si aucune ne convient) ;
+- l'angle mort de l'axe, en une phrase, établi à partir du corpus : ce que les références déjà trouvées ne couvrent pas.
+Pour les repères bibliographiques, ne reprends pas les textes déjà présents dans le corpus : complète-le, en priorité là où il est mince.
+Rédige en français.
+${corp.list.length?'\nCorpus déjà trouvé et jugé utile par l\'étudiant ('+corp.list.length+' références) :\n'+JSON.stringify(corp.list):'\nLe corpus est encore vide : appuie-toi sur ta connaissance de la littérature.'} N'emploie pas de guillemets droits dans les textes, sauf dans les requêtes.`;
   try{
     const d=await llmJSON(p,$('modelBig').value,6000,'kw','axes');
     const got=d.axes||[];
     if(!S.axes.length)S.axes=got.map(()=>({id:newAxId()}));
     got.forEach((g,i)=>{const a=S.axes[i]||(S.axes[i]={id:newAxId()});Object.assign(a,{titre:g.titre||a.titre,question:g.question||'',concepts:g.concepts||[],requetes_fr:g.requetes_fr||[],requetes_en:g.requetes_en||[],reperes:(g.reperes||[]).map(r=>({...r,found:null})),angle_mort:g.angle_mort||''})});
-    renderAxes();saveAll();logAct('axes',{n:got.length});
+    const links=[];got.forEach((g,i)=>(g.corpus_ids||[]).forEach(cid=>links.push([cid,i])));
+    const nLinked=await linkCorpus(corp.map,links);
+    renderAxes();saveAll();logAct('axes',{n:got.length,rattachees:nLinked});
     $('stAx').textContent='Vérification des repères dans OpenAlex et HAL…';
     for(const [i,a] of S.axes.entries()){await verifyReperes(a,'stAx'+i)}
     renderAxes();saveAll();
     const tot=S.axes.reduce((n,a)=>n+(a.reperes||[]).length,0),ok=S.axes.reduce((n,a)=>n+(a.reperes||[]).filter(r=>r.found).length,0);
-    $('stAx').textContent=S.axes.length+' fiches d\'axes prêtes. Repères vérifiés : '+ok+' sur '+tot+' (les autres sont signalés « à vérifier »).';
+    $('stAx').textContent=S.axes.length+' fiches d\'axes prêtes'+(corp.list.length?', appuyées sur '+corp.list.length+' références du corpus ('+nLinked+' nouveaux rattachements aux axes)':'')+'. Repères complémentaires vérifiés : '+ok+' sur '+tot+' (les autres sont signalés « à vérifier »).';
   }catch(e){$('stAx').innerHTML='<span class="err">'+esc(e.message)+'</span>'}
   b.disabled=false;
 });
