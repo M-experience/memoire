@@ -138,6 +138,20 @@ table.t{width:100%;border-collapse:collapse;font-size:15px;margin-top:12px}.t th
 @media(max-width:600px){.step{padding-left:30px;margin-left:12px}.num{left:-15px;width:28px;height:28px;font-size:13px}.grid2{grid-template-columns:minmax(0,1fr)}.card .head{grid-template-columns:minmax(0,1fr)}.stamp{justify-self:start}}
 @media(prefers-reduced-motion:reduce){.bar i{transition:none}}
 .previewBar[hidden]{display:none}
+/* zones de couleur */
+#vAtelier .step{isolation:isolate;padding-right:22px;padding-bottom:34px;margin-bottom:14px;--zone:transparent;--zb:var(--line)}
+#vAtelier .step::after{content:"";position:absolute;inset:10px 0 0 30px;background:var(--zone);border:1.5px solid var(--zb);border-radius:14px;z-index:-1}
+#s1{--zone:light-dark(#eef4fc,#1a2230)!important;--zb:light-dark(#c9dbf2,#2c3b52)!important}
+#s2{--zone:light-dark(#eef8f0,#18261c)!important;--zb:light-dark(#c6e4cc,#2b4532)!important}
+#sAx{--zone:light-dark(#f4f0fb,#221d2e)!important;--zb:light-dark(#dacff0,#3c3352)!important}
+#s3{--zone:light-dark(#fdf2ea,#2b2019)!important;--zb:light-dark(#f2d5bf,#4d3a2c)!important}
+#s4{--zone:light-dark(#eef4f6,#1b2427)!important;--zb:light-dark(#cbdde3,#304146)!important}
+#sClip{--zone:light-dark(#fcf0f5,#2a1d24)!important;--zb:light-dark(#efcfdd,#4a3340)!important}
+.reform{background:light-dark(#fff7dc,#2c2615);border:1.5px solid light-dark(#ecd28a,#5a4a22);border-radius:12px;padding:12px 16px;margin:16px 0 8px}
+.reform>summary{font-size:17px!important}
+.reform .rfc{background:var(--bg)}.reform .rfc.cur{background:light-dark(#fffdf4,#24211a)}
+.sub.off{opacity:.45;pointer-events:none}
+#vAtelier input,#vAtelier textarea,#vAtelier select{background:var(--bg)}
 .clip{border:1.5px solid var(--line,#ddd);border-radius:8px;padding:12px 14px;margin:12px 0}
 .clip .cht{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.clip .cht input{flex:1;min-width:240px;font-weight:600;font-size:16px}
 .clip .src{font-size:12.5px;color:var(--mute);margin:6px 0}.clip .txt{font-size:15px;white-space:pre-wrap}.clip .txt.plan{white-space:normal}
@@ -205,15 +219,11 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <textarea id="title" class="big" rows="1" placeholder="Ex. : Les outils collaboratifs numériques dans le travail hybride"></textarea>
 <label for="prob">Problématique</label>
 <textarea id="prob" class="big" rows="3" placeholder="Ex. : Comment les équipes projet réorganisent-elles leurs formes de coordination lorsque les outils collaboratifs deviennent le lieu principal du travail ?"></textarea>
-<details class="reform" id="rfBox"><summary>Retravailler la problématique</summary>
+<details class="reform" id="rfBox" open><summary>✎ Retravailler la problématique avec Claude</summary>
 <p class="note" style="margin-top:6px">Claude propose trois variantes à comparer avec votre version. Rien n'est remplacé sans votre accord ; la variante adoptée est enregistrée dans l'historique des versions.</p>
 <div class="row"><button class="small" data-rf="general">Plus générale</button><button class="small" data-rf="specifique">Plus spécifique</button><span class="rfor">Orienter vers <select id="rfTarget"></select> <button class="small" data-rf="orienter">Proposer</button></span><span class="status" id="stRf"></span></div>
 <div id="rfOut"></div></details>
-<div class="grid2">
-<div><label for="yearFrom">Publications depuis</label><input type="number" id="yearFrom" value="2000" min="1950" max="2030"></div>
-<div><label for="perQuery">Résultats par requête et par source</label><input type="number" id="perQuery" value="8" min="3" max="25"></div>
-</div>
-<div class="row" style="margin-top:16px"><button class="main" id="btnKw">Proposer des mots-clés</button><button id="btnEx">Remplir avec un exemple</button><button id="btnVersion">Enregistrer cette version</button><button id="btnReset">Effacer concepts et requêtes</button><span class="status" id="st1"></span></div>
+<div class="row" style="margin-top:16px"><button id="btnEx">Remplir avec un exemple</button><button id="btnVersion">Enregistrer cette version</button><span class="status" id="stV"></span></div>
 
 <details class="settings" id="settings">
 <summary>Réglages de l'assistant Claude</summary>
@@ -231,10 +241,17 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 </details>
 </section>
 
-<section class="step off" id="s2">
+<section class="step" id="s2">
 <div class="num">2</div>
 <h2>Mots-clés, requêtes et auteurs</h2>
-<p class="lead" id="reform">Cliquez sur un mot-clé pour l'activer ou le désactiver. Les requêtes sont modifiables, une par ligne.</p>
+<p class="lead">Claude part du titre et de la problématique ci-dessus pour proposer des concepts en français et en anglais, des requêtes et des auteurs. Relancez après avoir retravaillé la problématique.</p>
+<div class="grid2">
+<div><label for="yearFrom">Publications depuis</label><input type="number" id="yearFrom" value="2000" min="1950" max="2030"></div>
+<div><label for="perQuery">Résultats par requête et par source</label><input type="number" id="perQuery" value="8" min="3" max="25"></div>
+</div>
+<div class="row" style="margin-top:16px"><button class="main" id="btnKw">Proposer des mots-clés</button><button id="btnReset">Effacer concepts et requêtes</button><span class="status" id="st1"></span></div>
+<div class="sub off" id="s2body">
+<p class="lead" id="reform" style="margin-top:22px">Cliquez sur un mot-clé pour l'activer ou le désactiver. Les requêtes sont modifiables, une par ligne.</p>
 <p class="note">Importance : cliquez sur l'étoile d'un concept. <b>☆</b> normal, <b style="color:var(--ochre)">★</b> important, <b style="color:var(--red)">★★</b> essentiel (doit être présent dans les textes retenus). L'importance oriente les requêtes, le classement et l'avis de Claude.</p>
 <h3>Concepts en français</h3><div class="chips" id="kwFr"></div>
 <div class="row"><input type="text" id="addFr" placeholder="Ajouter un concept" style="max-width:320px"><button class="small" id="btnAddFr">Ajouter</button></div>
@@ -259,6 +276,7 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <div class="row" style="margin-top:16px"><button class="main" id="btnSearch">Chercher les sources</button></div>
 <div class="bar"><i id="bar2"></i></div>
 <div class="status" id="st2"></div>
+</div>
 </section>
 
 <section class="step off" id="sAx">
@@ -546,7 +564,7 @@ Pour les auteurs, cite 5 à 10 chercheurs réels et reconnus sur ces questions, 
       S.angles=d.angles||[];S.sugAuthors=d.auteurs||[];
       $('reform').textContent=d.reformulation?('Problématique reformulée : '+d.reformulation):'';
     }
-    $('st1').textContent='';renderKw();$('s2').classList.remove('off');axesFromAngles();$('sAx').classList.remove('off');renderAxes();saveAll();
+    $('st1').textContent='';renderKw();$('s2body').classList.remove('off');axesFromAngles();$('sAx').classList.remove('off');renderAxes();fillRfTarget();saveAll();
     $('s2').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
   }catch(e){$('st1').innerHTML='<span class="err">'+esc(e.message)+'</span>'}
   b.disabled=false;
@@ -945,7 +963,10 @@ const RFDIR={general:'Plus générale',specifique:'Plus spécifique',orienter:'O
 let RF=null;
 const reformOn=()=>!ME||role()!=='etudiant'||SET.reformulation_etudiants!==false;
 const settingsOn=()=>!ME||role()!=='etudiant'||SET.reglages_claude_etudiants===true;
-function syncSettings(){$('settings').hidden=!settingsOn()}
+function syncSettings(){$('settings').hidden=!settingsOn();$('btnCfg').hidden=!settingsOn()}
+const ENS={axes:'Axes de l\'état de l\'art et couverture par axe',jalons:'Jalons (validation)',versions:'Versions de la problématique',activite:'Activité récente',corpus:'Corpus détaillé',avis:'Avis de l\'IA dans le corpus',plan:'Esquisse de plan'};
+const asTeacher=()=>ME&&(role()==='enseignant'||(ME.role==='admin'&&(()=>{try{return !!sessionStorage.getItem('memViewAs')}catch(e){return false}})()));
+const tSee=k=>!asTeacher()||SET['ens_'+k]!==false;
 const justifReq=()=>SET.reformulation_justif_obligatoire===true;
 function fillRfTarget(){const sel=$('rfTarget');if(!sel)return;const cur=sel.value;
   const k=(S.kwFr||[]).filter(x=>x.on).sort((a,b)=>(b.w||1)-(a.w||1)).map(x=>['k:'+x.t,(x.w===3?'★★ ':x.w===2?'★ ':'')+x.t]);
@@ -977,7 +998,7 @@ function renderRf(){const el=$('rfOut');if(!RF){el.innerHTML='';return}
   el.querySelectorAll('[data-rfpick]').forEach(b=>b.onclick=()=>{RF.pick=+b.dataset.rfpick;renderRf();const t=$('rfJust');t.focus();t.oninput=()=>{$('rfOk').disabled=justifReq()&&!t.value.trim()}});
   if($('rfOk'))$('rfOk').onclick=async()=>{const v=RF.list[RF.pick],j=$('rfJust').value.trim();if(justifReq()&&!j)return;
     $('prob').value=v.problematique;growBig($('prob'));saveAll();await saveVersion('Reformulation ('+lab.toLowerCase()+')'+(j?' : '+j:''));logAct('reformulation',{dir:RF.dir});
-    RF=null;renderRf();$('stRf').textContent='Problématique mise à jour et enregistrée dans l\'historique. Pensez à relancer « Proposer des mots-clés » si l\'orientation a beaucoup changé.'};
+    RF=null;renderRf();$('stRf').innerHTML='Problématique mise à jour et enregistrée dans l\'historique. <button class="small" id="rfKw">Proposer des mots-clés à partir de cette problématique</button>';$('rfKw').onclick=()=>{$('s2').scrollIntoView({behavior:'smooth'});$('btnKw').click()}};
   if($('rfCancel'))$('rfCancel').onclick=()=>{delete RF.pick;renderRf()};
   $('rfClose').onclick=()=>{RF=null;renderRf()};
 }
@@ -989,7 +1010,7 @@ async function saveVersion(note){
   if(last&&last[0]&&last[0].title===t&&last[0].problematique===p)return false;
   await sb.from('problem_versions').insert({memoire_id:MEM.id,title:t,problematique:p,note:note||''});logAct('version',{});flush();loadHistory();return true;
 }
-$('btnVersion').addEventListener('click',async()=>{const r=await saveVersion('');$('st1').textContent=r===false?'Cette version est déjà enregistrée.':'Version enregistrée : vos enseignants la voient dans votre suivi.'});
+$('btnVersion').addEventListener('click',async()=>{const r=await saveVersion('');$('stV').textContent=r===false?'Cette version est déjà enregistrée.':'Version enregistrée : vos enseignants la voient dans votre suivi.'});
 const fmtD=d=>d?new Date(d).toLocaleString('fr-FR',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';
 const MILES={problematique:'Problématique validée',corpus:'Corpus de lecture validé',plan:'Plan validé'};
 async function loadNames(ids){ids=[...new Set(ids.filter(Boolean))];if(!ids.length)return {};const {data}=await sb.from('profiles').select('id,full_name,email,role').in('id',ids);return Object.fromEntries((data||[]).map(p=>[p.id,p]))}
@@ -1027,7 +1048,7 @@ async function loadAtelier(){
   qEdited=!!(ws.qFr||ws.qEn);
   $('nameRow').hidden=!!ME.full_name;
   await loadRefs();
-  if(S.kwFr.length||S.kwEn.length){renderKw();$('s2').classList.remove('off');$('sAx').classList.remove('off')}
+  if(S.kwFr.length||S.kwEn.length){renderKw();$('s2body').classList.remove('off');$('sAx').classList.remove('off')}
   if((S.axes||[]).length)$('sAx').classList.remove('off');
   if(S.items.length)$('s3').classList.remove('off');
   render();renderAxes();renderClips();fillRfTarget();syncSettings();['title','prob'].forEach(k=>growBig($(k)));syncMode();loadCost();loadHistory();setSaved('');
@@ -1294,18 +1315,19 @@ async function viewFollow(mid){
   el.innerHTML=`<p><a href="#etudiants">← Retour à la liste</a></p>
 <h1>${esc(who(names[m.student_id]))} <span class="yr">${m.year}-${m.year+1}</span></h1>
 <div class="box"><h3>${esc(m.title||'(sans titre)')}</h3><p>${esc(m.problematique||'Problématique non renseignée.')}</p>${chips?'<div class="chips">'+chips+'</div>':''}</div>
-${(ws.axes||[]).length?`<h2 style="margin-top:24px">Axes de l'état de l'art</h2>`+ws.axes.map(a=>{const R=(rs||[]).filter(r=>(r.axis_ids||[]).includes(a.id));const lu=R.filter(r=>r.student_status==='lu'||r.student_status==='retenu').length,ret=R.filter(r=>r.student_status==='retenu').length;const ok=(a.reperes||[]).filter(x=>x.found===true).length;return `<div class="axis"><h3>${esc(a.titre||'(sans titre)')}</h3>${a.question?`<p>${esc(a.question)}</p>`:''}<div class="cov"><span><b>${R.length}</b>trouvées</span><span><b>${lu}</b>lues</span><span class="${ret<3?'weak':''}"><b>${ret}</b>retenues</span><span><b>${ok}</b>repères vérifiés sur ${(a.reperes||[]).length}</span></div>${a.angle_mort?`<p class="note">Angle mort signalé : ${esc(a.angle_mort)}</p>`:''}</div>`}).join(''):''}
-<h2 style="margin-top:24px">Jalons</h2><div>${Object.entries(MILES).map(([k,l])=>`<label class="mile ${done[k]?'ok':''}"><input type="checkbox" data-mile="${k}"${done[k]?' checked':''}> ${l}${done[k]?' <span class="note">('+esc(who(names[done[k].validated_by]))+', '+esc(fmtD(done[k].validated_at))+')</span>':''}</label>`).join('')}</div>
+${tSee('axes')&&(ws.axes||[]).length?`<h2 style="margin-top:24px">Axes de l'état de l'art</h2>`+ws.axes.map(a=>{const R=(rs||[]).filter(r=>(r.axis_ids||[]).includes(a.id));const lu=R.filter(r=>r.student_status==='lu'||r.student_status==='retenu').length,ret=R.filter(r=>r.student_status==='retenu').length;const ok=(a.reperes||[]).filter(x=>x.found===true).length;return `<div class="axis"><h3>${esc(a.titre||'(sans titre)')}</h3>${a.question?`<p>${esc(a.question)}</p>`:''}<div class="cov"><span><b>${R.length}</b>trouvées</span><span><b>${lu}</b>lues</span><span class="${ret<3?'weak':''}"><b>${ret}</b>retenues</span><span><b>${ok}</b>repères vérifiés sur ${(a.reperes||[]).length}</span></div>${a.angle_mort?`<p class="note">Angle mort signalé : ${esc(a.angle_mort)}</p>`:''}</div>`}).join(''):''}
+${tSee('jalons')?`<h2 style="margin-top:24px">Jalons</h2><div>${Object.entries(MILES).map(([k,l])=>`<label class="mile ${done[k]?'ok':''}"><input type="checkbox" data-mile="${k}"${done[k]?' checked':''}> ${l}${done[k]?' <span class="note">('+esc(who(names[done[k].validated_by]))+', '+esc(fmtD(done[k].validated_at))+')</span>':''}</label>`).join('')}</div>`:''}
 <div class="grid2" style="margin-top:24px">
 <div><h2>Commentaires</h2><div id="fCmts"></div><label for="fBody">Votre commentaire</label><textarea id="fBody" rows="4"></textarea>
 <div class="row" style="margin-top:8px"><select id="fTarget" style="width:auto"><option value="memoire">Sur le mémoire</option><option value="version">Sur la problématique</option><option value="plan">Sur le plan</option></select><button class="main small" id="fSend">Envoyer</button></div></div>
-<div><h2>Versions de la problématique</h2><div class="hist">${(vs||[]).map(v=>`<div class="v"><b>${esc(fmtD(v.created_at))}</b><div><b style="color:var(--ink)">${esc(v.title)}</b></div><div>${esc(v.problematique)}</div>${v.note?`<div class="note" style="margin:4px 0 0">${esc(v.note)}</div>`:''}</div>`).join('')||'<p class="note">Aucune version.</p>'}</div>
-<h2 style="margin-top:20px">Activité récente</h2><div class="hist">${(acts||[]).map(a=>`<div class="v"><b>${esc(fmtD(a.created_at))}</b> ${esc(ACT[a.kind]||a.kind)}${a.detail&&a.detail.total?' : '+esc(a.detail.total)+' références':''}${a.detail&&a.detail.evaluated?' : '+esc(a.detail.evaluated)+' évaluées':''}</div>`).join('')||'<p class="note">Aucune activité.</p>'}</div></div>
+<div>${tSee('versions')?`<h2>Versions de la problématique</h2><div class="hist">${(vs||[]).map(v=>`<div class="v"><b>${esc(fmtD(v.created_at))}</b><div><b style="color:var(--ink)">${esc(v.title)}</b></div><div>${esc(v.problematique)}</div>${v.note?`<div class="note" style="margin:4px 0 0">${esc(v.note)}</div>`:''}</div>`).join('')||'<p class="note">Aucune version.</p>'}</div>`:''}
+${tSee('activite')?`<h2 style="margin-top:20px">Activité récente</h2><div class="hist">${(acts||[]).map(a=>`<div class="v"><b>${esc(fmtD(a.created_at))}</b> ${esc(ACT[a.kind]||a.kind)}${a.detail&&a.detail.total?' : '+esc(a.detail.total)+' références':''}${a.detail&&a.detail.evaluated?' : '+esc(a.detail.evaluated)+' évaluées':''}</div>`).join('')||'<p class="note">Aucune activité.</p>'}</div></div>`:''}
 </div>
-<h2 style="margin-top:24px">Corpus (${(rs||[]).length} références)</h2>
-${Object.entries(groups).map(([k,l])=>{const L=(rs||[]).filter(r=>r.student_status===k);if(!L.length)return '';return `<h3 style="margin-top:16px">${l} (${L.length})</h3><div class="scroll"><table class="t stack"><thead><tr><th>Référence</th><th>Avis de l'IA</th><th>Note de l'étudiant</th></tr></thead><tbody>${L.slice(0,k==='a_trier'?40:300).map(r=>{const u=safeUrl(r.url);return `<tr><td>${u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(r.title)}</a>`:esc(r.title)}<div class="note">${esc((r.authors||[]).slice(0,3).join(', '))} · ${esc(r.year||'s.d.')}${r.venue?' · '+esc(r.venue):''}</div></td><td>${r.ai_verdict&&!r.ai_auto?esc(VLx[r.ai_verdict])+' ('+esc(r.ai_score)+')<div class="note">'+esc(r.ai_apport||'')+'</div>':'<span class="note">non évaluée</span>'}</td><td>${esc(r.student_note||'')}</td></tr>`}).join('')}</tbody></table></div>${k==='a_trier'&&L.length>40?'<p class="note">… et '+(L.length-40)+' autres à trier.</p>':''}`}).join('')||'<p class="note">Aucune référence pour l\'instant.</p>'}
-<div class="planhd" style="margin-top:24px"><h2>Esquisse de plan</h2>${m.plan_draft?'<button class="small" id="fCopyPlan">Copier le plan</button>':''}</div>${m.plan_draft?'<div class="plan">'+md(m.plan_draft)+'</div>':'<p class="note">Pas encore de plan.</p>'}`;
-  if(m.plan_draft)$('fCopyPlan').onclick=e=>copyText(e.target,mdPlain(m.plan_draft),'<h2>Esquisse de plan</h2>'+md(m.plan_draft));
+${tSee('corpus')?`<h2 style="margin-top:24px">Corpus (${(rs||[]).length} références)</h2>
+${Object.entries(groups).map(([k,l])=>{const L=(rs||[]).filter(r=>r.student_status===k);if(!L.length)return '';return `<h3 style="margin-top:16px">${l} (${L.length})</h3><div class="scroll"><table class="t stack"><thead><tr><th>Référence</th><th>Avis de l'IA</th><th>Note de l'étudiant</th></tr></thead><tbody>${L.slice(0,k==='a_trier'?40:300).map(r=>{const u=safeUrl(r.url);return `<tr><td>${u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(r.title)}</a>`:esc(r.title)}<div class="note">${esc((r.authors||[]).slice(0,3).join(', '))} · ${esc(r.year||'s.d.')}${r.venue?' · '+esc(r.venue):''}</div></td><td>${r.ai_verdict&&!r.ai_auto?esc(VLx[r.ai_verdict])+' ('+esc(r.ai_score)+')<div class="note">'+esc(r.ai_apport||'')+'</div>':'<span class="note">non évaluée</span>'}</td><td>${esc(r.student_note||'')}</td></tr>`}).join('')}</tbody></table></div>${k==='a_trier'&&L.length>40?'<p class="note">… et '+(L.length-40)+' autres à trier.</p>':''}`}).join('')||'<p class="note">Aucune référence pour l\'instant.</p>'}`:''}
+${tSee('plan')?`<div class="planhd" style="margin-top:24px"><h2>Esquisse de plan</h2>${m.plan_draft?'<button class="small" id="fCopyPlan">Copier le plan</button>':''}</div>${m.plan_draft?'<div class="plan">'+md(m.plan_draft)+'</div>':'<p class="note">Pas encore de plan.</p>'}`:''}`;
+  if(m.plan_draft&&$('fCopyPlan'))$('fCopyPlan').onclick=e=>copyText(e.target,mdPlain(m.plan_draft),'<h2>Esquisse de plan</h2>'+md(m.plan_draft));
+  if(!tSee('avis'))el.querySelectorAll('table.t.stack').forEach(t=>{const h=[...t.querySelectorAll('thead th')].findIndex(th=>/Avis/.test(th.textContent));if(h>=0)t.querySelectorAll('tr').forEach(tr=>{const c=tr.children[h];if(c)c.remove()})});
   renderComments($('fCmts'),cs||[],names);
   $('fSend').onclick=async()=>{const v=$('fBody').value.trim();if(!v)return;const {error}=await sb.from('comments').insert({memoire_id:mid,author_id:ME.id,body:v,target_type:$('fTarget').value});if(error){alert(error.message);return}viewFollow(mid)};
   el.querySelectorAll('[data-mile]').forEach(cb=>cb.onchange=async()=>{const k=cb.dataset.mile;
@@ -1340,12 +1362,17 @@ async function viewAdmin(){
   el.innerHTML=`<h1>Administration</h1>
 <div class="tally"><span><b>${(ps||[]).length}</b>comptes</span><span><b>${studs.length}</b>étudiants actifs</span><span><b>${teach.length}</b>enseignants et admins</span><span><b>${esc(usd(total))}</b>dépense IA de l'année</span></div>
 <h2>Paramètres</h2>
+<h3>Ce que voient les étudiants</h3>
 <label class="check"><input type="checkbox" id="setFiches"${SET.fiches_axes_etudiants===true?' checked':''}> Partie « Axes de l'état de l'art » et fiches d'axes, accessibles aux étudiants</label>
 <p class="note" style="margin-top:0">Désactivé : toute la partie « Axes de l'état de l'art » est masquée pour les étudiants (axes, fiches, classement du corpus par axe). Les axes déjà créés sont conservés. Enseignants et administrateurs y ont toujours accès.</p>
 <label class="check"><input type="checkbox" id="setReform"${SET.reformulation_etudiants!==false?' checked':''}> Aide à la reformulation de la problématique, accessible aux étudiants</label>
 <label class="check"><input type="checkbox" id="setJustif"${SET.reformulation_justif_obligatoire===true?' checked':''}> Phrase de justification obligatoire quand un étudiant adopte une reformulation</label>
 <label class="check"><input type="checkbox" id="setReglages"${SET.reglages_claude_etudiants===true?' checked':''}> Réglages de l'assistant Claude (mode, modèles) visibles par les étudiants</label>
 <p class="note" style="margin-top:0">Réglages masqués : les étudiants utilisent les réglages par défaut (Sonnet pour les mots-clés et le plan, Haiku pour le tri). La justification, facultative ou obligatoire, est visible par les enseignants dans l'historique des versions.</p>
+<h3 style="margin-top:20px">Ce que voient les enseignants</h3>
+<p class="note" style="margin-top:0">Dans la page de suivi d'un étudiant. Les commentaires restent toujours visibles. Le menu « Voir comme » de l'onglet Étudiants vous montre le résultat.</p>
+${Object.entries(ENS).map(([k,l])=>`<label class="check"><input type="checkbox" data-ens="${k}"${SET['ens_'+k]!==false?' checked':''}> ${l}</label>`).join('')}
+<label class="check"><input type="checkbox" data-ens="atelier"${SET.ens_atelier===true?' checked':''}> Accès à « Mon mémoire » pour tester l'outil comme un étudiant</label>
 <h2 style="margin-top:28px">Attributions enseignant - étudiant</h2>
 <p class="note">Cochez le ou les enseignants qui suivent chaque étudiant. Les étudiants repris du Portail apparaissent avant même leur première connexion ; l'attribution s'applique automatiquement quand ils se connectent.</p>
 ${MATRIX}
@@ -1360,6 +1387,7 @@ ${(ps||[]).map(p=>`<tr><td><b>${esc(p.full_name||'-')}</b><div class="note">${es
 </tbody></table></div><p class="status" id="aSt"></p>`;
   const st=m=>{$('aSt').textContent=m};
   const setBox=(id,key,on,off)=>{$(id).onchange=async e=>{const v=e.target.checked;const {error}=await sb.from('app_settings').upsert({key,value:v,updated_at:new Date().toISOString()});if(error){st(error.message);e.target.checked=!v;return}SET[key]=v;st(v?on:off)}};
+  el.querySelectorAll('[data-ens]').forEach(cb=>{const k='ens_'+cb.dataset.ens;cb.id='set_'+k;setBox(cb.id,k,'Réglage enregistré : visible par les enseignants.','Réglage enregistré : masqué pour les enseignants.')});
   setBox('setReglages','reglages_claude_etudiants','Réglages Claude visibles par les étudiants.','Réglages Claude masqués pour les étudiants.');
   setBox('setReform','reformulation_etudiants','Reformulation activée pour les étudiants.','Reformulation masquée pour les étudiants.');
   setBox('setJustif','reformulation_justif_obligatoire','Justification obligatoire.','Justification facultative.');
@@ -1388,7 +1416,7 @@ $('btnForgot').onclick=async()=>{const email=$('lgEmail').value.trim();if(!email
 $('btnNewPass').onclick=async()=>{const {error}=await sb.auth.updateUser({password:$('np1').value});lgSt(error?error.message:'Mot de passe modifié.');if(!error){$('newPass').hidden=true;boot()}};
 $('btnLogout').onclick=async()=>{await sb.auth.signOut();location.hash='';location.reload()};
 
-function navFor(role){const L=[];if(role==='etudiant'||role==='admin')L.push(['atelier','Mon mémoire']);if(role!=='etudiant')L.push(['etudiants',role==='admin'?'Étudiants':'Mes étudiants']);if(role==='admin')L.push(['admin','Administration']);return L}
+function navFor(role){const L=[];if(role==='etudiant'||role==='admin'||(role==='enseignant'&&SET.ens_atelier===true))L.push(['atelier','Mon mémoire']);if(role!=='etudiant')L.push(['etudiants',role==='admin'?'Étudiants':'Mes étudiants']);if(role==='admin')L.push(['admin','Administration']);return L}
 async function route(){
   if(!ME||!ME.active)return;
   const h=location.hash.replace('#','');const L=navFor(role());
