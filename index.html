@@ -913,7 +913,7 @@ function renderAxes(){
     const chips=(a.concepts||[]).map(k=>`<span class="chip on w${k.poids||1}">${['','','★ ','★★ '][k.poids||1]}${esc(k.fr)}${k.en?' <small>'+esc(k.en)+'</small>':''}</span>`).join('');
     const nq=(a.requetes_fr||[]).length+(a.requetes_en||[]).length;
     return `<details class="axis" data-axi="${i}"${a._open?' open':''}>
-<summary><input type="checkbox" data-asel="1"${a.sel!==false?' checked':''} aria-label="À développer avec Claude" title="À développer avec Claude">
+<summary><input type="checkbox" data-asel="1"${a.sel===true?' checked':''} aria-label="À développer avec Claude" title="À développer avec Claude">
 <span class="axt">${esc(a.titre||'Nouvel axe')}</span>
 <span class="axm">${state}<span class="cov-mini" title="références retenues / trouvées"><b>${c.ret}</b>/${c.n} retenues${c.lu?' · '+c.lu+' lues':''}</span></span></summary>
 <div class="axbody">
@@ -942,7 +942,7 @@ document.addEventListener('click',e=>{if(e.target.dataset&&e.target.dataset.asel
 function parseConcepts(t){return t.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const w=l.startsWith('★★')?3:l.startsWith('★')?2:1;const [fr,en]=l.replace(/^★+\s*/,'').split(/\s*\/\s*/);return {fr:fr||'',en:en||'',poids:w}})}
 function parseReq(t){const L=t.split('\n').map(l=>l.trim()).filter(Boolean);const k=L.findIndex(l=>/^EN:?$/i.test(l));return k<0?{fr:L,en:[]}:{fr:L.slice(0,k),en:L.slice(k+1)}}
 document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.asel){const c=e.target.closest('[data-axi]');const a=S.axes[+c.dataset.axi];if(a){a.sel=e.target.checked;saveAll();updAxBtn()}return}});
-function updAxBtn(){const n=(S.axes||[]).filter(a=>a.titre&&a.sel!==false).length,t=(S.axes||[]).filter(a=>a.titre).length;$('btnAxEnrich').textContent=t&&n<t?'Développer les '+n+' axe(s) cochés':'Proposer des fiches d\'axes'}
+function updAxBtn(){const n=(S.axes||[]).filter(a=>a.titre&&a.sel===true).length,t=(S.axes||[]).filter(a=>a.titre).length;const b=$('btnAxEnrich');if(!b.dataset.busy)b.disabled=!!t&&!n;b.textContent=!t?'Proposer des axes':n?'Développer '+(n>1?'les '+n+' axes cochés':'l\'axe coché'):'Cochez les axes à développer'}
 document.addEventListener('change',e=>{const f=e.target.dataset&&e.target.dataset.af;if(!f)return;const card=e.target.closest('[data-axi]');const a=S.axes[+card.dataset.axi];if(!a)return;
   if(f==='concepts')a.concepts=parseConcepts(e.target.value);else if(f==='requetes'){const r=parseReq(e.target.value);a.requetes_fr=r.fr;a.requetes_en=r.en}else a[f]=e.target.value;saveAll()});
 document.addEventListener('click',async e=>{const act=e.target.dataset&&e.target.dataset.aa;if(!act)return;const card=e.target.closest('[data-axi]');const i=+card.dataset.axi;const a=S.axes[i];if(!a)return;
@@ -1071,15 +1071,15 @@ async function prepareAxis(a,corp,onReady){
 }
 $('btnAxEnrich').addEventListener('click',async()=>{
   if(!aiOn()){$('stAx').textContent='Cette fonction demande l\'assistant Claude (voir Réglages).';return}
-  const b=$('btnAxEnrich');b.disabled=true;
+  const b=$('btnAxEnrich');b.disabled=true;b.dataset.busy='1';
   try{
     axesFromAngles();
     if(!(S.axes||[]).some(a=>a.titre)){
       $('stAx').textContent='Claude propose des axes…';
       const d=await llmJSON(`Propose 3 à 5 axes pour l'état de l'art d'un mémoire de Master 2 en sciences de l'information et de la communication.\nTitre : ${$('title').value}\nProblématique : ${$('prob').value}\n${impLine()}\nDonne seulement les intitulés, chacun en une ligne explicite.`,$('modelBig').value,600,'kw','titres');
-      S.axes=(d.titres||[]).slice(0,6).map(t=>({id:newAxId(),titre:t,question:'',concepts:[],requetes_fr:[],requetes_en:[],reperes:[],angle_mort:''}));renderAxes();
+      S.axes=(d.titres||[]).slice(0,6).map(t=>({id:newAxId(),sel:true,titre:t,question:'',concepts:[],requetes_fr:[],requetes_en:[],reperes:[],angle_mort:''}));renderAxes();
     }
-    const A=S.axes.filter(a=>a.titre&&a.sel!==false);if(!A.length){$('stAx').textContent='Cochez au moins un axe « À développer ».';b.disabled=false;return}
+    const A=S.axes.filter(a=>a.titre&&a.sel===true);if(!A.length){$('stAx').textContent='Cochez les axes à développer, ou utilisez « Préparer cette fiche » dans un axe.';b.disabled=false;delete b.dataset.busy;updAxBtn();return}
     const corp=corpusForAxes(45);
     let ready=0,linkedTot=0,errs=0;const tick=()=>{$('stAx').textContent='Fiches en préparation : '+ready+' / '+A.length+' prêtes…'};tick();
     await Promise.all(A.map(async a=>{const r=await prepareAxis(a,corp,()=>{ready++;tick()});if(r<0)errs++;else linkedTot+=r}));
@@ -1087,7 +1087,7 @@ $('btnAxEnrich').addEventListener('click',async()=>{
     const tot=A.reduce((n,a)=>n+(a.reperes||[]).length,0),ok=A.reduce((n,a)=>n+(a.reperes||[]).filter(r=>r.found).length,0);
     $('stAx').textContent=ready+' fiche(s) prête(s)'+(corp.list.length?', appuyées sur '+corp.list.length+' références du corpus ('+linkedTot+' nouveaux rattachements)':'')+'. Repères complémentaires vérifiés : '+ok+' sur '+tot+'.'+(errs?' '+errs+' fiche(s) en échec : relancez.':'');
   }catch(e){$('stAx').innerHTML='<span class="err">'+esc(e.message)+'</span>'}
-  (S.axes||[]).forEach(a=>{delete a._busy});b.disabled=false;saveAll();updAxBtn();
+  (S.axes||[]).forEach(a=>{delete a._busy});delete b.dataset.busy;b.disabled=false;saveAll();updAxBtn();
 });
 
 /* menu des rubriques */
