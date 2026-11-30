@@ -1240,26 +1240,38 @@ async function viewTeacher(arg){
   const el=$('vTeacher');
   if(arg)return viewFollow(arg);
   el.innerHTML='<h1>Mes étudiants</h1><p class="status">Chargement…</p>';
+  const adm=ME.role==='admin';const lc=x=>String(x||'').toLowerCase();
+  // l'administrateur peut se placer dans la vue d'un enseignant
+  let viewAs='';try{viewAs=adm?(sessionStorage.getItem('memViewAs')||''):''}catch(e){}
+  let staff=[],tProf=null;
+  if(adm){const [{data:ros},{data:pr}]=await Promise.all([sb.from('roster').select('email,full_name').eq('role','enseignant'),sb.from('profiles').select('id,email,full_name').eq('role','enseignant')]);
+    const m=new Map();(ros||[]).forEach(r=>m.set(lc(r.email),{email:lc(r.email),name:r.full_name||r.email}));(pr||[]).forEach(p=>{const e=lc(p.email);const o=m.get(e)||{email:e,name:p.full_name||e};o.id=p.id;o.name=o.name||p.full_name;m.set(e,o)});
+    staff=[...m.values()].sort((a,b)=>String(a.name).localeCompare(String(b.name),'fr'));tProf=staff.find(t=>t.email===viewAs)||null;if(!tProf)viewAs=''}
   const [{data:ov,error},{data:sup}]=await Promise.all([
     sb.from('memoire_overview').select('*').order('full_name'),
-    ME.role==='admin'?sb.from('profiles').select('id,full_name,email').eq('role','etudiant').eq('active',true):sb.from('supervisions').select('student_id').eq('teacher_id',ME.id)]);
+    adm&&!viewAs?sb.from('profiles').select('id,full_name,email').eq('role','etudiant').eq('active',true):sb.from('supervisions').select('student_id').eq('teacher_id',viewAs?(tProf.id||'00000000-0000-0000-0000-000000000000'):ME.id)]);
   if(error){el.innerHTML='<h1>Mes étudiants</h1><p class="err">'+esc(error.message)+'</p>';return}
   const years=[...new Set((ov||[]).map(r=>r.year))].sort((a,b)=>b-a);if(!years.includes(acadYear()))years.unshift(acadYear());
   const y=+(sessionStorage.getItem('memYear')||acadYear());
-  const rows=(ov||[]).filter(r=>r.year===y);
-  const ids=ME.role==='admin'?(sup||[]).map(p=>p.id):(sup||[]).map(s=>s.student_id);
+  const ids=adm&&!viewAs?(sup||[]).map(p=>p.id):(sup||[]).map(s=>s.student_id);
+  const rows=(ov||[]).filter(r=>r.year===y&&(!viewAs||ids.includes(r.student_id)));
   const notStarted=ids.filter(id=>!rows.some(r=>r.student_id===id));
   const names=await loadNames(notStarted);
-  const {data:pendS}=await sb.rpc('my_pending_students');
+  let pendS=[];
+  if(viewAs){const {data:pp}=await sb.from('pending_supervisions').select('student_email').eq('teacher_email',viewAs);const em=(pp||[]).map(x=>x.student_email);if(em.length){const {data:rr}=await sb.from('roster').select('email,full_name').in('email',em);pendS=rr||[]}}
+  else if(!adm){const {data}=await sb.rpc('my_pending_students');pendS=data||[]}
+  const heading=adm?(viewAs?'Vue enseignant : '+tProf.name:'Tous les étudiants'):'Mes étudiants';
   const maxRead=Math.max(1,...rows.map(r=>r.refs_read+r.refs_kept));
   const days=d=>d?Math.floor((Date.now()-new Date(d))/864e5):null;
-  el.innerHTML=`<h1>${ME.role==='admin'?'Tous les étudiants':'Mes étudiants'}</h1>
+  el.innerHTML=`<h1>${esc(heading)}</h1>
+${adm?`<div class="row viewas"><label for="tAs" style="margin:0">Voir comme</label><select id="tAs" style="width:auto"><option value="">L'administrateur : tous les étudiants</option>${staff.map(t=>`<option value="${esc(t.email)}"${t.email===viewAs?' selected':''}>${esc(t.name)}${t.id?'':' (pas encore connecté)'}</option>`).join('')}</select>${viewAs?'<span class="note">Vous voyez la liste telle que cet enseignant la voit. Vos actions restent celles de l\'administrateur.</span>':''}</div>`:''}
 <div class="row"><label for="tYear" style="margin:0">Année</label><select id="tYear" style="width:auto">${years.map(v=>`<option value="${v}"${v===y?' selected':''}>${v}-${v+1}</option>`).join('')}</select><span class="note">${rows.length} mémoire(s) en cours${notStarted.length?', '+notStarted.length+' étudiant(s) pas encore commencé(s)':''}</span></div>
 <div class="scroll"><table class="t"><thead><tr><th>Étudiant</th><th>Sujet</th><th class="n">Versions</th><th class="n">Corpus</th><th class="n">Évaluées</th><th>Lues et retenues</th><th>Plan</th><th>Jalons</th><th class="n">Commentaires</th><th>Dernière activité</th></tr></thead><tbody>
 ${rows.map(r=>{const d=days(r.last_activity||r.updated_at);return `<tr class="click" data-go="${esc(r.id)}"><td><b>${esc(r.full_name||r.email)}</b></td><td>${esc(r.title||'(sans titre)')}</td><td class="n">${r.versions}</td><td class="n">${r.refs_total}</td><td class="n">${r.refs_evaluated}</td><td><span class="minibar"><i style="width:${Math.round(100*(r.refs_read+r.refs_kept)/maxRead)}%"></i></span> ${r.refs_read} lues, ${r.refs_kept} retenues</td><td>${r.has_plan?'Esquisse':'-'}</td><td>${(r.milestones||[]).map(k=>esc(MILES[k]||k).split(' ')[0]).join(', ')||'-'}</td><td class="n">${r.open_comments}</td><td${d!=null&&d>14?' class="err"':''}>${d==null?'-':d===0?'aujourd\'hui':'il y a '+d+' j'}</td></tr>`}).join('')}
 ${notStarted.map(id=>`<tr><td><b>${esc(who(names[id]))}</b></td><td colspan="9" class="note">Pas encore commencé</td></tr>`).join('')}
 ${(pendS||[]).map(p=>`<tr><td><b>${esc(p.full_name||p.email)}</b></td><td colspan="9" class="note">Pas encore connecté à Memoire</td></tr>`).join('')}
-</tbody></table></div>${!rows.length&&!notStarted.length&&!(pendS||[]).length?'<p class="note">Aucun étudiant ne vous est attribué pour l\'instant. L\'administrateur gère les attributions.</p>':''}`;
+</tbody></table></div>${!rows.length&&!notStarted.length&&!(pendS||[]).length?`<p class="note">${viewAs?'Aucun étudiant n\'est attribué à cet enseignant pour l\'instant. Les attributions se font dans Administration.':'Aucun étudiant ne vous est attribué pour l\'instant. L\'administrateur gère les attributions.'}</p>`:''}`;
+  if($('tAs'))$('tAs').onchange=()=>{try{sessionStorage.setItem('memViewAs',$('tAs').value)}catch(e){}viewTeacher()};
   $('tYear').onchange=()=>{sessionStorage.setItem('memYear',$('tYear').value);viewTeacher()};
   el.querySelectorAll('[data-go]').forEach(tr=>tr.onclick=()=>{location.hash='suivi-'+tr.dataset.go});
 }
@@ -1320,8 +1332,8 @@ async function viewAdmin(){
   const lc=x=>String(x||'').toLowerCase();
   const pByEmail=Object.fromEntries((ps||[]).map(p=>[lc(p.email),p]));
   const stuMap=new Map(),teaMap=new Map();
-  (ros||[]).forEach(r=>{(r.role==='etudiant'?stuMap:teaMap).set(lc(r.email),{email:lc(r.email),name:r.full_name,promo:r.promotion,acc:!!pByEmail[lc(r.email)]})});
-  (ps||[]).filter(p=>p.active).forEach(p=>{const m=p.role==='etudiant'?stuMap:teaMap;const e=lc(p.email);const o=m.get(e)||{email:e,promo:''};o.name=o.name||p.full_name||e;o.acc=true;m.set(e,o)});
+  (ros||[]).filter(r=>r.role!=='admin').forEach(r=>{(r.role==='etudiant'?stuMap:teaMap).set(lc(r.email),{email:lc(r.email),name:r.full_name,promo:r.promotion,acc:!!pByEmail[lc(r.email)]})});
+  (ps||[]).filter(p=>p.active&&p.role!=='admin').forEach(p=>{const m=p.role==='etudiant'?stuMap:teaMap;const e=lc(p.email);const o=m.get(e)||{email:e,promo:''};o.name=o.name||p.full_name||e;o.acc=true;m.set(e,o)});
   const S2=[...stuMap.values()].sort((x,y)=>String(x.name).localeCompare(String(y.name),'fr')),T2=[...teaMap.values()].sort((x,y)=>String(x.name).localeCompare(String(y.name),'fr'));
   const assigned=new Set([...(pend||[]).map(x=>x.student_email+'|'+x.teacher_email),...(sup||[]).map(x=>lc((byId[x.student_id]||{}).email)+'|'+lc((byId[x.teacher_id]||{}).email))]);
   const MATRIX=S2.length&&T2.length?`<div class="scroll"><table class="t"><thead><tr><th>Étudiant</th>${T2.map(t=>`<th class="n">${esc(t.name||t.email)}</th>`).join('')}</tr></thead><tbody>${S2.map(st=>`<tr><td><b>${esc(st.name||st.email)}</b><div class="note">${esc(st.promo?'M2 '+st.promo+' · ':'')}${st.acc?'connecté':'pas encore connecté'}</div></td>${T2.map(t=>`<td class="n"><input type="checkbox" aria-label="${esc((t.name||t.email)+' suit '+(st.name||st.email))}" data-asg="${esc(st.email+'|'+t.email)}"${assigned.has(st.email+'|'+t.email)?' checked':''}></td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="note">${S2.length} étudiants · ${T2.length} enseignants</p>`:'<p class="note">Aucun étudiant ou enseignant pour l\'instant.</p>';
