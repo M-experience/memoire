@@ -1,0 +1,2 @@
+-- Personnes pré-inscrites (reprises du Portail EDM ou saisies) et attributions en attente
+-- (voir le détail appliqué : tables roster et pending_supervisions, fonctions my_pending_students, assign_teacher, handle_new_user mise à jour)

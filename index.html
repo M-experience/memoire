@@ -1001,6 +1001,7 @@ async function viewTeacher(arg){
   const ids=ME.role==='admin'?(sup||[]).map(p=>p.id):(sup||[]).map(s=>s.student_id);
   const notStarted=ids.filter(id=>!rows.some(r=>r.student_id===id));
   const names=await loadNames(notStarted);
+  const {data:pendS}=await sb.rpc('my_pending_students');
   const maxRead=Math.max(1,...rows.map(r=>r.refs_read+r.refs_kept));
   const days=d=>d?Math.floor((Date.now()-new Date(d))/864e5):null;
   el.innerHTML=`<h1>${ME.role==='admin'?'Tous les étudiants':'Mes étudiants'}</h1>
@@ -1008,7 +1009,8 @@ async function viewTeacher(arg){
 <div class="scroll"><table class="t"><thead><tr><th>Étudiant</th><th>Sujet</th><th class="n">Versions</th><th class="n">Corpus</th><th class="n">Évaluées</th><th>Lues et retenues</th><th>Plan</th><th>Jalons</th><th class="n">Commentaires</th><th>Dernière activité</th></tr></thead><tbody>
 ${rows.map(r=>{const d=days(r.last_activity||r.updated_at);return `<tr class="click" data-go="${esc(r.id)}"><td><b>${esc(r.full_name||r.email)}</b></td><td>${esc(r.title||'(sans titre)')}</td><td class="n">${r.versions}</td><td class="n">${r.refs_total}</td><td class="n">${r.refs_evaluated}</td><td><span class="minibar"><i style="width:${Math.round(100*(r.refs_read+r.refs_kept)/maxRead)}%"></i></span> ${r.refs_read} lues, ${r.refs_kept} retenues</td><td>${r.has_plan?'Esquisse':'-'}</td><td>${(r.milestones||[]).map(k=>esc(MILES[k]||k).split(' ')[0]).join(', ')||'-'}</td><td class="n">${r.open_comments}</td><td${d!=null&&d>14?' class="err"':''}>${d==null?'-':d===0?'aujourd\'hui':'il y a '+d+' j'}</td></tr>`}).join('')}
 ${notStarted.map(id=>`<tr><td><b>${esc(who(names[id]))}</b></td><td colspan="9" class="note">Pas encore commencé</td></tr>`).join('')}
-</tbody></table></div>${!rows.length&&!notStarted.length?'<p class="note">Aucun étudiant ne vous est attribué pour l\'instant. L\'administrateur gère les attributions.</p>':''}`;
+${(pendS||[]).map(p=>`<tr><td><b>${esc(p.full_name||p.email)}</b></td><td colspan="9" class="note">Pas encore connecté à Memoire</td></tr>`).join('')}
+</tbody></table></div>${!rows.length&&!notStarted.length&&!(pendS||[]).length?'<p class="note">Aucun étudiant ne vous est attribué pour l\'instant. L\'administrateur gère les attributions.</p>':''}`;
   $('tYear').onchange=()=>{sessionStorage.setItem('memYear',$('tYear').value);viewTeacher()};
   el.querySelectorAll('[data-go]').forEach(tr=>tr.onclick=()=>{location.hash='suivi-'+tr.dataset.go});
 }
@@ -1052,21 +1054,33 @@ ${Object.entries(groups).map(([k,l])=>{const L=(rs||[]).filter(r=>r.student_stat
 /* ================= Administration ================= */
 async function viewAdmin(){
   const el=$('vAdmin');el.innerHTML='<h1>Administration</h1><p class="status">Chargement…</p>';
-  const [{data:ps},{data:inv},{data:sup},{data:use}]=await Promise.all([
+  const [{data:ps},{data:inv},{data:sup},{data:use},{data:ros},{data:pend}]=await Promise.all([
     sb.from('profiles').select('*').order('created_at',{ascending:false}),
     sb.from('invitations').select('*').order('created_at',{ascending:false}),
     sb.from('supervisions').select('*'),
-    sb.from('ai_usage').select('user_id,cost_usd').gte('created_at',yearStartISO()).limit(20000)]);
+    sb.from('ai_usage').select('user_id,cost_usd').gte('created_at',yearStartISO()).limit(20000),
+    sb.from('roster').select('*').order('full_name'),
+    sb.from('pending_supervisions').select('*')]);
   const spent={};(use||[]).forEach(u=>spent[u.user_id]=(spent[u.user_id]||0)+(+u.cost_usd));
   const byId=Object.fromEntries((ps||[]).map(p=>[p.id,p]));
   const studs=(ps||[]).filter(p=>p.role==='etudiant'&&p.active),teach=(ps||[]).filter(p=>p.role!=='etudiant'&&p.active);
   const total=Object.values(spent).reduce((a,b)=>a+b,0);
   const opt=(L,sel)=>L.map(p=>`<option value="${esc(p.id)}"${p.id===sel?' selected':''}>${esc(who(p))}</option>`).join('');
+  // étudiants et enseignants : comptes existants et pré-inscrits (Portail)
+  const lc=x=>String(x||'').toLowerCase();
+  const pByEmail=Object.fromEntries((ps||[]).map(p=>[lc(p.email),p]));
+  const stuMap=new Map(),teaMap=new Map();
+  (ros||[]).forEach(r=>{(r.role==='etudiant'?stuMap:teaMap).set(lc(r.email),{email:lc(r.email),name:r.full_name,promo:r.promotion,acc:!!pByEmail[lc(r.email)]})});
+  (ps||[]).filter(p=>p.active).forEach(p=>{const m=p.role==='etudiant'?stuMap:teaMap;const e=lc(p.email);const o=m.get(e)||{email:e,promo:''};o.name=o.name||p.full_name||e;o.acc=true;m.set(e,o)});
+  const S2=[...stuMap.values()].sort((x,y)=>String(x.name).localeCompare(String(y.name),'fr')),T2=[...teaMap.values()].sort((x,y)=>String(x.name).localeCompare(String(y.name),'fr'));
+  const assigned=new Set([...(pend||[]).map(x=>x.student_email+'|'+x.teacher_email),...(sup||[]).map(x=>lc((byId[x.student_id]||{}).email)+'|'+lc((byId[x.teacher_id]||{}).email))]);
+  const MATRIX=S2.length&&T2.length?`<div class="scroll"><table class="t"><thead><tr><th>Étudiant</th>${T2.map(t=>`<th class="n">${esc(t.name||t.email)}</th>`).join('')}</tr></thead><tbody>${S2.map(st=>`<tr><td><b>${esc(st.name||st.email)}</b><div class="note">${esc(st.promo?'M2 '+st.promo+' · ':'')}${st.acc?'connecté':'pas encore connecté'}</div></td>${T2.map(t=>`<td class="n"><input type="checkbox" aria-label="${esc((t.name||t.email)+' suit '+(st.name||st.email))}" data-asg="${esc(st.email+'|'+t.email)}"${assigned.has(st.email+'|'+t.email)?' checked':''}></td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="note">${S2.length} étudiants · ${T2.length} enseignants</p>`:'<p class="note">Aucun étudiant ou enseignant pour l\'instant.</p>';
   el.innerHTML=`<h1>Administration</h1>
 <div class="tally"><span><b>${(ps||[]).length}</b>comptes</span><span><b>${studs.length}</b>étudiants actifs</span><span><b>${teach.length}</b>enseignants et admins</span><span><b>${esc(usd(total))}</b>dépense IA de l'année</span></div>
 <h2>Attributions enseignant - étudiant</h2>
-<div class="row"><select id="aStud" style="max-width:280px">${opt(studs)}</select><select id="aTeach" style="max-width:280px">${opt(teach)}</select><button class="main small" id="aAdd">Attribuer</button></div>
-<div class="scroll"><table class="t"><thead><tr><th>Étudiant</th><th>Enseignant</th><th></th></tr></thead><tbody>${(sup||[]).map(s=>`<tr><td>${esc(who(byId[s.student_id]))}</td><td>${esc(who(byId[s.teacher_id]))}</td><td><button class="small" data-unsup="${esc(s.student_id)}|${esc(s.teacher_id)}">Retirer</button></td></tr>`).join('')||'<tr><td colspan="3" class="note">Aucune attribution.</td></tr>'}</tbody></table></div>
+<p class="note">Cochez le ou les enseignants qui suivent chaque étudiant. Les étudiants repris du Portail apparaissent avant même leur première connexion ; l'attribution s'applique automatiquement quand ils se connectent.</p>
+${MATRIX}
+<div class="row" style="margin-top:12px"><input type="text" id="tEmail" placeholder="adresse de l'enseignant" style="max-width:280px"><input type="text" id="tName" placeholder="Prénom Nom" style="max-width:220px"><button class="small" id="tAdd">Ajouter un enseignant</button></div>
 <h2 style="margin-top:28px">Invitations (adresses hors EDM, enseignants)</h2>
 <div class="row"><input type="text" id="iEmail" placeholder="adresse@exemple.fr" style="max-width:320px"><select id="iRole" style="width:auto"><option value="etudiant">Étudiant</option><option value="enseignant">Enseignant</option><option value="admin">Admin</option></select><button class="main small" id="iAdd">Inviter</button></div>
 <p class="note">La personne crée ensuite son compte sur la page de connexion (rubrique « Autres adresses ») avec cette adresse ; son rôle est appliqué automatiquement. Pour une personne déjà inscrite, modifiez son rôle ci-dessous.</p>
@@ -1076,7 +1090,8 @@ async function viewAdmin(){
 ${(ps||[]).map(p=>`<tr><td><b>${esc(p.full_name||'-')}</b><div class="note">${esc(p.email)}</div></td><td><select data-role="${esc(p.id)}" style="width:auto">${['etudiant','enseignant','admin'].map(r=>`<option${p.role===r?' selected':''}>${r}</option>`).join('')}</select></td><td><input type="checkbox" data-act="${esc(p.id)}"${p.active?' checked':''}></td><td class="n"><input type="number" step="0.5" min="0" data-bud="${esc(p.id)}" value="${esc(p.ai_budget_usd)}" style="width:90px"></td><td class="n">${esc(usd(spent[p.id]||0))}</td><td><button class="small" data-save="${esc(p.id)}">Enregistrer</button></td></tr>`).join('')}
 </tbody></table></div><p class="status" id="aSt"></p>`;
   const st=m=>{$('aSt').textContent=m};
-  $('aAdd').onclick=async()=>{const {error}=await sb.from('supervisions').insert({student_id:$('aStud').value,teacher_id:$('aTeach').value});if(error)return st(error.message);viewAdmin()};
+  el.querySelectorAll('[data-asg]').forEach(cb=>cb.onchange=async()=>{const [se,te]=cb.dataset.asg.split('|');const {error}=await sb.rpc('assign_teacher',{p_student:se,p_teacher:te,p_on:cb.checked});st(error?error.message:'Attribution enregistrée.');if(error)cb.checked=!cb.checked});
+  $('tAdd').onclick=async()=>{const e=lc($('tEmail').value.trim());if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))return st('Adresse invalide.');const {error}=await sb.from('roster').upsert({email:e,full_name:$('tName').value.trim(),role:'enseignant',source:'saisie'});if(error)return st(error.message);viewAdmin()};
   $('iAdd').onclick=async()=>{const e=$('iEmail').value.trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))return st('Adresse invalide.');const {error}=await sb.from('invitations').upsert({email:e,role:$('iRole').value,invited_by:ME.id});if(error)return st(error.message);viewAdmin()};
   el.querySelectorAll('[data-unsup]').forEach(b=>b.onclick=async()=>{const [s,t]=b.dataset.unsup.split('|');await sb.from('supervisions').delete().eq('student_id',s).eq('teacher_id',t);viewAdmin()});
   el.querySelectorAll('[data-uninv]').forEach(b=>b.onclick=async()=>{await sb.from('invitations').delete().eq('email',b.dataset.uninv);viewAdmin()});
