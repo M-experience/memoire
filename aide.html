@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mode d'emploi - Memoire</title>
+<link rel="icon" type="image/svg+xml" href="favicon-v2.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,500;7..72,650&family=Public+Sans:wght@400;500;650&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141518);--paper:light-dark(#f4f4f1,#1d1f23);--ink:light-dark(#16181d,#ecebe6);--mute:light-dark(#5d6068,#a3a5ab);--line:light-dark(#dcdcd6,#33363c);--blue:light-dark(#1F4E6B,#8cc2e0)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Public Sans",system-ui,sans-serif}
+h1,h2,h3{font-family:Literata,Georgia,serif;font-weight:650;line-height:1.15;margin:0}
+a{color:inherit}
+header{border-bottom:1px solid var(--line);padding:14px 24px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header a.brand{display:flex;align-items:center;gap:10px;font-family:Literata,serif;font-weight:650;font-size:22px;text-decoration:none}
+header .back{margin-left:auto;font-size:15px}
+main{max-width:980px;margin:0 auto;padding:28px 24px 80px}
+.lead{color:var(--mute);font-size:18px;max-width:72ch;margin:10px 0 22px}
+nav.roles{display:flex;gap:10px;flex-wrap:wrap;position:sticky;top:0;background:var(--bg);padding:10px 0;border-bottom:1px solid var(--line);z-index:2}
+nav.roles a{text-decoration:none;border:1.5px solid var(--line);border-radius:999px;padding:8px 16px;font-weight:500}
+nav.roles a.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+section.role{display:none;padding-top:22px}
+section.role.on{display:block}
+section.role>h2{font-size:30px;margin-bottom:6px}
+h3{font-size:21px;margin:30px 0 8px;color:var(--blue)}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin:14px 0}
+ol,ul{padding-left:22px}li{margin:4px 0}
+.k{display:inline-block;border:1.5px solid var(--ink);border-radius:6px;padding:0 8px;font-size:15px;font-weight:500;white-space:nowrap}
+.note{color:var(--mute);font-size:15px}
+table{border-collapse:collapse;width:100%;font-size:15.5px;margin:10px 0}
+td,th{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--paper)}
+@media print{nav.roles,header .back{display:none}section.role{display:block!important;break-before:page}}
+</style>
+</head>
+<body>
+<header><a class="brand" href="./"><img src="icon-v2.svg" alt="" width="32" height="32">Memoire</a><span class="note">Mode d'emploi</span><a class="back" href="./">Retour à l'application</a></header>
+<main>
+<h1>Mode d'emploi de Memoire</h1>
+<p class="lead">Memoire accompagne le mémoire de Master 2, du sujet au plan : état de l'art, tri des lectures, méthode de recueil, plan du mémoire et échanges avec les enseignants. Choisissez votre profil.</p>
+<nav class="roles" aria-label="Profils">
+<a href="#etudiant" data-r="etudiant">Étudiant·e</a>
+<a href="#enseignant" data-r="enseignant">Enseignant·e</a>
+<a href="#admin" data-r="admin">Administrateur·rice</a>
+<a href="#questions" data-r="questions">Questions fréquentes</a>
+</nav>
+
+<section class="role" id="r-etudiant">
+<h2>Pour les étudiant·es</h2>
+<p class="note">Certaines rubriques peuvent être masquées par l'administrateur : il est normal de ne pas toutes les voir.</p>
+
+<h3>Se connecter</h3>
+<ul>
+<li>Sur <b>memoire.ricod.net</b>, cliquez sur <span class="k">Se connecter avec Google</span> et choisissez votre compte <b>@ecole-edm.fr</b>.</li>
+<li>Votre titre et votre problématique sont pré-remplis à partir du tableau de suivi du master : vous pouvez les modifier.</li>
+<li>Vous pouvez installer Memoire comme une application : icône d'installation dans la barre d'adresse de Chrome.</li>
+</ul>
+
+<h3>L'organisation de la page</h3>
+<p>Le menu des rubriques en haut de « Mon mémoire » affiche une rubrique à la fois. Le bouton à droite du menu permet de passer à une page continue. Tout est enregistré automatiquement.</p>
+
+<h3>1. Sujet</h3>
+<ol>
+<li>Rédigez un <b>titre provisoire</b> et une <b>problématique</b> précise : la qualité de tout le reste en dépend.</li>
+<li>Dans l'encadré <b>Retravailler la problématique avec Claude</b>, demandez une version <span class="k">Plus générale</span>, <span class="k">Plus spécifique</span>, ou orientée vers un concept ou un axe. Comparez les trois variantes ; <span class="k">Adopter</span> remplace votre problématique (avec une phrase de justification, facultative ou obligatoire selon le réglage).</li>
+<li><span class="k">Enregistrer cette version</span> garde une trace datée, visible par vos enseignants.</li>
+</ol>
+
+<h3>2. Mots-clés</h3>
+<ol>
+<li><span class="k">Proposer des mots-clés</span> : Claude propose des concepts en français et en anglais, des requêtes et des auteurs.</li>
+<li>Cliquez sur un concept pour l'activer ou le désactiver ; cliquez sur l'étoile pour indiquer son importance (★ important, ★★ essentiel).</li>
+<li>Les auteurs suggérés peuvent être ajoutés aux <b>auteurs à suivre</b> : leurs publications seront recherchées.</li>
+<li><span class="k">Chercher les sources</span> interroge HAL, Cairn, OpenEdition et OpenAlex.</li>
+</ol>
+
+<h3>3. Tri des références</h3>
+<ul>
+<li>Claude indique pour chaque référence si elle est <b>à lire</b>, <b>à survoler</b> ou <b>à écarter</b>, avec un résumé et son apport possible à votre problématique.</li>
+<li>Choisissez votre propre statut (à trier, à lire, lu, retenu, écarté) et rédigez vos <b>notes de lecture</b> dans la zone sous chaque référence (enregistrement automatique).</li>
+<li>Les boutons de nettoyage retirent définitivement les références non évaluées ou « à écarter » ; celles que vous avez lues, retenues ou annotées sont toujours conservées.</li>
+<li><span class="k">Proposer un plan d'état de l'art</span> organise vos lectures.</li>
+</ul>
+
+<h3>Axes de l'état de l'art (si la rubrique est ouverte)</h3>
+<p>Organisez l'état de l'art en grands axes ; Claude peut préparer une fiche par axe (question directrice, concepts, requêtes, repères bibliographiques vérifiés) et classer vos références par axe.</p>
+
+<h3>4. Méthode</h3>
+<ol>
+<li>Choisissez le <b>type de démarche</b> : <span class="k">Enquête</span> (comprendre une situation) ou <span class="k">Recherche-action par le design</span> (diagnostic, prototype, évaluation auprès de bénéficiaires).</li>
+<li>Indiquez le temps disponible, vos heures par semaine, votre terrain et vos contraintes.</li>
+<li><span class="k">Proposer des méthodes de recueil</span> : trois méthodes comparées dans un tableau (principe, recueil, entretiens d'expert, temps estimé, accès, limites, analyse) et une variante resserrée.</li>
+<li><span class="k">Retenir</span> place une méthode dans une zone que vous ajustez ; elle est visible par vos enseignants.</li>
+</ol>
+<div class="card">Il s'agit d'un mémoire exploratoire, qui forme au raisonnement de l'enquête : un petit matériau bien analysé vaut mieux qu'un recueil ambitieux. Les volumes et les temps indiqués sont des ordres de grandeur à discuter avec votre enseignant.</div>
+
+<h3>5. Plan du mémoire</h3>
+<ol>
+<li>Choisissez la place de l'état de l'art (regroupé au début ou réparti) et précisez d'éventuelles consignes ; par défaut le mémoire fait 25 à 50 pages, données en annexe.</li>
+<li><span class="k">Proposer des options de plan</span> : trois options pré-remplies avec vos choix (problématique, axes, méthode retenue, références retenues ou lues), chacune avec une <b>hypothèse de travail</b> discutable et sa mise à l'épreuve par le terrain, puis les annexes indicatives.</li>
+<li><span class="k">Retenir</span> une option pour l'ajuster ; <span class="k">Word</span> ou <span class="k">Google Docs</span> crée un document de départ dans votre Drive ou sur votre ordinateur.</li>
+</ol>
+
+<h3>6. Suivi et échanges</h3>
+<ul>
+<li><b>Versions de la problématique</b> : l'historique de vos formulations.</li>
+<li><b>Jalons</b> : problématique, corpus de lecture et plan, validés par votre enseignant.</li>
+<li><b>Commentaires</b> : écrivez à vos enseignants ; leurs réponses s'affichent au-dessus.</li>
+</ul>
+
+<h3>Presse-papiers, historique, remarques</h3>
+<ul>
+<li>Chaque <span class="k">Copier</span> range aussi le texte dans le <b>Presse-papiers</b>, avec un titre qui indique d'où il vient.</li>
+<li><span class="k">Historique</span> liste toutes les actions enregistrées sur votre mémoire.</li>
+<li><span class="k">💬 Une remarque ?</span> en haut à droite : posez une question, signalez un problème ou proposez une amélioration.</li>
+</ul>
+
+<h3>Budget d'assistance IA</h3>
+<p>Les fonctions qui font appel à Claude consomment un budget annuel. Un bandeau vous prévient à 80 % ; s'il est épuisé, la recherche et le tri restent disponibles et il suffit de contacter l'administrateur.</p>
+</section>
+
+<section class="role" id="r-enseignant">
+<h2>Pour les enseignant·es</h2>
+
+<h3>Se connecter</h3>
+<ul>
+<li>Avec une adresse <b>@ecole-edm.fr</b> : bouton Google. Avec une autre adresse (par exemple du Cnam) : saisissez-la, puis <span class="k">Créer mon compte</span> avec un mot de passe, ou <span class="k">Recevoir un lien de connexion</span>.</li>
+<li>Le courriel de confirmation peut arriver dans les indésirables : pensez à les vérifier.</li>
+<li>Vos étudiant·es vous sont attribué·es par l'administrateur, même avant leur première connexion.</li>
+</ul>
+
+<h3>Mes étudiants</h3>
+<ul>
+<li>Le tableau donne pour chacun·e la classe, le sujet, la problématique, l'avancement (versions, références évaluées, lues, retenues, plan), la dernière activité et les commentaires en attente.</li>
+<li>Les étudiant·es pas encore connecté·es apparaissent avec leur sujet et le motif de l'affectation.</li>
+<li>Cliquez sur une ligne pour ouvrir la <b>page de suivi</b>.</li>
+</ul>
+
+<h3>La page de suivi d'un·e étudiant·e</h3>
+<ul>
+<li><b>Fiche de cadrage</b> issue du tableau de suivi (terrain, données, méthode envisagés).</li>
+<li>Méthode et plan du mémoire retenus, versions de la problématique, activité récente, corpus par statut avec les notes de lecture.</li>
+<li><b>Jalons</b> : cochez « Problématique validée », « Corpus de lecture validé », « Plan validé ».</li>
+<li><b>Commentaires</b> : répondez à l'étudiant·e ou laissez une consigne.</li>
+<li><span class="k">Copier le plan</span> pour le reprendre dans un document.</li>
+</ul>
+
+<h3>Essayer l'espace d'un·e étudiant·e</h3>
+<p>Le lien <b>Essayer son espace</b> ouvre un <b>espace d'essai</b> avec le titre et la problématique de l'étudiant·e : vous pouvez tout tester (reformulation, mots-clés, recherche, méthode, plan) sans rien écrire dans son espace réel.</p>
+<ul>
+<li><span class="k">Voir comme un étudiant</span> montre l'essai tel que l'étudiant·e le verrait.</li>
+<li><span class="k">Sauvegarder l'essai et quitter</span> le conserve dans <b>Mes essais</b> ; <span class="k">Purger l'essai</span> le supprime ; l'étudiant·e retrouve toujours son espace vide, à l'exception de son titre et de sa problématique.</li>
+<li>Les coûts d'IA d'un essai sont comptés sur votre propre budget.</li>
+</ul>
+</section>
+
+<section class="role" id="r-admin">
+<h2>Pour l'administrateur·rice</h2>
+
+<h3>Administration</h3>
+<ul>
+<li><b>Retours des utilisateurs</b> : les messages envoyés avec « Une remarque ? ». Changez leur état (nouveau, lu, traité) et répondez ; la réponse est visible par l'auteur. L'onglet affiche le nombre de retours nouveaux.</li>
+<li><b>Paramètres</b> : adresse de contact affichée quand un budget est épuisé ; ce que voient les étudiant·es (axes et fiches d'axes, reformulation et justification obligatoire, méthode, plan du mémoire, réglages de l'assistant) ; ce que voient les enseignant·es dans la page de suivi, et leur accès éventuel à « Mon mémoire ».</li>
+<li><b>Attributions</b> : cochez les enseignant·es de chaque étudiant·e dans la matrice ; les affectations sont appliquées dès la première connexion.</li>
+<li><b>Invitations</b> pour les personnes extérieures à l'EDM, et <b>Comptes</b> : rôle, activation et budget IA annuel de chacun·e.</li>
+</ul>
+
+<h3>Voir comme</h3>
+<ul>
+<li>Dans « Étudiants », le menu <b>Voir comme</b> affiche la liste et les pages de suivi telles que les voit un·e enseignant·e, avec ses réglages.</li>
+<li><span class="k">Voir comme un étudiant</span> (en haut à droite) montre votre espace ou un essai avec les réglages étudiant.</li>
+</ul>
+
+<h3>Coûts</h3>
+<p>Le bouton <b>Coûts IA</b> détaille la consommation par fonction (mots-clés, tri, reformulation, méthode, plan d'état de l'art, plan du mémoire, axes). Les étudiant·es ne voient pas les montants, seulement les bandeaux de budget.</p>
+</section>
+
+<section class="role" id="r-questions">
+<h2>Questions fréquentes</h2>
+<table>
+<tr><th>Question</th><th>Réponse</th></tr>
+<tr><td>L'application affiche une ancienne version.</td><td>Rechargez avec <b>Cmd+Maj+R</b> (Mac) ou <b>Ctrl+Maj+R</b> (Windows).</td></tr>
+<tr><td>Je ne reçois pas le courriel de confirmation.</td><td>Vérifiez les indésirables ; marquez le message comme « non indésirable ».</td></tr>
+<tr><td>Les propositions de Claude sont-elles fiables ?</td><td>Ce sont des propositions à vérifier et à discuter : les références sont issues de bases réelles, mais les résumés, les plans et les estimations restent des aides.</td></tr>
+<tr><td>Une génération échoue (« réponse trop longue »).</td><td>Relancez, ou utilisez le bouton <span class="k">Réessayer</span> de la colonne concernée.</td></tr>
+<tr><td>Le bouton Google Docs ne fonctionne pas.</td><td>Il est réservé aux comptes @ecole-edm.fr ; sinon, utilisez l'export Word.</td></tr>
+<tr><td>Qui voit mes données ?</td><td>Vous, vos enseignant·es attribué·es et l'administrateur. Les essais des enseignant·es ne sont visibles que par leur auteur.</td></tr>
+</table>
+<p class="note">Une autre question ? Utilisez le bouton « 💬 Une remarque ? » dans l'application.</p>
+</section>
+</main>
+<script>
+const roles=['etudiant','enseignant','admin','questions'];
+function show(){let r=(location.hash||'#etudiant').slice(1);if(!roles.includes(r))r='etudiant';
+  roles.forEach(x=>{document.getElementById('r-'+x).classList.toggle('on',x===r)});
+  document.querySelectorAll('nav.roles a').forEach(a=>a.classList.toggle('on',a.dataset.r===r))}
+addEventListener('hashchange',()=>{show();scrollTo({top:0})});show();
+</script>
+</body>
+</html>

@@ -145,6 +145,7 @@ table.t{width:100%;border-collapse:collapse;font-size:15px;margin-top:12px}.t th
 .rnote{width:100%;margin-top:8px;font-size:15px;line-height:1.45;min-height:64px;resize:vertical;background:var(--bg)}
 @supports (field-sizing:content){.rnote{field-sizing:content;max-height:50vh}}
 .s4help{margin:2px 0 10px;font-size:13.5px}
+.helplink{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border:1.5px solid var(--line);border-radius:6px;text-decoration:none;font-size:14px}
 .fbbtn{background:light-dark(#fff1c9,#3a3015);border-color:light-dark(#e2b84a,#7a6328);font-weight:600}
 .fbdlg{max-width:620px;width:92vw;border:1.5px solid var(--line);border-radius:14px;padding:22px 24px;background:var(--bg);color:var(--ink)}.fbdlg::backdrop{background:rgba(0,0,0,.35)}
 .pmgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:14px}
@@ -198,7 +199,7 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <nav class="top" id="topNav" hidden>
 <a class="brand" href="#atelier"><img src="icon-v2.svg" alt="" width="30" height="30">Memoire</a>
 <span class="links" id="navLinks"></span>
-<span class="me"><span id="saveState" class="note"></span><button class="small" id="btnPreview" hidden>Voir comme un étudiant</button><span id="meName"></span><button class="small fbbtn" id="btnFb" title="Une question sur le fonctionnement, une idée d'amélioration, un problème ?">💬 Une remarque ?</button><button class="small" id="btnLogout">Déconnexion</button></span>
+<span class="me"><span id="saveState" class="note"></span><button class="small" id="btnPreview" hidden>Voir comme un étudiant</button><span id="meName"></span><a class="small helplink" id="lnkHelp" href="aide.html" target="_blank" rel="noopener">Mode d'emploi</a><button class="small fbbtn" id="btnFb" title="Une question sur le fonctionnement, une idée d'amélioration, un problème ?">💬 Une remarque ?</button><button class="small" id="btnLogout">Déconnexion</button></span>
 </nav>
 
 <dialog id="fbDlg" class="fbdlg"><form method="dialog" id="fbForm">
@@ -226,6 +227,7 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 </div></div>
 <div class="box" id="newPass" hidden><h3>Nouveau mot de passe</h3><input type="password" id="np1" autocomplete="new-password"><div class="row" style="margin-top:10px"><button class="main" id="btnNewPass">Enregistrer</button></div></div>
 <p class="status" id="lgSt"></p>
+<p class="note" style="margin-top:18px"><a href="aide.html" target="_blank" rel="noopener">Mode d'emploi de l'application</a></p>
 </main>
 
 <main class="wrap view" id="vPending" hidden>
@@ -1788,7 +1790,8 @@ let PREVIEW=false;try{PREVIEW=sessionStorage.getItem('memPreview')==='1'}catch(e
 const role=()=>ME&&(ME.role==='admin'||(ME.role==='enseignant'&&SANDBOX))&&PREVIEW?'etudiant':ME&&ME.role;
 const fichesOn=()=>SET.fiches_axes_etudiants===true;
 function setPreview(on){PREVIEW=on;try{sessionStorage.setItem('memPreview',on?'1':'0')}catch(e){}syncPreview();if(on&&!SANDBOX&&location.hash!=='#atelier')location.hash='#atelier';else route();if(MEM){renderAxes();updAxBtn();fillRfTarget();syncSettings()}syncMode()}
-function syncPreview(){const adm=ME&&(ME.role==='admin'||(ME.role==='enseignant'&&!!SANDBOX));$('btnPreview').hidden=!adm||PREVIEW;$('previewBar').hidden=!adm||!PREVIEW}
+function syncHelp(){const a=$('lnkHelp');if(a&&ME)a.href='aide.html#'+({etudiant:'etudiant',enseignant:'enseignant',admin:'admin'}[role()]||'etudiant')}
+function syncPreview(){syncHelp();const adm=ME&&(ME.role==='admin'||(ME.role==='enseignant'&&!!SANDBOX));$('btnPreview').hidden=!adm||PREVIEW;$('previewBar').hidden=!adm||!PREVIEW}
 $('btnPreview').onclick=()=>setPreview(true);$('btnPreviewOff').onclick=()=>setPreview(false);
 let booted=false;
 async function boot(){
