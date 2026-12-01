@@ -141,6 +141,7 @@ table.t{width:100%;border-collapse:collapse;font-size:15px;margin-top:12px}.t th
 @media(max-width:600px){.step{padding-left:30px;margin-left:12px}.num{left:-15px;width:28px;height:28px;font-size:13px}.grid2{grid-template-columns:minmax(0,1fr)}.card .head{grid-template-columns:minmax(0,1fr)}.stamp{justify-self:start}}
 @media(prefers-reduced-motion:reduce){.bar i{transition:none}}
 .previewBar[hidden]{display:none}
+.fbdlg{max-width:620px;width:92vw;border:1.5px solid var(--line);border-radius:14px;padding:22px 24px;background:var(--bg);color:var(--ink)}.fbdlg::backdrop{background:rgba(0,0,0,.35)}
 .grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
 #sMeth{--zone:light-dark(#eff7f8,#172628)!important;--zb:light-dark(#c3e0e4,#2a4549)!important}
 table.cmp{width:100%;border-collapse:separate;border-spacing:0;font-size:14.5px;margin-top:14px;background:var(--bg);border:1.5px solid var(--line);border-radius:10px;overflow:hidden}
@@ -184,9 +185,18 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <nav class="top" id="topNav" hidden>
 <a class="brand" href="#atelier"><img src="icon.svg" alt="" width="30" height="30">Memoire</a>
 <span class="links" id="navLinks"></span>
-<span class="me"><span id="saveState" class="note"></span><button class="small" id="btnPreview" hidden>Voir comme un étudiant</button><span id="meName"></span><button class="small" id="btnLogout">Déconnexion</button></span>
+<span class="me"><span id="saveState" class="note"></span><button class="small" id="btnPreview" hidden>Voir comme un étudiant</button><span id="meName"></span><button class="small" id="btnFb" title="Une question sur le fonctionnement, une idée d'amélioration, un problème ?">Une remarque ?</button><button class="small" id="btnLogout">Déconnexion</button></span>
 </nav>
 
+<dialog id="fbDlg" class="fbdlg"><form method="dialog" id="fbForm">
+<h2 style="margin-top:0">Une remarque sur Memoire ?</h2>
+<p class="note" style="margin-top:0">Question sur le fonctionnement, idée d'amélioration, problème rencontré : votre message est transmis à l'administrateur de Memoire.</p>
+<div class="row" id="fbKinds" style="margin:8px 0"><label class="check"><input type="radio" name="fbk" value="question" checked> Question</label><label class="check"><input type="radio" name="fbk" value="idee"> Idée d'amélioration</label><label class="check"><input type="radio" name="fbk" value="probleme"> Problème</label><label class="check"><input type="radio" name="fbk" value="autre"> Autre</label></div>
+<label for="fbMsg">Votre message</label><textarea id="fbMsg" rows="6" maxlength="5000"></textarea>
+<p class="note">La page où vous vous trouvez est jointe automatiquement pour situer le message.</p>
+<div class="row"><button class="main" id="fbSend" type="button">Envoyer</button><button type="button" id="fbCancel">Annuler</button><span class="status" id="fbSt"></span></div>
+<div id="fbMine"></div>
+</form></dialog>
 <div class="previewBar" id="previewBar" hidden>Aperçu étudiant : vous voyez cet espace comme un étudiant le verrait, avec les paramètres actuels. <button class="small" id="btnPreviewOff">Revenir à la vue administrateur</button></div>
 <main class="wrap view" id="vSetup" hidden><h1>Memoire</h1><p class="lead">Configuration manquante : renseignez l'adresse et la clé publique du projet Supabase dans <code>config.js</code>.</p></main>
 
@@ -221,7 +231,8 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <div class="row" id="nameRow" hidden style="margin-top:12px"><label for="myName" style="margin:0">Votre nom</label><input type="text" id="myName" style="max-width:280px"><button class="small" id="btnName">Enregistrer</button></div>
 </header>
 
-<div class="row claude-bar"><span id="aiState"></span><button class="small" id="btnCfg">Réglages</button><button class="small" id="btnCost">Coûts IA : 0,00 $</button></div>
+<div class="row claude-bar"><span id="aiState"></span><button class="small" id="btnCfg">Réglages</button><button class="small" id="btnCost">Coûts IA : 0,00 $</button><button class="small" id="btnHist" title="Toutes les actions enregistrées sur ce mémoire">Historique</button></div>
+<div class="box" id="histPanel" hidden></div>
 <div class="box" id="costPanel" hidden></div>
 <div class="budgetBar" id="budgetBar" hidden></div>
 <div class="box" id="envWarn" hidden style="border:2px solid var(--red);margin-top:20px"></div>
@@ -343,6 +354,7 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <div class="num">5</div>
 <h2>Suivi et échanges</h2>
 <p class="lead" id="teachersLine"></p>
+<p class="note" id="s4Sbx" hidden style="background:var(--bg);border:1.5px dashed var(--line);border-radius:8px;padding:8px 12px">Dans un essai, les étapes et les messages restent dans l'essai : ils ne sont envoyés ni à l'étudiant ni à ses enseignants.</p>
 <div class="grid2">
 <div><h3>Versions de la problématique</h3><div id="versions" class="hist"></div></div>
 <div><h3>Jalons</h3><div id="miles"></div><h3 style="margin-top:18px">Commentaires</h3><div id="comments"></div>
@@ -396,6 +408,14 @@ const growBig=el=>{el.style.height='auto';el.style.height=(el.scrollHeight+2)+'p
 $('title').addEventListener('keydown',e=>{if(e.key==='Enter')e.preventDefault()});
 window.addEventListener('resize',()=>['title','prob'].forEach(k=>growBig($(k))));
 ['qFr','qEn'].forEach(k=>$(k).addEventListener('input',()=>{qEdited=true}));
+const ACTL={keywords:'Mots-clés proposés',search:'Recherche de sources',evaluation:'Tri des références par Claude',plan:'Plan d\'état de l\'art proposé',version:'Version de la problématique enregistrée',comment:'Commentaire',status:'Statut de lecture modifié',axes:'Axes de l\'état de l\'art',cleanup:'Nettoyage du corpus',reformulation:'Problématique reformulée',methode:'Méthode de recueil',clip:'Ajout au presse-papiers'};
+const RFL={general:'plus générale',specifique:'plus spécifique',orienter:'orientée'};
+function actLine(a){const d=a.detail||{};const x=[];
+  if(d.total!=null)x.push(d.total+' références'+(d.relevant!=null?' dont '+d.relevant+' pertinentes':''));if(d.axe)x.push('axe « '+d.axe+' »');
+  if(d.evaluated!=null)x.push(d.evaluated+' évaluées');if(d.removed!=null)x.push(d.removed+' retirées'+(d.kind==='non'?' (non évaluées)':d.kind==='ecart'?' (à écarter)':''));
+  if(d.dir)x.push(RFL[d.dir]||d.dir);if(d.classees!=null)x.push(d.classees+' classées');if(d.n!=null)x.push(d.n+' axes');if(d.status)x.push({a_trier:'à trier',a_lire:'à lire',lu:'lu',retenu:'retenu',ecarte:'écarté'}[d.status]||d.status);
+  if(d.concepts!=null)x.push(d.concepts+' concepts');if(d.what)x.push(d.what);
+  return (ACTL[a.kind]||a.kind)+(x.length?' : '+x.join(', '):'')}
 async function logAct(kind,detail){if(MEM)await sb.from('activity').insert({memoire_id:MEM.id,actor_id:ME.id,kind,detail:detail||{}})}
 
 /* ---------- appel à Claude ---------- */
@@ -607,7 +627,7 @@ Pour les auteurs, cite 5 à 10 chercheurs réels et reconnus sur ces questions, 
       S.angles=d.angles||[];S.sugAuthors=d.auteurs||[];
       $('reform').textContent=d.reformulation?('Problématique reformulée : '+d.reformulation):'';
     }
-    $('st1').textContent='';renderKw();$('s2body').classList.remove('off');axesFromAngles();$('sAx').classList.remove('off');renderAxes();fillRfTarget();saveAll();
+    $('st1').textContent='';renderKw();logAct('keywords',{concepts:(S.kwFr||[]).length});$('s2body').classList.remove('off');axesFromAngles();$('sAx').classList.remove('off');renderAxes();fillRfTarget();saveAll();
     goSec('s2');
   }catch(e){$('st1').innerHTML='<span class="err">'+esc(e.message)+'</span>'}
   b.disabled=false;
@@ -1001,6 +1021,43 @@ $('btnClipAll').onclick=e=>{const L=S.clips||[];copyText(e.target,L.map(clipPlai
 function copyAndKeep(btn,kind,title,text,detail){const c=addClip(kind,title,text,detail);copyText(btn,clipPlain(c),clipHtml(c));$('stClip').textContent='';
   const n=btn.parentNode.querySelector('.kept');if(!n)btn.insertAdjacentHTML('afterend','<span class="note kept">rangé dans le <a href="#" onclick="goSec(\'sClip\');return false">presse-papiers</a></span>')}
 
+/* ---------- retours des utilisateurs ---------- */
+const FBK={question:'Question',idee:'Idée d\'amélioration',probleme:'Problème',autre:'Autre'};
+const FBS={nouveau:'Nouveau',lu:'Lu',traite:'Traité'};
+async function fbMine(){const {data}=await sb.from('app_feedback').select('kind,message,status,admin_note,created_at').eq('user_id',ME.id).order('created_at',{ascending:false}).limit(10);
+  $('fbMine').innerHTML=(data||[]).length?'<h3 style="margin:18px 0 6px;font-size:16px">Vos derniers messages</h3><div class="hist">'+data.map(f=>`<div class="v"><b>${esc(fmtD(f.created_at))}</b> ${esc(FBK[f.kind])} · <span class="note">${esc(FBS[f.status])}</span><div>${esc(f.message.length>200?f.message.slice(0,200)+'…':f.message)}</div>${f.admin_note?'<div class="note" style="color:var(--ink)">Réponse : '+esc(f.admin_note)+'</div>':''}</div>`).join('')+'</div>':''}
+$('btnFb').onclick=()=>{$('fbSt').textContent='';$('fbDlg').showModal();$('fbMsg').focus();fbMine()};
+$('fbCancel').onclick=()=>$('fbDlg').close();
+$('fbSend').onclick=async()=>{const msg=$('fbMsg').value.trim();if(!msg){$('fbSt').textContent='Écrivez votre message.';return}
+  const kind=(document.querySelector('input[name=fbk]:checked')||{}).value||'autre';
+  const ctx={page:location.hash||'#',rubrique:document.body.classList.contains('tabs')?CURSEC:'',essai:SANDBOX||'',memoire:MEM&&MEM.id||'',role:ME.role,apercu:PREVIEW||false,navigateur:navigator.userAgent.slice(0,160)};
+  $('fbSend').disabled=true;const {error}=await sb.from('app_feedback').insert({user_id:ME.id,kind,message:msg,context:ctx});$('fbSend').disabled=false;
+  if(error){$('fbSt').innerHTML='<span class="err">'+esc(error.message)+'</span>';return}
+  $('fbMsg').value='';$('fbSt').textContent='Merci, votre message a été transmis.';fbMine()};
+
+let FBN=0;
+async function countFb(){if(!ME||ME.role!=='admin')return;const {count}=await sb.from('app_feedback').select('id',{count:'exact',head:true}).eq('status','nouveau');FBN=count||0;const a=document.querySelector('#navLinks a[href="#admin"]');if(a)a.textContent='Administration'+(FBN?' ('+FBN+')':'')}
+let FBF='open';
+async function renderFbAdmin(){const box=$('fbAdmin');if(!box)return;
+  let q=sb.from('app_feedback').select('*').order('created_at',{ascending:false}).limit(200);if(FBF==='open')q=q.neq('status','traite');
+  const {data:fb}=await q;const ids=[...new Set((fb||[]).map(f=>f.user_id).filter(Boolean))];let who={};
+  if(ids.length){const {data:pp}=await sb.from('profiles').select('id,full_name,email,role').in('id',ids);(pp||[]).forEach(p=>who[p.id]=p)}
+  box.innerHTML=`<h2>Retours des utilisateurs</h2><div class="row" style="margin:0 0 8px"><label class="check"><input type="radio" name="fbf" value="open"${FBF==='open'?' checked':''}> À traiter</label><label class="check"><input type="radio" name="fbf" value="all"${FBF==='all'?' checked':''}> Tous</label></div>
+${(fb||[]).length?`<div class="scroll"><table class="t"><thead><tr><th>Date</th><th>De</th><th>Type</th><th>Message</th><th>État et réponse</th></tr></thead><tbody>${fb.map(f=>{const p=who[f.user_id]||{};const c=f.context||{};return `<tr><td class="note">${esc(fmtD(f.created_at))}</td><td><b>${esc(p.full_name||'-')}</b><div class="note">${esc(p.email||'')}${p.role?' · '+esc(p.role):''}</div></td><td>${esc(FBK[f.kind]||f.kind)}</td><td style="max-width:420px;white-space:pre-wrap">${esc(f.message)}<div class="note">Page : ${esc(c.page||'')}${c.rubrique?' · '+esc(c.rubrique):''}${c.essai?' · essai '+esc(c.essai):''}</div></td><td><select data-fbs="${esc(f.id)}" style="width:auto">${Object.entries(FBS).map(([k,l])=>`<option value="${k}"${f.status===k?' selected':''}>${l}</option>`).join('')}</select><textarea data-fbn="${esc(f.id)}" rows="2" placeholder="Réponse visible par l'auteur" style="margin-top:6px;min-width:200px">${esc(f.admin_note||'')}</textarea><button class="small" data-fbsave="${esc(f.id)}">Enregistrer</button></td></tr>`}).join('')}</tbody></table></div>`:'<p class="note">Aucun retour '+(FBF==='open'?'à traiter':'pour l\'instant')+'.</p>'}`;
+  box.querySelectorAll('[name=fbf]').forEach(r=>r.onchange=()=>{FBF=r.value;renderFbAdmin()});
+  box.querySelectorAll('[data-fbsave]').forEach(b=>b.onclick=async()=>{const id=b.dataset.fbsave;const {error}=await sb.from('app_feedback').update({status:box.querySelector('[data-fbs="'+id+'"]').value,admin_note:box.querySelector('[data-fbn="'+id+'"]').value.trim()||null}).eq('id',id);b.textContent=error?'Erreur':'Enregistré ✓';countFb();setTimeout(()=>{if(b.isConnected)b.textContent='Enregistrer'},1500)});
+  countFb()}
+
+/* ---------- historique des actions ---------- */
+$('btnHist').addEventListener('click',async()=>{const el=$('histPanel');if(!el.hidden){el.hidden=true;return}if(!MEM)return;el.hidden=false;el.innerHTML='<p class="note">Chargement…</p>';
+  const [{data:acts},{data:vs}]=await Promise.all([sb.from('activity').select('kind,detail,created_at,actor_id').eq('memoire_id',MEM.id).order('created_at',{ascending:false}).limit(300),sb.from('problem_versions').select('created_at').eq('memoire_id',MEM.id)]);
+  const L=acts||[];const ids=[...new Set(L.map(a=>a.actor_id).filter(x=>x&&x!==ME.id))];let who={};if(ids.length){const {data:pp}=await sb.from('profiles').select('id,full_name,email').in('id',ids);(pp||[]).forEach(p=>who[p.id]=p.full_name||p.email)}
+  const byDay={};L.forEach(a=>{const k=new Date(a.created_at).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});(byDay[k]=byDay[k]||[]).push(a)});
+  el.innerHTML=`<div class="row" style="justify-content:space-between;margin:0"><h3 style="margin:0">Historique des actions${SANDBOX?' de l\'essai':''}</h3><button class="link" id="histClose">Fermer</button></div>
+<p class="note">${L.length} action(s) enregistrée(s)${L.length>=300?' (les 300 plus récentes)':''}. ${SANDBOX?'Elles concernent l\'essai seulement.':'Vos enseignants voient aussi cette activité dans votre suivi.'}</p>
+${Object.entries(byDay).map(([d,arr])=>`<h4 style="margin:14px 0 4px">${esc(d.charAt(0).toUpperCase()+d.slice(1))}</h4><div class="hist">${arr.map(a=>`<div class="v"><b>${esc(new Date(a.created_at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}))}</b> ${esc(actLine(a))}${a.actor_id&&a.actor_id!==ME.id&&who[a.actor_id]?' <span class="note">('+esc(who[a.actor_id])+')</span>':''}</div>`).join('')}</div>`).join('')||'<p class="note">Aucune action enregistrée pour l\'instant.</p>'}`;
+  $('histClose').onclick=()=>{el.hidden=true}});
+
 /* ---------- méthode de recueil des données ---------- */
 const methOn=()=>!ME||role()!=='etudiant'||SET.methode_etudiants!==false;
 const CADL={concepts:'Concepts et auteurs clés',terrain:'Terrain',donnees:'Données et mode de collecte',methode:'Méthode d\'analyse'};
@@ -1150,12 +1207,12 @@ async function loadAtelier(sbx){
   $('nameRow').hidden=!!ME.full_name||!!sbx||ME.role!=='etudiant';
   await loadRefs();
   renderKw();const hasKw=!!(S.kwFr.length||S.kwEn.length);$('s2body').classList.toggle('off',!hasKw);$('sAx').classList.toggle('off',!(hasKw||(S.axes||[]).length));$('s3').classList.toggle('off',!S.items.length);
-  render();renderAxes();renderClips();renderMeth();loadCadrage();fillRfTarget();CURSEC='s1';applyView();syncSettings();['title','prob'].forEach(k=>growBig($(k)));syncMode();loadCost();loadHistory();setSaved('');
+  $('histPanel').hidden=true;render();renderAxes();renderClips();renderMeth();loadCadrage();fillRfTarget();CURSEC='s1';applyView();syncSettings();['title','prob'].forEach(k=>growBig($(k)));syncMode();loadCost();loadHistory();setSaved('');
 }
 $('btnName').addEventListener('click',async()=>{const v=$('myName').value.trim();if(!v)return;const {error}=await sb.from('profiles').update({full_name:v}).eq('id',ME.id);if(!error){ME.full_name=v;$('nameRow').hidden=true;$('meName').textContent=v}});
 
 function syncSandbox(name){const on=!!SANDBOX;syncPreview();setTimeout(applyView,0);$('sbxBar').hidden=!on;if(on)$('sbxName').textContent=name||SANDBOX;$('atTitle').textContent=on?'Essai : '+(name||SANDBOX):'Mon mémoire';
-  $('s4').style.display=on?'none':'';const nb=document.querySelector('#secNav [data-go=s4]');if(nb)nb.style.display=on?'none':''}
+  $('s4Sbx').hidden=!on}
 async function leaveSandbox(){await flush();MEM=null;MEMKEY=null;SANDBOX=null;if(PREVIEW&&ME.role!=='admin'){PREVIEW=false;try{sessionStorage.setItem('memPreview','0')}catch(e){}}syncPreview();location.hash='#etudiants'}
 $('sbxQuit').onclick=leaveSandbox;
 $('sbxSave').onclick=async()=>{if(!MEM)return;await flush();const {error}=await sb.from('memoires').update({archived:true}).eq('id',MEM.id);if(error){setSaved('Erreur : '+error.message);return}leaveSandbox()};
@@ -1451,7 +1508,7 @@ ${tSee('jalons')?`<h2 style="margin-top:24px">Jalons</h2><div>${Object.entries(M
 <div><h2>Commentaires</h2><div id="fCmts"></div><label for="fBody">Votre commentaire</label><textarea id="fBody" rows="4"></textarea>
 <div class="row" style="margin-top:8px"><select id="fTarget" style="width:auto"><option value="memoire">Sur le mémoire</option><option value="version">Sur la problématique</option><option value="plan">Sur le plan</option></select><button class="main small" id="fSend">Envoyer</button></div></div>
 <div>${tSee('versions')?`<h2>Versions de la problématique</h2><div class="hist">${(vs||[]).map(v=>`<div class="v"><b>${esc(fmtD(v.created_at))}</b><div><b style="color:var(--ink)">${esc(v.title)}</b></div><div>${esc(v.problematique)}</div>${v.note?`<div class="note" style="margin:4px 0 0">${esc(v.note)}</div>`:''}</div>`).join('')||'<p class="note">Aucune version.</p>'}</div>`:''}
-${tSee('activite')?`<h2 style="margin-top:20px">Activité récente</h2><div class="hist">${(acts||[]).map(a=>`<div class="v"><b>${esc(fmtD(a.created_at))}</b> ${esc(ACT[a.kind]||a.kind)}${a.detail&&a.detail.total?' : '+esc(a.detail.total)+' références':''}${a.detail&&a.detail.evaluated?' : '+esc(a.detail.evaluated)+' évaluées':''}</div>`).join('')||'<p class="note">Aucune activité.</p>'}</div></div>`:''}
+${tSee('activite')?`<h2 style="margin-top:20px">Activité récente</h2><div class="hist">${(acts||[]).map(a=>`<div class="v"><b>${esc(fmtD(a.created_at))}</b> ${esc(actLine(a))}</div>`).join('')||'<p class="note">Aucune activité.</p>'}</div></div>`:''}
 </div>
 ${tSee('corpus')?`<h2 style="margin-top:24px">Corpus (${(rs||[]).length} références)</h2>
 ${Object.entries(groups).map(([k,l])=>{const L=(rs||[]).filter(r=>r.student_status===k);if(!L.length)return '';return `<h3 style="margin-top:16px">${l} (${L.length})</h3><div class="scroll"><table class="t stack"><thead><tr><th>Référence</th><th>Avis de l'IA</th><th>Note de l'étudiant</th></tr></thead><tbody>${L.slice(0,k==='a_trier'?40:300).map(r=>{const u=safeUrl(r.url);return `<tr><td>${u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(r.title)}</a>`:esc(r.title)}<div class="note">${esc((r.authors||[]).slice(0,3).join(', '))} · ${esc(r.year||'s.d.')}${r.venue?' · '+esc(r.venue):''}</div></td><td>${r.ai_verdict&&!r.ai_auto?esc(VLx[r.ai_verdict])+' ('+esc(r.ai_score)+')<div class="note">'+esc(r.ai_apport||'')+'</div>':'<span class="note">non évaluée</span>'}</td><td>${esc(r.student_note||'')}</td></tr>`}).join('')}</tbody></table></div>${k==='a_trier'&&L.length>40?'<p class="note">… et '+(L.length-40)+' autres à trier.</p>':''}`}).join('')||'<p class="note">Aucune référence pour l\'instant.</p>'}`:''}
@@ -1491,6 +1548,7 @@ async function viewAdmin(){
   const MATRIX=S2.length&&T2.length?`<div class="scroll"><table class="t"><thead><tr><th>Étudiant</th>${T2.map(t=>`<th class="n">${esc(t.name||t.email)}</th>`).join('')}</tr></thead><tbody>${S2.map(st=>`<tr><td><b>${esc(st.name||st.email)}</b><div class="note">${esc(st.promo?'M2 '+st.promo+' · ':'')}${st.acc?'connecté':'pas encore connecté'}</div></td>${T2.map(t=>`<td class="n"><input type="checkbox" aria-label="${esc((t.name||t.email)+' suit '+(st.name||st.email))}" data-asg="${esc(st.email+'|'+t.email)}"${assigned.has(st.email+'|'+t.email)?' checked':''}></td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="note">${S2.length} étudiants · ${T2.length} enseignants</p>`:'<p class="note">Aucun étudiant ou enseignant pour l\'instant.</p>';
   el.innerHTML=`<h1>Administration</h1>
 <div class="tally"><span><b>${(ps||[]).length}</b>comptes</span><span><b>${studs.length}</b>étudiants actifs</span><span><b>${teach.length}</b>enseignants et admins</span><span><b>${esc(usd(total))}</b>dépense IA de l'année</span></div>
+<div id="fbAdmin"></div>
 <h2>Paramètres</h2>
 <label for="setContact">Adresse de contact de l'administrateur (indiquée aux utilisateurs dont le budget IA est épuisé)</label>
 <div class="row" style="margin-top:4px"><input type="email" id="setContact" value="${esc(SET.contact_admin||'')}" placeholder="ex. contact@ecole-edm.fr" style="max-width:360px"><button class="small" id="btnContact">Enregistrer</button></div>
@@ -1520,6 +1578,7 @@ ${(ps||[]).map(p=>`<tr><td><b>${esc(p.full_name||'-')}</b><div class="note">${es
 </tbody></table></div><p class="status" id="aSt"></p>`;
   const st=m=>{$('aSt').textContent=m};
   const setBox=(id,key,on,off)=>{$(id).onchange=async e=>{const v=e.target.checked;const {error}=await sb.from('app_settings').upsert({key,value:v,updated_at:new Date().toISOString()});if(error){st(error.message);e.target.checked=!v;return}SET[key]=v;st(v?on:off)}};
+  renderFbAdmin();
   el.querySelectorAll('[data-ens]').forEach(cb=>{const k='ens_'+cb.dataset.ens;cb.id='set_'+k;setBox(cb.id,k,'Réglage enregistré : visible par les enseignants.','Réglage enregistré : masqué pour les enseignants.')});
   $('btnContact').onclick=async()=>{const v=$('setContact').value.trim();const {error}=await sb.from('app_settings').upsert({key:'contact_admin',value:v,updated_at:new Date().toISOString()});if(error){st(error.message);return}SET.contact_admin=v;st('Adresse de contact enregistrée.')};
   setBox('setMeth','methode_etudiants','Onglet Méthode activé pour les étudiants.','Onglet Méthode masqué pour les étudiants.');
@@ -1559,7 +1618,7 @@ async function route(){
     $('navLinks').innerHTML=L.map(([k,l])=>`<a href="#${k}" class="${k==='etudiants'?'on':''}">${l}</a>`).join('');
     show('vAtelier');if(MEMKEY!=='sbx:'+em){if(MEM)await flush();await loadAtelier(em)}return}
   let v=h.startsWith('suivi-')?'etudiants':h;if(!L.some(l=>l[0]===v))v=L[0][0];
-  $('navLinks').innerHTML=L.map(([k,l])=>`<a href="#${k}" class="${k===v?'on':''}">${l}</a>`).join('');
+  $('navLinks').innerHTML=L.map(([k,l])=>`<a href="#${k}" class="${k===v?'on':''}">${l}</a>`).join('');countFb();
   if(v==='atelier'){show('vAtelier');if(MEMKEY!=='own'){if(MEM)await flush();await loadAtelier()}}
   else if(v==='etudiants'){show('vTeacher');await viewTeacher(h.startsWith('suivi-')?h.slice(6):null)}
   else if(v==='admin'){show('vAdmin');await viewAdmin()}

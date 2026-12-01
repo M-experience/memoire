@@ -5,3 +5,4 @@
 -- 009 : espaces d'essai (memoires.sandbox_for, memoires.archived), unicité (student_id, year) limitée aux mémoires réels,
 --       création d'essais réservée aux enseignants et admins, purge par l'auteur, vue memoire_overview sans les essais
 -- 010 : my_roster_start() renvoie aussi cadrage ; réglage methode_etudiants
+-- 011 : table app_feedback (retours des utilisateurs)
