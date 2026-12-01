@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="104" fill="#111111"/>
+  <!-- livre ouvert, grand -->
+  <path d="M256 128c-56-34-128-44-200-36v300c72-8 144 2 200 36z" fill="#ffffff"/>
+  <path d="M256 128c56-34 128-44 200-36v300c-72-8-144 2-200 36z" fill="#ffffff"/>
+  <path d="M256 132v292" stroke="#111111" stroke-width="12" stroke-linecap="round"/>
+  <!-- lignes de texte -->
+  <g stroke="#111111" stroke-width="16" stroke-linecap="round">
+    <path d="M100 180c40-4 80 2 112 14M100 236c40-4 80 2 112 14M100 292c40-4 80 2 112 14"/>
+  </g>
+  <!-- courbe de progression -->
+  <path d="M296 320l44-52 38 28 44-80" fill="none" stroke="#111111" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
