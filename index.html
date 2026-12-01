@@ -93,6 +93,7 @@ details.settings summary{cursor:pointer;font-weight:500}
 .secnav .viewmode{margin-left:auto;order:99;font-size:13px;color:var(--mute)}
 body.tabs #vAtelier section.step.tabHide{display:none!important}
 body.tabs #vAtelier section.step{min-height:50vh}
+.admnav{position:static;margin:20px 0 8px}.admSec h2:first-child{margin-top:12px}
 .secnav button.locked{opacity:.42;cursor:not-allowed;border-style:dashed}
 #lockTip{position:fixed;z-index:50;background:var(--ink);color:var(--bg);padding:6px 10px;border-radius:6px;font-size:13px;pointer-events:none;white-space:nowrap}
 .secnav button{flex:none;min-height:36px;font-size:14px;border-color:var(--line)}.secnav button.on{border-color:var(--ink);background:var(--paper)}
@@ -1080,7 +1081,7 @@ $('fbSend').onclick=async()=>{const msg=$('fbMsg').value.trim();if(!msg){$('fbSt
   $('fbMsg').value='';$('fbSt').textContent='Merci, votre message a été transmis.';fbMine()};
 
 let FBN=0;
-async function countFb(){if(!ME||ME.role!=='admin')return;const {count}=await sb.from('app_feedback').select('id',{count:'exact',head:true}).eq('status','nouveau');FBN=count||0;const a=document.querySelector('#navLinks a[href="#admin"]');if(a)a.textContent='Administration'+(FBN?' ('+FBN+')':'')}
+async function countFb(){if(!ME||ME.role!=='admin')return;const {count}=await sb.from('app_feedback').select('id',{count:'exact',head:true}).eq('status','nouveau');FBN=count||0;const a=document.querySelector('#navLinks a[href="#admin"]');if(a)a.textContent='Administration'+(FBN?' ('+FBN+')':'');const t=document.querySelector('#admNav [data-adm=fb]');if(t)t.textContent='Retours'+(FBN?' ('+FBN+')':'')}
 let FBF='open';
 async function renderFbAdmin(){const box=$('fbAdmin');if(!box)return;
   let q=sb.from('app_feedback').select('*').order('created_at',{ascending:false}).limit(200);if(FBF==='open')q=q.neq('status','traite');
@@ -1731,6 +1732,11 @@ ${tSee('plan')?`<div class="planhd" style="margin-top:24px"><h2>Esquisse de plan
 }
 
 /* ================= Administration ================= */
+const ADMS=[['fb','Retours'],['conso','Consommation IA'],['param','Paramètres'],['attr','Attributions'],['inv','Invitations'],['comptes','Comptes']];
+let ADMCUR='fb';try{ADMCUR=sessionStorage.getItem('memAdm')||'fb'}catch(e){}
+function admShow(k){if(k){ADMCUR=k;try{sessionStorage.setItem('memAdm',k)}catch(e){}}if(!ADMS.some(a=>a[0]===ADMCUR))ADMCUR='fb';
+  document.querySelectorAll('#vAdmin .admSec').forEach(x=>x.hidden=x.dataset.admsec!==ADMCUR);document.querySelectorAll('#admNav [data-adm]').forEach(b=>b.classList.toggle('on',b.dataset.adm===ADMCUR));const st=$('aSt');if(st)st.textContent=''}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#admNav [data-adm]');if(b)admShow(b.dataset.adm)});
 async function viewAdmin(){
   const el=$('vAdmin');el.innerHTML='<h1>Administration</h1><p class="status">Chargement…</p>';
   const [{data:ps},{data:inv},{data:sup},{data:use},{data:ros},{data:pend}]=await Promise.all([
@@ -1758,15 +1764,16 @@ async function viewAdmin(){
   const consoWait=(ros||[]).filter(r=>r.role==='etudiant'&&!pByEmail[lc(r.email)]).sort((a,b)=>String(a.full_name||a.email).localeCompare(String(b.full_name||b.email),'fr'));
   const nOver=consoRows.filter(r=>r.pct>=1).length,nWarn=consoRows.filter(r=>r.pct>=.8&&r.pct<1).length;
   const consoRow=r=>{const c=r.pct>=1?'var(--red)':r.pct>=.8?'var(--ochre)':'var(--ink)';return `<td><b>${esc(r.p.full_name||'-')}</b><div class="note">${esc(r.p.email)}${r.p.active?'':' · inactif'}</div></td><td class="n">${esc(usd(r.sp))}</td><td class="n"><span data-cbud="${esc(r.p.id)}">${esc(usd(r.lim))}</span></td><td style="min-width:140px"><div class="bar" style="margin:4px 0"><i style="width:${Math.min(100,Math.round(r.pct*100))}%;background:${c}"></i></div><span class="note" style="color:${c}">${Math.round(r.pct*100)} %${r.pct>=1?' · épuisé':r.pct>=.8?' · bientôt épuisé':''}</span></td><td class="n">${calls[r.p.id]||0}</td><td>${esc(lastUse[r.p.id]?fmtD(lastUse[r.p.id]):'-')}</td><td><div class="row" style="gap:6px;flex-wrap:nowrap"><input type="number" min="0.1" step="0.5" value="1" data-ramt="${esc(r.p.id)}" style="width:80px" aria-label="Montant à ajouter en dollars"><button class="small" data-recharge="${esc(r.p.id)}">Recharger</button></div></td>`};
-  const consoHtml=()=>`<h2 style="margin-top:28px">Consommation IA des étudiants</h2><p class="note">Année universitaire en cours. Les plus consommateurs en premier. « Recharger » ajoute le montant indiqué au budget annuel de l'étudiant ; il retrouve l'accès aux fonctions de Claude dès qu'il recharge la page.</p>
+  const consoHtml=()=>`<h2>Consommation IA des étudiants</h2><p class="note">Année universitaire en cours. Les plus consommateurs en premier. « Recharger » ajoute le montant indiqué au budget annuel de l'étudiant ; il retrouve l'accès aux fonctions de Claude dès qu'il recharge la page.</p>
 <div class="tally"><span><b>${consoRows.length}</b>étudiants connectés</span><span><b>${consoWait.length}</b>pas encore connectés</span><span><b>${esc(usd(consoRows.reduce((a,r)=>a+r.sp,0)))}</b>dépensés</span><span><b>${nWarn}</b>à plus de 80 %</span><span><b>${nOver}</b>budget épuisé</span></div>
 ${nOver?`<div class="row" style="margin:8px 0"><span>Recharger tous les budgets épuisés de</span><input type="number" min="0.1" step="0.5" value="1" id="rAllAmt" style="width:80px"><span>$</span><button class="small" id="rAll">Recharger les ${nOver}</button></div>`:''}
 <div class="scroll"><table class="t"><thead><tr><th>Étudiant</th><th class="n">Dépensé</th><th class="n">Budget</th><th>Utilisation</th><th class="n">Appels</th><th>Dernier appel</th><th>Recharger ($)</th></tr></thead><tbody>${consoRows.map(r=>`<tr data-crow="${esc(r.p.id)}">${consoRow(r)}</tr>`).join('')}${consoWait.map(r=>`<tr><td><b>${esc(r.full_name||r.email)}</b><div class="note">${esc(r.email)}${r.promotion?' · M2 '+esc(r.promotion):''}</div></td><td colspan="6" class="note">Pas encore connecté : son compte et son budget (1 $ par défaut) seront créés à la première connexion.</td></tr>`).join('')}${!consoRows.length&&!consoWait.length?'<tr><td colspan="7" class="note">Aucun étudiant.</td></tr>':''}</tbody></table></div>`;
   el.innerHTML=`<h1>Administration</h1>
 <div class="tally"><span><b>${(ps||[]).length}</b>comptes</span><span><b>${studs.length}</b>étudiants actifs</span><span><b>${teach.length}</b>enseignants et admins</span><span><b>${esc(usd(total))}</b>dépense IA de l'année</span></div>
-<div id="fbAdmin"></div>
-${consoHtml()}
-<h2 style="margin-top:28px">Paramètres</h2>
+<nav class="secnav admnav" id="admNav" aria-label="Rubriques de l'administration">${ADMS.map(([k,l])=>`<button data-adm="${k}">${l}${k==='fb'&&FBN?' ('+FBN+')':''}</button>`).join('')}</nav>
+<div class="admSec" data-admsec="fb"><div id="fbAdmin"></div></div>
+<div class="admSec" data-admsec="conso">${consoHtml()}</div>
+<div class="admSec" data-admsec="param"><h2>Paramètres</h2>
 <label for="setContact">Adresse de contact de l'administrateur (indiquée aux utilisateurs dont le budget IA est épuisé)</label>
 <div class="row" style="margin-top:4px"><input type="email" id="setContact" value="${esc(SET.contact_admin||'')}" placeholder="ex. contact@ecole-edm.fr" style="max-width:360px"><button class="small" id="btnContact">Enregistrer</button></div>
 <h3 style="margin-top:18px">Ce que voient les étudiants</h3>
@@ -1782,18 +1789,22 @@ ${consoHtml()}
 <p class="note" style="margin-top:0">Dans la page de suivi d'un étudiant. Les commentaires restent toujours visibles. Le menu « Voir comme » de l'onglet Étudiants vous montre le résultat.</p>
 ${Object.entries(ENS).map(([k,l])=>`<label class="check"><input type="checkbox" data-ens="${k}"${SET['ens_'+k]!==false?' checked':''}> ${l}</label>`).join('')}
 <label class="check"><input type="checkbox" data-ens="atelier"${SET.ens_atelier===true?' checked':''}> Accès à « Mon mémoire » pour tester l'outil comme un étudiant</label>
-<h2 style="margin-top:28px">Attributions enseignant - étudiant</h2>
+</div>
+<div class="admSec" data-admsec="attr"><h2>Attributions enseignant - étudiant</h2>
 <p class="note">Cochez le ou les enseignants qui suivent chaque étudiant. Les étudiants repris du Portail apparaissent avant même leur première connexion ; l'attribution s'applique automatiquement quand ils se connectent.</p>
 ${MATRIX}
 <div class="row" style="margin-top:12px"><input type="text" id="tEmail" placeholder="adresse de l'enseignant" style="max-width:280px"><input type="text" id="tName" placeholder="Prénom Nom" style="max-width:220px"><button class="small" id="tAdd">Ajouter un enseignant</button></div>
-<h2 style="margin-top:28px">Invitations (adresses hors EDM, enseignants)</h2>
+</div>
+<div class="admSec" data-admsec="inv"><h2>Invitations (adresses hors EDM, enseignants)</h2>
 <div class="row"><input type="text" id="iEmail" placeholder="adresse@exemple.fr" style="max-width:320px"><select id="iRole" style="width:auto"><option value="etudiant">Étudiant</option><option value="enseignant">Enseignant</option><option value="admin">Admin</option></select><button class="main small" id="iAdd">Inviter</button></div>
 <p class="note">La personne crée ensuite son compte sur la page de connexion (rubrique « Autres adresses ») avec cette adresse ; son rôle est appliqué automatiquement. Pour une personne déjà inscrite, modifiez son rôle ci-dessous.</p>
 <div class="scroll"><table class="t"><thead><tr><th>Adresse</th><th>Rôle</th><th>Statut</th><th></th></tr></thead><tbody>${(inv||[]).map(i=>`<tr><td>${esc(i.email)}</td><td>${esc(i.role)}</td><td>${i.used_at?'Compte créé':'En attente'}</td><td><button class="small" data-uninv="${esc(i.email)}">Supprimer</button></td></tr>`).join('')||'<tr><td colspan="4" class="note">Aucune invitation.</td></tr>'}</tbody></table></div>
-<h2 style="margin-top:28px">Comptes</h2>
+</div>
+<div class="admSec" data-admsec="comptes"><h2>Comptes</h2>
 <div class="scroll"><table class="t"><thead><tr><th>Nom et adresse</th><th>Rôle</th><th>Actif</th><th class="n">Budget IA ($)</th><th class="n">Dépensé</th><th></th></tr></thead><tbody>
 ${(ps||[]).map(p=>`<tr><td><b>${esc(p.full_name||'-')}</b><div class="note">${esc(p.email)}</div></td><td><select data-role="${esc(p.id)}" style="width:auto">${['etudiant','enseignant','admin'].map(r=>`<option${p.role===r?' selected':''}>${r}</option>`).join('')}</select></td><td><input type="checkbox" data-act="${esc(p.id)}"${p.active?' checked':''}></td><td class="n"><input type="number" step="0.5" min="0" data-bud="${esc(p.id)}" value="${esc(p.ai_budget_usd)}" style="width:90px"></td><td class="n">${esc(usd(spent[p.id]||0))}</td><td><button class="small" data-save="${esc(p.id)}">Enregistrer</button></td></tr>`).join('')}
-</tbody></table></div><p class="status" id="aSt"></p>`;
+</tbody></table></div></div><p class="status" id="aSt"></p>`;
+  admShow();
   const st=m=>{$('aSt').textContent=m};
   const setBox=(id,key,on,off)=>{$(id).onchange=async e=>{const v=e.target.checked;const {error}=await sb.from('app_settings').upsert({key,value:v,updated_at:new Date().toISOString()});if(error){st(error.message);e.target.checked=!v;return}SET[key]=v;st(v?on:off)}};
   renderFbAdmin();
