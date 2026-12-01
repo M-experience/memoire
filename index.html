@@ -393,7 +393,7 @@ function setSaved(t){$('saveState').textContent=t}
 function saveAll(){if(!MEM)return;clearTimeout(saveT);setSaved('Enregistrement…');saveT=setTimeout(flush,700)}
 async function flush(){
   clearTimeout(saveT);if(!MEM)return;const ws={};WSK.forEach(k=>ws[k]=$(k).value);if(MEM.workspace&&MEM.workspace.sandboxName)ws.sandboxName=MEM.workspace.sandboxName;
-  Object.assign(ws,{meth:S.meth||null,clips:S.clips||[],kwFr:S.kwFr,kwEn:S.kwEn,angles:S.angles,sugAuthors:S.sugAuthors||[],axes:(S.axes||[]).map(({_busy,_err,...a})=>a)});
+  Object.assign(ws,{meth:S.meth?JSON.parse(JSON.stringify(S.meth,(k,v)=>k==='_wait'?undefined:v)):null,clips:S.clips||[],kwFr:S.kwFr,kwEn:S.kwEn,angles:S.angles,sugAuthors:S.sugAuthors||[],axes:(S.axes||[]).map(({_busy,_err,...a})=>a)});
   const {error}=await sb.from('memoires').update({title:$('title').value,problematique:$('prob').value,workspace:ws,plan_draft:S.plan||''}).eq('id',MEM.id);
   setSaved(error?'Erreur d\'enregistrement : '+error.message:'Enregistré');
 }
@@ -467,9 +467,9 @@ const SCHEMAS={
     angles:ARR(STR())}),
   ev:OBJ({evaluations:ARR(OBJ({id:STR('identifiant r1, r2…'),verdict:{type:'string',enum:['lire','survoler','ecarter']},score:{type:'integer'},resume:STR(),apport:STR(),axe:STR('axe de l\'état de l\'art, ou chaîne vide')}))}),
   terms:OBJ({terms:ARR(STR())}),
-  meth:OBJ({critique:STR('discussion en 2 ou 3 phrases de la faisabilité de la méthode envisagée par l\'étudiant, ou chaîne vide si rien n\'est indiqué'),
-    dispositifs:ARR(OBJ({nom:STR('nom court du dispositif'),principe:STR('le dispositif en une ou deux phrases'),repond_a:STR('ce que ce dispositif permet de répondre dans la problématique'),recueil:STR('volume réaliste et déroulé : nombre et profils des enquêtés, documents ou contenus, période'),experts:STR('1 ou 2 entretiens d\'expert : profil à viser, moment, traitement ; ou chaîne vide si non pertinent'),temps:STR('ordre de grandeur en heures, détaillé : recueil, transcription ou préparation, analyse'),acces:STR('conditions d\'accès au terrain'),risques:STR('limites et risques : biais, confidentialité, RGPD'),analyse:STR('méthode d\'analyse associée')})),
-    triangulation:OBJ({principal:STR('dispositif principal'),secondaire:STR('source secondaire peu coûteuse'),justification:STR('pourquoi cette combinaison convient à un M2 en alternance'),temps:STR('ordre de grandeur total en heures')})}),
+  methA:OBJ({critique:STR('2 ou 3 phrases sur la faisabilité de la méthode envisagée, ou chaîne vide'),dispositifs:ARR(OBJ({nom:STR('nom court'),principe:STR('une phrase, 30 mots maximum')})),
+    triangulation:OBJ({principal:STR('quelques mots'),secondaire:STR('quelques mots'),justification:STR('une phrase'),temps:STR('ordre de grandeur total en heures')})}),
+  methB:OBJ({repond_a:STR('une phrase, 35 mots maximum'),recueil:STR('volume, profils, période ; 40 mots maximum'),experts:STR('profil, moment, traitement en 30 mots maximum, ou chaîne vide'),temps:STR('heures : recueil + transcription + analyse = total ; 20 mots maximum'),acces:STR('une phrase'),risques:STR('une ou deux phrases, 35 mots maximum'),analyse:STR('quelques mots')}),
   reform:OBJ({variantes:ARR(OBJ({problematique:STR('problématique reformulée, une ou deux phrases'),change:STR('ce qui change par rapport à la version actuelle, en une phrase'),implications:STR('ce que cela implique pour le terrain, le corpus ou la méthode, en une phrase')}))})
 };
 async function llmJSON(prompt,model,max,task,schemaName){
@@ -1072,8 +1072,8 @@ function renderMeth(){
   const c=S.cadrage;$('methCad').innerHTML=c&&Object.keys(CADL).some(k=>c[k])?`<details class="methBox"><summary><b>Ce que vous aviez indiqué dans le tableau de suivi</b></summary>${Object.entries(CADL).map(([k,l])=>c[k]?'<p><b>'+l+' :</b> '+esc(c[k]).replace(/\n/g,'<br>')+'</p>':'').join('')}</details>`:'';
   const M=S.meth||{};const P=M.props;
   $('methOut').innerHTML=P?`${P.critique?'<div class="methBox"><h3>Votre méthode envisagée</h3>'+esc(P.critique)+'</div>':''}
-<div class="scroll"><table class="cmp"><thead><tr><th></th>${P.dispositifs.map((d,i)=>`<th>${esc(d.nom)}<div style="margin-top:6px"><button class="small" data-mpick="${i}">Retenir</button></div></th>`).join('')}</tr></thead>
-<tbody>${METROWS.map(([k,l])=>`<tr><th>${l}</th>${P.dispositifs.map(d=>`<td>${d[k]?esc(d[k]):'<span class="note">-</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+<div class="scroll"><table class="cmp"><thead><tr><th></th>${P.dispositifs.map((d,i)=>`<th>${esc(d.nom)}<div style="margin-top:6px"><button class="small" data-mpick="${i}"${d._wait?' disabled':''}>Retenir</button></div></th>`).join('')}</tr></thead>
+<tbody>${METROWS.map(([k,l])=>`<tr><th>${l}</th>${P.dispositifs.map(d=>`<td>${d[k]?esc(d[k]):d._wait?'<span class="note">…</span>':d._err&&k==='repond_a'?'<span class="err">Échec : '+esc(d._err)+'</span>':'<span class="note">-</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
 ${P.triangulation&&P.triangulation.principal?`<div class="methBox"><h3>Variante : triangulation légère</h3><p><b>Principal :</b> ${esc(P.triangulation.principal)}<br><b>Complément :</b> ${esc(P.triangulation.secondaire)}<br><b>Pourquoi :</b> ${esc(P.triangulation.justification)}<br><b>Temps estimé :</b> ${esc(P.triangulation.temps)}</p><button class="small" data-mpick="tri">Retenir cette variante</button></div>`:''}
 <p class="note">Rappel : 4 à 8 entretiens principaux suffisent pour un M2 en alternance (bas de la fourchette si une autre source complète). Les entretiens d'expert aident à explorer et à construire la grille, mais leur discours est souvent normatif : analysez-les à part. Pour transcrire et analyser entretiens et documents, vous pouvez utiliser <a href="https://corpus.ricod.net" target="_blank" rel="noopener">Corpus</a>.</p>`:'';
   $('methChoice').innerHTML=M.choix!=null?`<div class="methBox"><h3>Dispositif retenu</h3><p class="note" style="margin-top:0">Ajustez-le librement ; il est enregistré dans votre mémoire et visible par vos enseignants.</p><textarea id="mChoix" class="auto" rows="6">${esc(M.choix)}</textarea><div class="row" style="margin-top:8px"><button class="small" id="mCopy">Copier</button><button class="link danger" id="mDrop">Retirer</button></div></div>`:'';
@@ -1088,20 +1088,23 @@ ${P.triangulation&&P.triangulation.principal?`<div class="methBox"><h3>Variante 
 $('btnMeth').addEventListener('click',async()=>{const prob=$('prob').value.trim();if(!prob){$('stMeth').textContent='Rédigez d\'abord votre problématique (onglet Sujet).';return}
   if(!aiOn()){$('stMeth').textContent='Cette fonction demande l\'assistant Claude.';return}
   const cad=cadText();
-  const p=`Tu aides un étudiant de Master 2 en sciences de l'information et de la communication, en alternance, à choisir un dispositif de recueil de données pour son mémoire. Il dispose de peu de temps : ${$('mDuree').value} de terrain, ${$('mHeures').value} par semaine. Terrain principal : ${$('mTerrain').value}.${$('mContr').value.trim()?' Contraintes : '+$('mContr').value.trim()+'.':''}
+  const ctx=`Étudiant de Master 2 en sciences de l'information et de la communication, en alternance, peu de temps : ${$('mDuree').value} de terrain, ${$('mHeures').value} par semaine. Terrain principal : ${$('mTerrain').value}.${$('mContr').value.trim()?' Contraintes : '+$('mContr').value.trim()+'.':''}
 Titre : ${$('title').value}
 Problématique : ${prob}
-${impLine()}${cad?'\nCe que l\'étudiant avait envisagé (tableau de suivi) :\n'+cad:''}
-
-Propose exactement 3 dispositifs réellement différents, chacun rattaché précisément à cette problématique et à ce terrain, pas un catalogue générique. Règles :
-- Si le dispositif repose sur des entretiens, prévois 4 à 8 entretiens principaux (bas de la fourchette si une autre source complète, haut si l'entretien est la source principale), avec les profils à viser.
-- Quand c'est pertinent, ajoute 1 ou 2 entretiens d'expert (consultant, responsable professionnel, chercheur du domaine) : profil, moment (de préférence exploratoire, pour affiner la problématique et la grille), et rappelle que leur discours est souvent normatif et s'analyse à part.
-- Tire parti de l'accès de l'alternant à son entreprise quand c'est le cas (observation participante, documents internes, traces), en signalant le biais de l'insider et la confidentialité.
-- Donne le temps en ordre de grandeur réaliste, en heures, en comptant qu'une heure d'entretien demande 4 à 6 heures de transcription et d'analyse.
-- Mentionne le RGPD et le consentement quand des personnes sont enquêtées.
-Si l'étudiant avait envisagé une méthode, discute sa faisabilité dans « critique » (2 ou 3 phrases, franches et constructives). Propose enfin une triangulation légère : un dispositif principal et une source secondaire peu coûteuse. Réponds en français.`;
-  $('btnMeth').disabled=true;$('stMeth').textContent='Claude compare trois dispositifs…';
-  try{const d=await llmJSON(p,$('modelBig').value,4000,'plan','meth');S.meth=S.meth||{};S.meth.props={critique:d.critique||'',dispositifs:(d.dispositifs||[]).slice(0,3),triangulation:d.triangulation||null};S.meth.params={duree:$('mDuree').value,heures:$('mHeures').value,terrain:$('mTerrain').value,contr:$('mContr').value};$('stMeth').textContent='';saveAll();logAct('methode',{});renderMeth()}
+${impLine()}${cad?'\nCe que l\'étudiant avait envisagé (tableau de suivi) :\n'+cad:''}`;
+  const regles=`Règles : 4 à 8 entretiens principaux (bas de la fourchette si une autre source complète) ; 1 ou 2 entretiens d'expert quand c'est pertinent (phase exploratoire, discours souvent normatif, à analyser à part) ; tirer parti de l'accès de l'alternant à son entreprise en signalant le biais de l'insider ; compter 4 à 6 h de transcription et d'analyse par heure d'entretien ; RGPD et consentement. Sois concis : respecte les longueurs maximales indiquées. Réponds en français.`;
+  const pA=`Tu aides à choisir un dispositif de recueil de données pour un mémoire.\n${ctx}\n\nPropose exactement 3 dispositifs réellement différents, rattachés à cette problématique et à ce terrain (nom et principe seulement). Si l'étudiant avait envisagé une méthode, discute sa faisabilité dans « critique », franchement et de façon constructive. Propose une triangulation légère : un dispositif principal et une source secondaire peu coûteuse.\n${regles}`;
+  $('btnMeth').disabled=true;$('stMeth').textContent='Claude choisit trois dispositifs…';
+  try{const a=await llmJSON(pA,$('modelBig').value,1500,'plan','methA');
+    S.meth=S.meth||{};S.meth.props={critique:a.critique||'',dispositifs:(a.dispositifs||[]).slice(0,3).map(d=>({nom:d.nom,principe:d.principe,_wait:true})),triangulation:a.triangulation||null};
+    S.meth.params={duree:$('mDuree').value,heures:$('mHeures').value,terrain:$('mTerrain').value,contr:$('mContr').value};renderMeth();
+    $('stMeth').textContent='Claude détaille chaque dispositif…';
+    const others=S.meth.props.dispositifs.map(d=>d.nom);
+    await Promise.all(S.meth.props.dispositifs.map(async(d,i)=>{
+      const pB=`Tu détailles un dispositif de recueil de données pour un mémoire.\n${ctx}\n\nDispositif à détailler : « ${d.nom} » - ${d.principe}\n(Les autres dispositifs proposés sont : ${others.filter((_,k)=>k!==i).join(' ; ')}.)\nDonne, pour ce dispositif seulement : ce qu'il éclaire dans la problématique, le recueil (volume et profils), les éventuels entretiens d'expert, le temps estimé, l'accès, les limites et risques, la méthode d'analyse.\n${regles}`;
+      try{const b=await llmJSON(pB,$('modelBig').value,1200,'plan','methB');Object.assign(d,b)}catch(e){d._err=e.message}
+      delete d._wait;renderMeth()}));
+    $('stMeth').textContent='';saveAll();logAct('methode',{});renderMeth()}
   catch(e){$('stMeth').textContent='Échec : '+e.message}finally{$('btnMeth').disabled=false}});
 
 /* ---------- reformulation de la problématique ---------- */
