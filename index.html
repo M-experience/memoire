@@ -1727,10 +1727,10 @@ async function viewAdmin(){
     sb.from('profiles').select('*').order('created_at',{ascending:false}),
     sb.from('invitations').select('*').order('created_at',{ascending:false}),
     sb.from('supervisions').select('*'),
-    sb.from('ai_usage').select('user_id,cost_usd').gte('created_at',yearStartISO()).limit(20000),
+    sb.from('ai_usage').select('user_id,cost_usd,created_at').gte('created_at',yearStartISO()).limit(20000),
     sb.from('roster').select('*').order('full_name'),
     sb.from('pending_supervisions').select('*')]);
-  const spent={};(use||[]).forEach(u=>spent[u.user_id]=(spent[u.user_id]||0)+(+u.cost_usd));
+  const spent={},calls={},lastUse={};(use||[]).forEach(u=>{spent[u.user_id]=(spent[u.user_id]||0)+(+u.cost_usd);calls[u.user_id]=(calls[u.user_id]||0)+1;if(!lastUse[u.user_id]||u.created_at>lastUse[u.user_id])lastUse[u.user_id]=u.created_at});
   const byId=Object.fromEntries((ps||[]).map(p=>[p.id,p]));
   const studs=(ps||[]).filter(p=>p.role==='etudiant'&&p.active),teach=(ps||[]).filter(p=>p.role!=='etudiant'&&p.active);
   const total=Object.values(spent).reduce((a,b)=>a+b,0);
@@ -1744,10 +1744,18 @@ async function viewAdmin(){
   const S2=[...stuMap.values()].sort((x,y)=>String(x.name).localeCompare(String(y.name),'fr')),T2=[...teaMap.values()].sort((x,y)=>String(x.name).localeCompare(String(y.name),'fr'));
   const assigned=new Set([...(pend||[]).map(x=>x.student_email+'|'+x.teacher_email),...(sup||[]).map(x=>lc((byId[x.student_id]||{}).email)+'|'+lc((byId[x.teacher_id]||{}).email))]);
   const MATRIX=S2.length&&T2.length?`<div class="scroll"><table class="t"><thead><tr><th>Étudiant</th>${T2.map(t=>`<th class="n">${esc(t.name||t.email)}</th>`).join('')}</tr></thead><tbody>${S2.map(st=>`<tr><td><b>${esc(st.name||st.email)}</b><div class="note">${esc(st.promo?'M2 '+st.promo+' · ':'')}${st.acc?'connecté':'pas encore connecté'}</div></td>${T2.map(t=>`<td class="n"><input type="checkbox" aria-label="${esc((t.name||t.email)+' suit '+(st.name||st.email))}" data-asg="${esc(st.email+'|'+t.email)}"${assigned.has(st.email+'|'+t.email)?' checked':''}></td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="note">${S2.length} étudiants · ${T2.length} enseignants</p>`:'<p class="note">Aucun étudiant ou enseignant pour l\'instant.</p>';
+  const consoRows=(ps||[]).filter(p=>p.role==='etudiant').map(p=>{const sp=spent[p.id]||0,lim=+p.ai_budget_usd||0;return {p,sp,lim,pct:lim>0?sp/lim:(sp>0?1:0)}}).sort((a,b)=>b.pct-a.pct||b.sp-a.sp);
+  const nOver=consoRows.filter(r=>r.pct>=1).length,nWarn=consoRows.filter(r=>r.pct>=.8&&r.pct<1).length;
+  const consoRow=r=>{const c=r.pct>=1?'var(--red)':r.pct>=.8?'var(--ochre)':'var(--ink)';return `<td><b>${esc(r.p.full_name||'-')}</b><div class="note">${esc(r.p.email)}${r.p.active?'':' · inactif'}</div></td><td class="n">${esc(usd(r.sp))}</td><td class="n"><span data-cbud="${esc(r.p.id)}">${esc(usd(r.lim))}</span></td><td style="min-width:140px"><div class="bar" style="margin:4px 0"><i style="width:${Math.min(100,Math.round(r.pct*100))}%;background:${c}"></i></div><span class="note" style="color:${c}">${Math.round(r.pct*100)} %${r.pct>=1?' · épuisé':r.pct>=.8?' · bientôt épuisé':''}</span></td><td class="n">${calls[r.p.id]||0}</td><td>${esc(lastUse[r.p.id]?fmtD(lastUse[r.p.id]):'-')}</td><td><div class="row" style="gap:6px;flex-wrap:nowrap"><input type="number" min="0.1" step="0.5" value="1" data-ramt="${esc(r.p.id)}" style="width:80px" aria-label="Montant à ajouter en dollars"><button class="small" data-recharge="${esc(r.p.id)}">Recharger</button></div></td>`};
+  const consoHtml=()=>`<h2 style="margin-top:28px">Consommation IA des étudiants</h2><p class="note">Année universitaire en cours. Les plus consommateurs en premier. « Recharger » ajoute le montant indiqué au budget annuel de l'étudiant ; il retrouve l'accès aux fonctions de Claude dès qu'il recharge la page.</p>
+<div class="tally"><span><b>${consoRows.length}</b>étudiants</span><span><b>${esc(usd(consoRows.reduce((a,r)=>a+r.sp,0)))}</b>dépensés</span><span><b>${nWarn}</b>à plus de 80 %</span><span><b>${nOver}</b>budget épuisé</span></div>
+${nOver?`<div class="row" style="margin:8px 0"><span>Recharger tous les budgets épuisés de</span><input type="number" min="0.1" step="0.5" value="1" id="rAllAmt" style="width:80px"><span>$</span><button class="small" id="rAll">Recharger les ${nOver}</button></div>`:''}
+<div class="scroll"><table class="t"><thead><tr><th>Étudiant</th><th class="n">Dépensé</th><th class="n">Budget</th><th>Utilisation</th><th class="n">Appels</th><th>Dernier appel</th><th>Recharger ($)</th></tr></thead><tbody>${consoRows.map(r=>`<tr data-crow="${esc(r.p.id)}">${consoRow(r)}</tr>`).join('')||'<tr><td colspan="7" class="note">Aucun compte étudiant.</td></tr>'}</tbody></table></div>`;
   el.innerHTML=`<h1>Administration</h1>
 <div class="tally"><span><b>${(ps||[]).length}</b>comptes</span><span><b>${studs.length}</b>étudiants actifs</span><span><b>${teach.length}</b>enseignants et admins</span><span><b>${esc(usd(total))}</b>dépense IA de l'année</span></div>
 <div id="fbAdmin"></div>
-<h2>Paramètres</h2>
+${consoHtml()}
+<h2 style="margin-top:28px">Paramètres</h2>
 <label for="setContact">Adresse de contact de l'administrateur (indiquée aux utilisateurs dont le budget IA est épuisé)</label>
 <div class="row" style="margin-top:4px"><input type="email" id="setContact" value="${esc(SET.contact_admin||'')}" placeholder="ex. contact@ecole-edm.fr" style="max-width:360px"><button class="small" id="btnContact">Enregistrer</button></div>
 <h3 style="margin-top:18px">Ce que voient les étudiants</h3>
@@ -1778,6 +1786,14 @@ ${(ps||[]).map(p=>`<tr><td><b>${esc(p.full_name||'-')}</b><div class="note">${es
   const st=m=>{$('aSt').textContent=m};
   const setBox=(id,key,on,off)=>{$(id).onchange=async e=>{const v=e.target.checked;const {error}=await sb.from('app_settings').upsert({key,value:v,updated_at:new Date().toISOString()});if(error){st(error.message);e.target.checked=!v;return}SET[key]=v;st(v?on:off)}};
   renderFbAdmin();
+  const recharge=async(id,amt)=>{const r=consoRows.find(x=>x.p.id===id);if(!r||!(amt>0))return 'Montant invalide.';const nv=Math.round((r.lim+amt)*100)/100;
+    const {error}=await sb.from('profiles').update({ai_budget_usd:nv}).eq('id',id);if(error)return error.message;
+    r.lim=nv;r.p.ai_budget_usd=nv;r.pct=nv>0?r.sp/nv:0;const tr=el.querySelector(`[data-crow="${CSS.escape(id)}"]`);if(tr)tr.innerHTML=consoRow(r);
+    const bi=el.querySelector(`[data-bud="${CSS.escape(id)}"]`);if(bi)bi.value=nv;return null};
+  el.onclick=async e=>{const b=e.target.closest('[data-recharge]');if(!b)return;const id=b.dataset.recharge;const amt=+(el.querySelector(`[data-ramt="${CSS.escape(id)}"]`)||{}).value;
+    b.disabled=true;const err=await recharge(id,amt);b.disabled=false;const r=consoRows.find(x=>x.p.id===id);st(err||('Budget de '+who(r.p)+' porté à '+usd(r.lim)+'.'))};
+  if($('rAll'))$('rAll').onclick=async()=>{const amt=+$('rAllAmt').value;const ids=consoRows.filter(r=>r.pct>=1).map(r=>r.p.id);$('rAll').disabled=true;let n=0,last='';
+    for(const id of ids){const err=await recharge(id,amt);if(err)last=err;else n++}st(n+' budget(s) rechargé(s) de '+usd(amt)+'.'+(last?' Erreur : '+last:''));$('rAll').textContent='Fait'};
   el.querySelectorAll('[data-ens]').forEach(cb=>{const k='ens_'+cb.dataset.ens;cb.id='set_'+k;setBox(cb.id,k,'Réglage enregistré : visible par les enseignants.','Réglage enregistré : masqué pour les enseignants.')});
   $('btnContact').onclick=async()=>{const v=$('setContact').value.trim();const {error}=await sb.from('app_settings').upsert({key:'contact_admin',value:v,updated_at:new Date().toISOString()});if(error){st(error.message);return}SET.contact_admin=v;st('Adresse de contact enregistrée.')};
   setBox('setPlanM','planmem_etudiants','Onglet Plan du mémoire activé pour les étudiants.','Onglet Plan du mémoire masqué pour les étudiants.');
