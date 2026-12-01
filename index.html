@@ -142,6 +142,7 @@ table.t{width:100%;border-collapse:collapse;font-size:15px;margin-top:12px}.t th
 @media(max-width:600px){.step{padding-left:30px;margin-left:12px}.num{left:-15px;width:28px;height:28px;font-size:13px}.grid2{grid-template-columns:minmax(0,1fr)}.card .head{grid-template-columns:minmax(0,1fr)}.stamp{justify-self:start}}
 @media(prefers-reduced-motion:reduce){.bar i{transition:none}}
 .previewBar[hidden]{display:none}
+.fbbtn{background:light-dark(#fff1c9,#3a3015);border-color:light-dark(#e2b84a,#7a6328);font-weight:600}
 .fbdlg{max-width:620px;width:92vw;border:1.5px solid var(--line);border-radius:14px;padding:22px 24px;background:var(--bg);color:var(--ink)}.fbdlg::backdrop{background:rgba(0,0,0,.35)}
 .pmgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:14px}
 .pmcard{background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:12px 14px;font-size:14.5px;display:flex;flex-direction:column;gap:8px}
@@ -176,7 +177,8 @@ table.cmp tr:last-child td,table.cmp tr:last-child th{border-bottom:0}
 .clip .src{font-size:12.5px;color:var(--mute);margin:6px 0}.clip .txt{font-size:15px;white-space:pre-wrap}.clip .txt.plan{white-space:normal}
 #clipN:empty{display:none}
 .planhd{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.planhd h2{margin:0}
-textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#title.big{min-height:0;font-size:20px;font-weight:600}#prob.big{min-height:80px}
+textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#title.big{min-height:52px;font-size:20px;font-weight:600}#prob.big{min-height:84px}
+@supports (field-sizing:content){textarea.big{field-sizing:content;height:auto!important;max-height:60vh;overflow:auto}}
 .reform{margin:10px 0 4px}.reform>summary{cursor:pointer;color:var(--ink);font-weight:600;font-size:15px}
 .rfor{display:inline-flex;gap:6px;align-items:center;font-size:14px}.rfor select{width:auto;max-width:340px;padding:4px 6px;font-size:14px}
 .rfgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:12px}
@@ -190,7 +192,7 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <nav class="top" id="topNav" hidden>
 <a class="brand" href="#atelier"><img src="icon.svg" alt="" width="30" height="30">Memoire</a>
 <span class="links" id="navLinks"></span>
-<span class="me"><span id="saveState" class="note"></span><button class="small" id="btnPreview" hidden>Voir comme un étudiant</button><span id="meName"></span><button class="small" id="btnFb" title="Une question sur le fonctionnement, une idée d'amélioration, un problème ?">Une remarque ?</button><button class="small" id="btnLogout">Déconnexion</button></span>
+<span class="me"><span id="saveState" class="note"></span><button class="small" id="btnPreview" hidden>Voir comme un étudiant</button><span id="meName"></span><button class="small fbbtn" id="btnFb" title="Une question sur le fonctionnement, une idée d'amélioration, un problème ?">💬 Une remarque ?</button><button class="small" id="btnLogout">Déconnexion</button></span>
 </nav>
 
 <dialog id="fbDlg" class="fbdlg"><form method="dialog" id="fbForm">
@@ -419,7 +421,8 @@ $('btnCfg').addEventListener('click',()=>{const d=$('settings');d.open=!d.open;i
 $('mode').addEventListener('change',()=>{syncMode();saveAll()});
 WSK.forEach(k=>$(k).addEventListener('change',saveAll));
 $('authors').addEventListener('input',()=>{if((S.sugAuthors||[]).length)renderKw()});
-const growBig=el=>{el.style.height='auto';el.style.height=(el.scrollHeight+2)+'px'};
+const FS=CSS.supports&&CSS.supports('field-sizing','content');
+const growBig=el=>{if(FS||!el.offsetParent)return;el.style.height='auto';el.style.height=(el.scrollHeight+2)+'px'};
 ['title','prob'].forEach(k=>{$(k).addEventListener('input',()=>{growBig($(k));saveAll()})});
 $('title').addEventListener('keydown',e=>{if(e.key==='Enter')e.preventDefault()});
 window.addEventListener('resize',()=>['title','prob'].forEach(k=>growBig($(k))));
@@ -1521,7 +1524,7 @@ const secOk=id=>{const el=$(id);return el&&el.style.display!=='none'};
 function applyView(){document.body.classList.toggle('tabs',TABS);$('btnViewMode').textContent=TABS?'▤ Page continue':'▦ Une rubrique à la fois';
   if(TABS){if(!secOk(CURSEC))CURSEC='s1';['s1','s2','sAx','s3','sMeth','sPlanM','s4','sClip'].forEach(id=>{const el=$(id);if(el)el.classList.toggle('tabHide',id!==CURSEC)});document.querySelectorAll('#secNav [data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===CURSEC))}
   else{document.querySelectorAll('#vAtelier section.step.tabHide').forEach(el=>el.classList.remove('tabHide'));secSpy()}}
-function goSec(id,anchor){if(TABS){CURSEC=id;applyView();const nav=$('secNav');const y=nav.getBoundingClientRect().top+scrollY-70;if(scrollY>y)scrollTo({top:y});if(anchor)setTimeout(()=>anchor.scrollIntoView({block:'start'}),30)}
+function goSec(id,anchor){if(TABS){CURSEC=id;applyView();if(id==='s1')['title','prob'].forEach(k=>growBig($(k)));const nav=$('secNav');const y=nav.getBoundingClientRect().top+scrollY-70;if(scrollY>y)scrollTo({top:y});if(anchor)setTimeout(()=>anchor.scrollIntoView({block:'start'}),30)}
   else (anchor||$(id)).scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
 $('btnViewMode').onclick=()=>{TABS=!TABS;try{localStorage.setItem('memView',TABS?'tabs':'scroll')}catch(e){}applyView()};
 document.querySelectorAll('#secNav [data-go]').forEach(bt=>bt.addEventListener('click',()=>goSec(bt.dataset.go)));
