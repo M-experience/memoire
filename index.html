@@ -360,10 +360,10 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <section class="step" id="sPlanM">
 <div class="num">6</div>
 <h2>Plan du mémoire</h2>
-<p class="lead">Claude propose plusieurs hypothèses de plan pour l'ensemble du mémoire, pré-remplies avec vos choix : problématique, axes, méthode retenue, références lues ou retenues. Comparez-les, retenez-en une et ajustez-la ; chaque plan peut être exporté en document Word ou Google Docs.</p>
+<p class="lead">Claude propose plusieurs options de plan pour l'ensemble du mémoire, pré-remplies avec vos choix : problématique, axes, méthode retenue, références lues ou retenues. Comparez-les, retenez-en une et ajustez-la ; chaque plan peut être exporté en document Word ou Google Docs.</p>
 <label for="pmConsignes">Consignes ou contraintes (facultatif)</label>
 <textarea id="pmConsignes" rows="2" placeholder="Par défaut : 25 à 50 pages, données (entretiens, corpus) en annexe. Ex. : une partie consacrée aux préconisations pour l'entreprise."></textarea>
-<div class="row" style="margin-top:14px"><button class="main" id="btnPlanM">Proposer des hypothèses de plan</button><span class="status" id="stPlanM"></span></div>
+<div class="row" style="margin-top:14px"><button class="main" id="btnPlanM">Proposer des options de plan</button><span class="status" id="stPlanM"></span></div>
 <div id="pmOut"></div>
 <div id="pmChoice"></div>
 </section>
@@ -1110,7 +1110,7 @@ $('btnPlanM').addEventListener('click',async()=>{const prob=$('prob').value.trim
 Titre : ${$('title').value}
 Problématique : ${prob}
 ${axesLine(true)}${S.plan?'\nPlan d\'état de l\'art déjà esquissé :\n'+S.plan.slice(0,2500):''}${meth?'\nDispositif méthodologique retenu :\n'+meth.slice(0,1500):''}${cad&&!meth?'\nCe que l\'étudiant avait envisagé (tableau de suivi) :\n'+cad:''}${$('pmConsignes').value.trim()?'\nConsignes : '+$('pmConsignes').value.trim():''}`;
-  const pA=`Tu aides un étudiant à construire le plan de son mémoire.\n${ctx}\n\nPropose exactement 3 hypothèses de plan réellement différentes dans leur logique (par exemple : plan en trois temps cadre théorique / terrain et méthode / analyse et préconisations ; plan thématique par axes ; plan guidé par les hypothèses de recherche), adaptées à cette problématique. Donne seulement le nom et la logique de chacune. Réponds en français.`;
+  const pA=`Tu aides un étudiant à construire le plan de son mémoire.\n${ctx}\n\nPropose exactement 3 options de plan réellement différentes dans leur logique (par exemple : plan en trois temps cadre théorique / terrain et méthode / analyse et préconisations ; plan thématique par axes ; plan guidé par les hypothèses de recherche), adaptées à cette problématique. Donne seulement le nom et la logique de chacune. Réponds en français.`;
   $('btnPlanM').disabled=true;$('stPlanM').textContent='Claude choisit trois logiques de plan…';
   try{const a=await llmJSON(pA,$('modelBig').value,800,'plan','planA');
     S.mplan=S.mplan||{};S.mplan.props=(a.hypotheses||[]).slice(0,3).map(h=>({nom:h.nom,logique:h.logique,_wait:true}));S.mplan.refs=PMREFS;renderPlanM();
@@ -1119,7 +1119,7 @@ ${axesLine(true)}${S.plan?'\nPlan d\'état de l\'art déjà esquissé :\n'+S.pla
       const pB=`Tu construis le plan détaillé d'un mémoire selon la logique : « ${h.nom} » - ${h.logique}\n${ctx}\n${refs?'\nRéférences de l\'étudiant (cite leurs identifiants r1, r2... dans « references » quand elles servent une sous-partie, sans en inventer) :\n'+refs:''}\n\nCommence par expliciter une tension de recherche : une hypothèse de travail discutable (et non une évidence), l'hypothèse concurrente, et la manière dont le dispositif de recueil pourra la conforter ou, mieux, la remettre en question (ce qu'on observerait dans chaque cas). Le plan doit poser cette tension puis la mettre à l'épreuve du terrain. Donne ensuite 3 ou 4 parties (introduction et conclusion non comprises), chacune avec 2 ou 3 sous-parties pré-remplies : ce qu'il faut y mettre, les références de la liste à mobiliser, les données du terrain à utiliser. Le mémoire fait par défaut 25 à 50 pages au total, introduction, conclusion et bibliographie comprises (sauf consigne contraire ci-dessus) : les données brutes (transcriptions d'entretiens, corpus, questionnaires) vont en annexe et ne comptent pas. Indique un volume en pages par partie, cohérent avec ce total. Sois concis. Réponds en français.`;
       try{const b=await llmJSON(pB,$('modelBig').value,2500,'plan','planB');Object.assign(h,b)}catch(e){h._err=e.message}
       delete h._wait;renderPlanM()}));
-    $('stPlanM').textContent='';saveAll();logAct('planmem',{what:'hypothèses'});renderPlanM()}
+    $('stPlanM').textContent='';saveAll();logAct('planmem',{what:'options de plan'});renderPlanM()}
   catch(e){$('stPlanM').textContent='Échec : '+e.message}finally{$('btnPlanM').disabled=false}});
 
 /* export du plan : lignes « I. » = parties, « 1. » = sous-parties, le reste = texte */
@@ -1660,7 +1660,7 @@ async function viewAdmin(){
 <p class="note" style="margin-top:0">Désactivé : la partie « Axes de l'état de l'art » (axes, fiches, classement du corpus par axe) est masquée pour tout le monde, étudiants, enseignants et administrateur, y compris dans les pages de suivi et les essais. Les axes déjà créés sont conservés et réapparaissent si vous réactivez l'option.</p>
 <label class="check"><input type="checkbox" id="setReform"${SET.reformulation_etudiants!==false?' checked':''}> Aide à la reformulation de la problématique, accessible aux étudiants</label>
 <label class="check"><input type="checkbox" id="setJustif"${SET.reformulation_justif_obligatoire===true?' checked':''}> Phrase de justification obligatoire quand un étudiant adopte une reformulation</label>
-<label class="check"><input type="checkbox" id="setPlanM"${SET.planmem_etudiants!==false?' checked':''}> Onglet « Plan du mémoire » (hypothèses de plan, export Word ou Google Docs), accessible aux étudiants</label>
+<label class="check"><input type="checkbox" id="setPlanM"${SET.planmem_etudiants!==false?' checked':''}> Onglet « Plan du mémoire » (options de plan, export Word ou Google Docs), accessible aux étudiants</label>
 <label class="check"><input type="checkbox" id="setMeth"${SET.methode_etudiants!==false?' checked':''}> Onglet « Méthode » (dispositifs de recueil des données), accessible aux étudiants</label>
 <label class="check"><input type="checkbox" id="setReglages"${SET.reglages_claude_etudiants===true?' checked':''}> Réglages de l'assistant Claude (mode, modèles) visibles par les étudiants</label>
 <p class="note" style="margin-top:0">Réglages masqués : les étudiants utilisent les réglages par défaut (Sonnet pour les mots-clés et le plan, Haiku pour le tri). La justification, facultative ou obligatoire, est visible par les enseignants dans l'historique des versions.</p>
