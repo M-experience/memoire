@@ -143,6 +143,10 @@ table.t{width:100%;border-collapse:collapse;font-size:15px;margin-top:12px}.t th
 @media(prefers-reduced-motion:reduce){.bar i{transition:none}}
 .previewBar[hidden]{display:none}
 .fbdlg{max-width:620px;width:92vw;border:1.5px solid var(--line);border-radius:14px;padding:22px 24px;background:var(--bg);color:var(--ink)}.fbdlg::backdrop{background:rgba(0,0,0,.35)}
+.pmgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:14px}
+.pmcard{background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:12px 14px;font-size:14.5px;display:flex;flex-direction:column;gap:8px}
+.pmcard h3{margin:0;font-size:16px}.pmcard ol{margin:0;padding-left:20px}.pmcard ol ol{list-style:lower-alpha;color:var(--mute)}
+#sPlanM{--zone:light-dark(#f7f3ea,#262219)!important;--zb:light-dark(#e3d6b8,#4a4130)!important}
 .grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
 #sMeth{--zone:light-dark(#eff7f8,#172628)!important;--zb:light-dark(#c3e0e4,#2a4549)!important}
 table.cmp{width:100%;border-collapse:separate;border-spacing:0;font-size:14.5px;margin-top:14px;background:var(--bg);border:1.5px solid var(--line);border-radius:10px;overflow:hidden}
@@ -237,7 +241,7 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <div class="box" id="costPanel" hidden></div>
 <div class="budgetBar" id="budgetBar" hidden></div>
 <div class="box" id="envWarn" hidden style="border:2px solid var(--red);margin-top:20px"></div>
-<nav class="secnav" id="secNav" aria-label="Rubriques"><button class="viewmode" id="btnViewMode" title="Changer d'affichage : une rubrique à la fois ou page continue">▤ Page continue</button><button data-go="s1">Sujet</button><button data-go="s2">Mots-clés</button><button data-go="sAx">Axes</button><button data-go="s3">Tri des références</button><button data-go="sMeth">Méthode</button><button data-go="s4">Suivi et échanges</button><button data-go="sClip">Presse-papiers <span id="clipN" class="note"></span></button></nav>
+<nav class="secnav" id="secNav" aria-label="Rubriques"><button class="viewmode" id="btnViewMode" title="Changer d'affichage : une rubrique à la fois ou page continue">▤ Page continue</button><button data-go="s1">Sujet</button><button data-go="s2">Mots-clés</button><button data-go="sAx">Axes</button><button data-go="s3">Tri des références</button><button data-go="sMeth">Méthode</button><button data-go="sPlanM">Plan du mémoire</button><button data-go="s4">Suivi et échanges</button><button data-go="sClip">Presse-papiers <span id="clipN" class="note"></span></button></nav>
 <section class="step" id="s1">
 <div class="num">1</div>
 <h2>Votre sujet</h2>
@@ -351,6 +355,17 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <div id="methChoice"></div>
 </section>
 
+<section class="step" id="sPlanM">
+<div class="num">6</div>
+<h2>Plan du mémoire</h2>
+<p class="lead">Claude propose plusieurs hypothèses de plan pour l'ensemble du mémoire, pré-remplies avec vos choix : problématique, axes, méthode retenue, références lues ou retenues. Comparez-les, retenez-en une et ajustez-la ; chaque plan peut être exporté en document Word ou Google Docs.</p>
+<label for="pmConsignes">Consignes ou contraintes (facultatif)</label>
+<textarea id="pmConsignes" rows="2" placeholder="Ex. : 60 à 80 pages ; une partie consacrée aux préconisations pour l'entreprise."></textarea>
+<div class="row" style="margin-top:14px"><button class="main" id="btnPlanM">Proposer des hypothèses de plan</button><span class="status" id="stPlanM"></span></div>
+<div id="pmOut"></div>
+<div id="pmChoice"></div>
+</section>
+
 <section class="step" id="s4">
 <div class="num">5</div>
 <h2>Suivi et échanges</h2>
@@ -394,7 +409,7 @@ function setSaved(t){$('saveState').textContent=t}
 function saveAll(){if(!MEM)return;clearTimeout(saveT);setSaved('Enregistrement…');saveT=setTimeout(flush,700)}
 async function flush(){
   clearTimeout(saveT);if(!MEM)return;const ws={};WSK.forEach(k=>ws[k]=$(k).value);if(MEM.workspace&&MEM.workspace.sandboxName)ws.sandboxName=MEM.workspace.sandboxName;
-  Object.assign(ws,{meth:S.meth?JSON.parse(JSON.stringify(S.meth,(k,v)=>k==='_wait'?undefined:v)):null,clips:S.clips||[],kwFr:S.kwFr,kwEn:S.kwEn,angles:S.angles,sugAuthors:S.sugAuthors||[],axes:(S.axes||[]).map(({_busy,_err,...a})=>a)});
+  Object.assign(ws,{mplan:S.mplan?JSON.parse(JSON.stringify(S.mplan,(k,v)=>k==='_wait'?undefined:v)):null,pmConsignes:$('pmConsignes').value,meth:S.meth?JSON.parse(JSON.stringify(S.meth,(k,v)=>k==='_wait'?undefined:v)):null,clips:S.clips||[],kwFr:S.kwFr,kwEn:S.kwEn,angles:S.angles,sugAuthors:S.sugAuthors||[],axes:(S.axes||[]).map(({_busy,_err,...a})=>a)});
   const {error}=await sb.from('memoires').update({title:$('title').value,problematique:$('prob').value,workspace:ws,plan_draft:S.plan||''}).eq('id',MEM.id);
   setSaved(error?'Erreur d\'enregistrement : '+error.message:'Enregistré');
 }
@@ -409,7 +424,7 @@ const growBig=el=>{el.style.height='auto';el.style.height=(el.scrollHeight+2)+'p
 $('title').addEventListener('keydown',e=>{if(e.key==='Enter')e.preventDefault()});
 window.addEventListener('resize',()=>['title','prob'].forEach(k=>growBig($(k))));
 ['qFr','qEn'].forEach(k=>$(k).addEventListener('input',()=>{qEdited=true}));
-const ACTL={keywords:'Mots-clés proposés',search:'Recherche de sources',evaluation:'Tri des références par Claude',plan:'Plan d\'état de l\'art proposé',version:'Version de la problématique enregistrée',comment:'Commentaire',status:'Statut de lecture modifié',axes:'Axes de l\'état de l\'art',cleanup:'Nettoyage du corpus',reformulation:'Problématique reformulée',methode:'Méthode de recueil',clip:'Ajout au presse-papiers'};
+const ACTL={planmem:'Plan du mémoire',keywords:'Mots-clés proposés',search:'Recherche de sources',evaluation:'Tri des références par Claude',plan:'Plan d\'état de l\'art proposé',version:'Version de la problématique enregistrée',comment:'Commentaire',status:'Statut de lecture modifié',axes:'Axes de l\'état de l\'art',cleanup:'Nettoyage du corpus',reformulation:'Problématique reformulée',methode:'Méthode de recueil',clip:'Ajout au presse-papiers'};
 const RFL={general:'plus générale',specifique:'plus spécifique',orienter:'orientée'};
 function actLine(a){const d=a.detail||{};const x=[];
   if(d.total!=null)x.push(d.total+' références'+(d.relevant!=null?' dont '+d.relevant+' pertinentes':''));if(d.axe)x.push('axe « '+d.axe+' »');
@@ -468,6 +483,8 @@ const SCHEMAS={
     angles:ARR(STR())}),
   ev:OBJ({evaluations:ARR(OBJ({id:STR('identifiant r1, r2…'),verdict:{type:'string',enum:['lire','survoler','ecarter']},score:{type:'integer'},resume:STR(),apport:STR(),axe:STR('axe de l\'état de l\'art, ou chaîne vide')}))}),
   terms:OBJ({terms:ARR(STR())}),
+  planA:OBJ({hypotheses:ARR(OBJ({nom:STR('nom court de la logique du plan'),logique:STR('une phrase : pourquoi ce plan sert la problématique')}))}),
+  planB:OBJ({parties:ARR(OBJ({titre:STR('titre de la partie'),intention:STR('une phrase'),volume:STR('nombre de pages indicatif'),sous_parties:ARR(OBJ({titre:STR('titre'),contenu:STR('ce qu\'il faut y mettre, 25 mots maximum'),references:ARR(STR('identifiant r1, r2... d\'une référence de la liste, uniquement si pertinente')),donnees:STR('données ou matériau du terrain à mobiliser, ou chaîne vide')}))})),conseil:STR('un conseil de rédaction en une ou deux phrases')}),
   methA:OBJ({critique:STR('2 ou 3 phrases sur la faisabilité de la méthode envisagée, ou chaîne vide'),dispositifs:ARR(OBJ({nom:STR('nom court'),principe:STR('une phrase, 30 mots maximum')})),
     triangulation:OBJ({principal:STR('quelques mots'),secondaire:STR('quelques mots'),justification:STR('une phrase'),temps:STR('ordre de grandeur total en heures')})}),
   methB:OBJ({repond_a:STR('une phrase, 35 mots maximum'),recueil:STR('volume, profils, période ; 40 mots maximum'),experts:STR('profil, moment, traitement en 30 mots maximum, ou chaîne vide'),temps:STR('heures : recueil + transcription + analyse = total ; 20 mots maximum'),acces:STR('une phrase'),risques:STR('une ou deux phrases, 35 mots maximum'),analyse:STR('quelques mots')}),
@@ -1003,7 +1020,7 @@ async function copyText(btn,plain,html){const old=btn.textContent;
 
 const mdPlain=t=>String(t||'').replace(/^#{1,6}\s*/gm,'').replace(/^\s*[-*]\s+/gm,'• ').replace(/\*\*(.+?)\*\*/g,'$1');
 /* ---------- presse-papiers de l'étudiant ---------- */
-const CLIPKIND={methode:'Méthode de recueil',reformulation:'Reformulation de la problématique',problematique:'Problématique',plan:'Plan d\'état de l\'art'};
+const CLIPKIND={planmem:'Plan du mémoire',methode:'Méthode de recueil',reformulation:'Reformulation de la problématique',problematique:'Problématique',plan:'Plan d\'état de l\'art'};
 const nowD=()=>new Date().toLocaleString('fr-FR',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
 function addClip(kind,title,text,detail){S.clips=S.clips||[];
   const dup=S.clips.find(c=>c.text===text);if(dup){S.clips=[dup,...S.clips.filter(c=>c!==dup)];renderClips();saveAll();return dup}
@@ -1058,6 +1075,85 @@ $('btnHist').addEventListener('click',async()=>{const el=$('histPanel');if(!el.h
 <p class="note">${L.length} action(s) enregistrée(s)${L.length>=300?' (les 300 plus récentes)':''}. ${SANDBOX?'Elles concernent l\'essai seulement.':'Vos enseignants voient aussi cette activité dans votre suivi.'}</p>
 ${Object.entries(byDay).map(([d,arr])=>`<h4 style="margin:14px 0 4px">${esc(d.charAt(0).toUpperCase()+d.slice(1))}</h4><div class="hist">${arr.map(a=>`<div class="v"><b>${esc(new Date(a.created_at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}))}</b> ${esc(actLine(a))}${a.actor_id&&a.actor_id!==ME.id&&who[a.actor_id]?' <span class="note">('+esc(who[a.actor_id])+')</span>':''}</div>`).join('')}</div>`).join('')||'<p class="note">Aucune action enregistrée pour l\'instant.</p>'}`;
   $('histClose').onclick=()=>{el.hidden=true}});
+
+/* ---------- plan du mémoire ---------- */
+const planMOn=()=>!ME||role()!=='etudiant'||SET.planmem_etudiants!==false;
+const ROMAN=['I','II','III','IV','V','VI','VII','VIII'];
+let PMREFS=[];
+function pmRefList(){const order={retenu:0,lu:1,a_lire:2};const L=(S.items||[]).filter(x=>order[x.status]!=null||(S.ev[x.id]&&!S.ev[x.id].auto&&S.ev[x.id].verdict==='lire'));
+  L.sort((a,b)=>(order[a.status]??3)-(order[b.status]??3));PMREFS=L.slice(0,40).map((x,i)=>({id:'r'+(i+1),lab:((x.authors||[])[0]||'').split(',')[0].split(' ').slice(-1)[0]+(x.authors&&x.authors.length>1?' et al.':'')+(x.year?' ('+x.year+')':''),title:x.title,st:x.status}));
+  return PMREFS.map(r=>r.id+' : '+r.lab+' - '+r.title+(r.st==='retenu'?' [retenue]':r.st==='lu'?' [lue]':'')).join('\n')}
+const refLab=id=>{const r=PMREFS.find(x=>x.id===id)||(S.mplan&&S.mplan.refs||[]).find(x=>x.id===id);return r?r.lab:''};
+function planToText(h){if(!h||!h.parties)return '';return h.parties.map((p,i)=>`${ROMAN[i]||i+1}. ${p.titre}${p.volume?' ('+p.volume+')':''}\n   Intention : ${p.intention}\n`+(p.sous_parties||[]).map((sp,j)=>`   ${j+1}. ${sp.titre}\n      ${sp.contenu}${(sp.references||[]).map(refLab).filter(Boolean).length?'\n      Références : '+(sp.references||[]).map(refLab).filter(Boolean).join(' ; '):''}${sp.donnees?'\n      Données : '+sp.donnees:''}`).join('\n')).join('\n\n')+(h.conseil?'\n\nConseil : '+h.conseil:'')}
+function renderPlanM(){const sec=$('sPlanM');if(!sec)return;const on=planMOn();sec.style.display=on?'':'none';const nb=document.querySelector('#secNav [data-go=sPlanM]');if(nb)nb.style.display=on?'':'none';
+  const M=S.mplan||{};const H=M.props||[];
+  $('pmOut').innerHTML=H.length?`<div class="pmgrid">${H.map((h,i)=>`<div class="pmcard"><h3>${esc(h.nom)}</h3><div class="note">${esc(h.logique||'')}</div>${h._wait?'<p class="note">Claude prépare ce plan…</p>':h._err?'<p class="err">Échec : '+esc(h._err)+'</p>':`<ol>${(h.parties||[]).map(p=>`<li><b>${esc(p.titre)}</b>${p.volume?' <span class="note">('+esc(p.volume)+')</span>':''}<ol>${(p.sous_parties||[]).map(sp=>`<li>${esc(sp.titre)}</li>`).join('')}</ol></li>`).join('')}</ol>
+<details><summary class="note">Voir le détail pré-rempli</summary><div style="white-space:pre-wrap;font-size:13.5px;margin-top:6px">${esc(planToText(h))}</div></details>
+<div class="row" style="margin-top:auto"><button class="small main" data-pmpick="${i}">Retenir</button><button class="small" data-pmdoc="${i}">Word</button><button class="small" data-pmgd="${i}">Google Docs</button></div>`}</div>`).join('')}</div>`:'';
+  $('pmChoice').innerHTML=M.choix!=null?`<div class="methBox"><h3>Plan retenu${M.nom?' : '+esc(M.nom):''}</h3><p class="note" style="margin-top:0">Ajustez-le librement (une partie par ligne commençant par I., II.… ; une sous-partie par ligne commençant par 1., 2.…). Il est enregistré et visible par vos enseignants.</p><textarea id="pmText" class="auto" rows="14" style="font-size:14px">${esc(M.choix)}</textarea><div class="row" style="margin-top:8px"><button class="small main" id="pmDocC">Télécharger en Word</button><button class="small" id="pmGdC">Créer un Google Doc</button><button class="small" id="pmCopy">Copier</button><button class="link danger" id="pmDrop">Retirer</button><span class="status" id="stPmDoc"></span></div></div>`:'';
+  $('pmOut').querySelectorAll('[data-pmpick]').forEach(b=>b.onclick=()=>{const h=H[+b.dataset.pmpick];S.mplan.choix=planToText(h);S.mplan.nom=h.nom;S.mplan.at=new Date().toISOString();saveAll();logAct('planmem',{what:h.nom});renderPlanM();$('pmText').focus()});
+  $('pmOut').querySelectorAll('[data-pmdoc]').forEach(b=>b.onclick=()=>{const h=H[+b.dataset.pmdoc];exportPlanDocx(h.nom,planToText(h),b)});
+  $('pmOut').querySelectorAll('[data-pmgd]').forEach(b=>b.onclick=()=>{const h=H[+b.dataset.pmgd];exportPlanGdoc(h.nom,planToText(h),b)});
+  if($('pmText')){const ta=$('pmText');ta.style.height='auto';ta.style.height=(ta.scrollHeight+4)+'px';ta.oninput=()=>{S.mplan.choix=ta.value;saveAll()};
+    $('pmDocC').onclick=e=>exportPlanDocx(S.mplan.nom||'Plan retenu',S.mplan.choix,e.target);
+    $('pmGdC').onclick=e=>exportPlanGdoc(S.mplan.nom||'Plan retenu',S.mplan.choix,e.target);
+    $('pmCopy').onclick=e=>copyAndKeep(e.target,'planmem','Plan du mémoire'+($('title').value.trim()?' : '+$('title').value.trim():''),S.mplan.choix,'');
+    $('pmDrop').onclick=()=>{delete S.mplan.choix;delete S.mplan.nom;saveAll();renderPlanM()}}
+}
+$('btnPlanM').addEventListener('click',async()=>{const prob=$('prob').value.trim();if(!prob){$('stPlanM').textContent='Rédigez d\'abord votre problématique (onglet Sujet).';return}
+  if(!aiOn()){$('stPlanM').textContent='Cette fonction demande l\'assistant Claude.';return}
+  const refs=pmRefList();const meth=S.meth&&S.meth.choix||'';const cad=cadText();
+  const ctx=`Mémoire de Master 2 en sciences de l'information et de la communication, étudiant en alternance.
+Titre : ${$('title').value}
+Problématique : ${prob}
+${axesLine(true)}${S.plan?'\nPlan d\'état de l\'art déjà esquissé :\n'+S.plan.slice(0,2500):''}${meth?'\nDispositif méthodologique retenu :\n'+meth.slice(0,1500):''}${cad&&!meth?'\nCe que l\'étudiant avait envisagé (tableau de suivi) :\n'+cad:''}${$('pmConsignes').value.trim()?'\nConsignes : '+$('pmConsignes').value.trim():''}`;
+  const pA=`Tu aides un étudiant à construire le plan de son mémoire.\n${ctx}\n\nPropose exactement 3 hypothèses de plan réellement différentes dans leur logique (par exemple : plan en trois temps cadre théorique / terrain et méthode / analyse et préconisations ; plan thématique par axes ; plan guidé par les hypothèses de recherche), adaptées à cette problématique. Donne seulement le nom et la logique de chacune. Réponds en français.`;
+  $('btnPlanM').disabled=true;$('stPlanM').textContent='Claude choisit trois logiques de plan…';
+  try{const a=await llmJSON(pA,$('modelBig').value,800,'plan','planA');
+    S.mplan=S.mplan||{};S.mplan.props=(a.hypotheses||[]).slice(0,3).map(h=>({nom:h.nom,logique:h.logique,_wait:true}));S.mplan.refs=PMREFS;renderPlanM();
+    $('stPlanM').textContent='Claude détaille et pré-remplit chaque plan…';
+    await Promise.all(S.mplan.props.map(async h=>{
+      const pB=`Tu construis le plan détaillé d'un mémoire selon la logique : « ${h.nom} » - ${h.logique}\n${ctx}\n${refs?'\nRéférences de l\'étudiant (cite leurs identifiants r1, r2... dans « references » quand elles servent une sous-partie, sans en inventer) :\n'+refs:''}\n\nDonne 3 ou 4 parties (introduction et conclusion non comprises), chacune avec 2 ou 3 sous-parties pré-remplies : ce qu'il faut y mettre, les références de la liste à mobiliser, les données du terrain à utiliser. Indique un volume en pages par partie. Sois concis. Réponds en français.`;
+      try{const b=await llmJSON(pB,$('modelBig').value,2500,'plan','planB');Object.assign(h,b)}catch(e){h._err=e.message}
+      delete h._wait;renderPlanM()}));
+    $('stPlanM').textContent='';saveAll();logAct('planmem',{what:'hypothèses'});renderPlanM()}
+  catch(e){$('stPlanM').textContent='Échec : '+e.message}finally{$('btnPlanM').disabled=false}});
+
+/* export du plan : lignes « I. » = parties, « 1. » = sous-parties, le reste = texte */
+function planLines(txt){return String(txt||'').split('\n').map(l=>{const t=l.trim();if(!t)return null;let m;
+  if((m=t.match(/^([IVX]+)\.\s+(.*)$/)))return {lvl:1,text:m[1]+'. '+m[2]};if((m=t.match(/^(\d+)\.\s+(.*)$/)))return {lvl:2,text:m[1]+'. '+m[2]};return {lvl:0,text:t}}).filter(Boolean)}
+const studentName=()=>SANDBOX?((MEM&&MEM.workspace&&MEM.workspace.sandboxName)||SANDBOX):(ME.full_name||ME.email);
+function loadScript(src){return new Promise((ok,ko)=>{if(document.querySelector('script[src="'+src+'"]'))return ok();const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>ko(new Error('chargement impossible'));document.head.appendChild(s)})}
+async function exportPlanDocx(nom,txt,btn){const old=btn.textContent;btn.disabled=true;btn.textContent='Préparation…';
+  try{await loadScript('vendor/docx.umd.js');const D=window.docx;const P=(t,o)=>new D.Paragraph(Object.assign({children:[new D.TextRun(t)]},o||{}));
+    const kids=[new D.Paragraph({heading:D.HeadingLevel.TITLE,children:[new D.TextRun($('title').value||'Mémoire')]}),P(studentName()+' - Master 2, '+$('memYear').textContent),
+      new D.Paragraph({heading:D.HeadingLevel.HEADING_2,children:[new D.TextRun('Problématique')]}),P($('prob').value),
+      new D.Paragraph({heading:D.HeadingLevel.HEADING_2,children:[new D.TextRun('Plan proposé : '+nom)]}),P('Plan généré avec Memoire le '+new Date().toLocaleDateString('fr-FR')+' : à reprendre, compléter et rédiger.',{children:[new D.TextRun({text:'Plan généré avec Memoire le '+new Date().toLocaleDateString('fr-FR')+' : à reprendre, compléter et rédiger.',italics:true})]}),
+      new D.Paragraph({heading:D.HeadingLevel.HEADING_1,children:[new D.TextRun('Introduction')]}),P('[À rédiger]')];
+    for(const l of planLines(txt)){if(l.lvl===1)kids.push(new D.Paragraph({heading:D.HeadingLevel.HEADING_1,children:[new D.TextRun(l.text)]}));
+      else if(l.lvl===2){kids.push(new D.Paragraph({heading:D.HeadingLevel.HEADING_2,children:[new D.TextRun(l.text)]}))}
+      else kids.push(new D.Paragraph({children:[new D.TextRun({text:l.text,color:'666666'})]}))}
+    kids.push(new D.Paragraph({heading:D.HeadingLevel.HEADING_1,children:[new D.TextRun('Conclusion')]}),P('[À rédiger]'),new D.Paragraph({heading:D.HeadingLevel.HEADING_1,children:[new D.TextRun('Bibliographie')]}),P('[À compléter]'));
+    const doc=new D.Document({creator:'Memoire',title:$('title').value||'Mémoire',styles:{default:{document:{run:{font:'Calibri',size:24}}}},sections:[{children:kids}]});
+    const blob=await D.Packer.toBlob(doc);const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=('plan-memoire-'+nom).toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60)+'.docx';document.body.appendChild(a);a.click();a.remove();
+    logAct('planmem',{what:'export Word'});btn.textContent='Téléchargé ✓'}
+  catch(e){btn.textContent='Échec';alert('Export Word impossible : '+e.message)}
+  setTimeout(()=>{btn.textContent=old;btn.disabled=false},1800)}
+function planHtml(nom,txt){const L=planLines(txt).map(l=>l.lvl===1?'<h1>'+esc(l.text)+'</h1>':l.lvl===2?'<h2>'+esc(l.text)+'</h2>':'<p style="color:#666">'+esc(l.text)+'</p>').join('');
+  return `<html><body><p class="title" style="font-size:24pt"><b>${esc($('title').value||'Mémoire')}</b></p><p>${esc(studentName())} - Master 2, ${esc($('memYear').textContent)}</p><h2>Problématique</h2><p>${esc($('prob').value)}</p><h2>Plan proposé : ${esc(nom)}</h2><p><i>Plan généré avec Memoire le ${new Date().toLocaleDateString('fr-FR')} : à reprendre, compléter et rédiger.</i></p><h1>Introduction</h1><p>[À rédiger]</p>${L}<h1>Conclusion</h1><p>[À rédiger]</p><h1>Bibliographie</h1><p>[À compléter]</p></body></html>`}
+let GTOK=null;
+async function googleToken(){const cid=window.MEMOIRE_CONFIG&&window.MEMOIRE_CONFIG.googleClientId;if(!cid)throw new Error('la création de Google Docs n\'est pas encore activée par l\'administrateur ; utilisez l\'export Word');
+  if(GTOK&&GTOK.exp>Date.now())return GTOK.t;await loadScript('https://accounts.google.com/gsi/client');
+  return new Promise((ok,ko)=>{const c=google.accounts.oauth2.initTokenClient({client_id:cid,scope:'https://www.googleapis.com/auth/drive.file',hint:ME.email,callback:r=>{if(r.error)return ko(new Error(r.error_description||r.error));GTOK={t:r.access_token,exp:Date.now()+(r.expires_in-60)*1000};ok(r.access_token)},error_callback:e=>ko(new Error(e.message||e.type||'autorisation refusée'))});c.requestAccessToken()})}
+async function exportPlanGdoc(nom,txt,btn){const old=btn.textContent;btn.disabled=true;btn.textContent='Création…';
+  const w=window.open('','_blank');
+  try{const tok=await googleToken();const meta={name:'Plan du mémoire - '+nom+' - '+($('title').value||'').slice(0,60),mimeType:'application/vnd.google-apps.document'};
+    const bd='memoire'+Math.random().toString(36).slice(2);const body=`--${bd}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${bd}\r\nContent-Type: text/html; charset=UTF-8\r\n\r\n${planHtml(nom,txt)}\r\n--${bd}--`;
+    const r=await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink',{method:'POST',headers:{Authorization:'Bearer '+tok,'Content-Type':'multipart/related; boundary='+bd},body});
+    const j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||r.status);
+    if(w)w.location=j.webViewLink;else window.open(j.webViewLink,'_blank');logAct('planmem',{what:'Google Doc'});btn.textContent='Créé ✓'}
+  catch(e){if(w)w.close();btn.textContent='Échec';alert('Google Docs : '+e.message)}
+  setTimeout(()=>{btn.textContent=old;btn.disabled=false},1800)}
 
 /* ---------- méthode de recueil des données ---------- */
 const methOn=()=>!ME||role()!=='etudiant'||SET.methode_etudiants!==false;
@@ -1114,7 +1210,7 @@ let RF=null;
 const reformOn=()=>!ME||role()!=='etudiant'||SET.reformulation_etudiants!==false;
 const settingsOn=()=>!ME||role()!=='etudiant'||SET.reglages_claude_etudiants===true;
 function syncSettings(){$('settings').hidden=!settingsOn();$('btnCfg').hidden=!settingsOn()}
-const ENS={methode:'Dispositif méthodologique retenu',axes:'Axes de l\'état de l\'art et couverture par axe',jalons:'Jalons (validation)',versions:'Versions de la problématique',activite:'Activité récente',corpus:'Corpus détaillé',avis:'Avis de l\'IA dans le corpus',plan:'Esquisse de plan'};
+const ENS={planmem:'Plan du mémoire retenu',methode:'Dispositif méthodologique retenu',axes:'Axes de l\'état de l\'art et couverture par axe',jalons:'Jalons (validation)',versions:'Versions de la problématique',activite:'Activité récente',corpus:'Corpus détaillé',avis:'Avis de l\'IA dans le corpus',plan:'Esquisse de plan'};
 const asTeacher=()=>ME&&(role()==='enseignant'||(ME.role==='admin'&&(()=>{try{return !!sessionStorage.getItem('memViewAs')}catch(e){return false}})()));
 const tSee=k=>(k!=='axes'||fichesOn())&&(!asTeacher()||SET['ens_'+k]!==false);
 const justifReq=()=>SET.reformulation_justif_obligatoire===true;
@@ -1206,12 +1302,12 @@ async function loadAtelier(sbx){
   const ws=m.workspace||{};WSK.forEach(k=>{$(k).value=(ws[k]!=null&&ws[k]!=='')?ws[k]:(WSDEF[k]||'')});
   syncSandbox(ws.sandboxName||sbx);RF=null;renderRf();['st1','st2','stRf','stV'].forEach(k=>{if($(k))$(k).textContent=''});
   if(!$('mode').value)$('mode').value='claude';
-  S.kwFr=ws.kwFr||[];S.kwEn=ws.kwEn||[];S.angles=ws.angles||[];S.sugAuthors=ws.sugAuthors||[];S.axes=ws.axes||[];S.clips=ws.clips||[];S.meth=ws.meth||null;if(S.meth&&S.meth.params){const q=S.meth.params;$('mDuree').value=q.duree||'3 à 4 mois';$('mHeures').value=q.heures||'4 à 6 h';$('mTerrain').value=q.terrain||$('mTerrain').options[0].value;$('mContr').value=q.contr||''}else{$('mContr').value=''}S.plan=m.plan_draft||'';
+  S.kwFr=ws.kwFr||[];S.kwEn=ws.kwEn||[];S.angles=ws.angles||[];S.sugAuthors=ws.sugAuthors||[];S.axes=ws.axes||[];S.clips=ws.clips||[];S.meth=ws.meth||null;S.mplan=ws.mplan||null;$('pmConsignes').value=ws.pmConsignes||'';if(S.meth&&S.meth.params){const q=S.meth.params;$('mDuree').value=q.duree||'3 à 4 mois';$('mHeures').value=q.heures||'4 à 6 h';$('mTerrain').value=q.terrain||$('mTerrain').options[0].value;$('mContr').value=q.contr||''}else{$('mContr').value=''}S.plan=m.plan_draft||'';
   qEdited=!!(ws.qFr||ws.qEn);
   $('nameRow').hidden=!!ME.full_name||!!sbx||ME.role!=='etudiant';
   await loadRefs();
   renderKw();const hasKw=!!(S.kwFr.length||S.kwEn.length);$('s2body').classList.toggle('off',!hasKw);$('sAx').classList.toggle('off',!(hasKw||(S.axes||[]).length));$('s3').classList.toggle('off',!S.items.length);
-  $('histPanel').hidden=true;render();renderAxes();renderClips();renderMeth();loadCadrage();fillRfTarget();CURSEC='s1';applyView();syncSettings();['title','prob'].forEach(k=>growBig($(k)));syncMode();loadCost();loadHistory();setSaved('');
+  $('histPanel').hidden=true;render();renderAxes();renderClips();renderMeth();renderPlanM();loadCadrage();fillRfTarget();CURSEC='s1';applyView();syncSettings();['title','prob'].forEach(k=>growBig($(k)));syncMode();loadCost();loadHistory();setSaved('');
 }
 $('btnName').addEventListener('click',async()=>{const v=$('myName').value.trim();if(!v)return;const {error}=await sb.from('profiles').update({full_name:v}).eq('id',ME.id);if(!error){ME.full_name=v;$('nameRow').hidden=true;$('meName').textContent=v}});
 
@@ -1423,14 +1519,14 @@ let TABS=true;try{TABS=localStorage.getItem('memView')!=='scroll'}catch(e){}
 let CURSEC='s1';
 const secOk=id=>{const el=$(id);return el&&el.style.display!=='none'};
 function applyView(){document.body.classList.toggle('tabs',TABS);$('btnViewMode').textContent=TABS?'▤ Page continue':'▦ Une rubrique à la fois';
-  if(TABS){if(!secOk(CURSEC))CURSEC='s1';['s1','s2','sAx','s3','sMeth','s4','sClip'].forEach(id=>{const el=$(id);if(el)el.classList.toggle('tabHide',id!==CURSEC)});document.querySelectorAll('#secNav [data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===CURSEC))}
+  if(TABS){if(!secOk(CURSEC))CURSEC='s1';['s1','s2','sAx','s3','sMeth','sPlanM','s4','sClip'].forEach(id=>{const el=$(id);if(el)el.classList.toggle('tabHide',id!==CURSEC)});document.querySelectorAll('#secNav [data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===CURSEC))}
   else{document.querySelectorAll('#vAtelier section.step.tabHide').forEach(el=>el.classList.remove('tabHide'));secSpy()}}
 function goSec(id,anchor){if(TABS){CURSEC=id;applyView();const nav=$('secNav');const y=nav.getBoundingClientRect().top+scrollY-70;if(scrollY>y)scrollTo({top:y});if(anchor)setTimeout(()=>anchor.scrollIntoView({block:'start'}),30)}
   else (anchor||$(id)).scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
 $('btnViewMode').onclick=()=>{TABS=!TABS;try{localStorage.setItem('memView',TABS?'tabs':'scroll')}catch(e){}applyView()};
 document.querySelectorAll('#secNav [data-go]').forEach(bt=>bt.addEventListener('click',()=>goSec(bt.dataset.go)));
 if(false)document.querySelectorAll('#secNav [data-go]').forEach(bt=>bt.addEventListener('click',()=>{const t=$(bt.dataset.go);if(t)t.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})}));
-function secSpy(){if($('vAtelier').hidden||TABS)return;let cur='s1';for(const id of ['s1','s2','sAx','s3','sMeth','s4','sClip']){const el=$(id);if(el&&!el.classList.contains('off')&&el.getBoundingClientRect().top<170)cur=id}
+function secSpy(){if($('vAtelier').hidden||TABS)return;let cur='s1';for(const id of ['s1','s2','sAx','s3','sMeth','sPlanM','s4','sClip']){const el=$(id);if(el&&!el.classList.contains('off')&&el.getBoundingClientRect().top<170)cur=id}
   document.querySelectorAll('#secNav button').forEach(b=>b.classList.toggle('on',b.dataset.go===cur))}
 window.addEventListener('scroll',()=>requestAnimationFrame(secSpy),{passive:true});
 
@@ -1505,7 +1601,7 @@ async function viewFollow(mid){
   const ACT={search:'Recherche de sources',evaluation:'Tri par l\'IA',plan:'Plan proposé',version:'Nouvelle version de la problématique',comment:'Commentaire',status:'Statut de lecture modifié',axes:'Fiches d\'axes',cleanup:'Nettoyage du corpus'};
   el.innerHTML=`<p><a href="#etudiants">← Retour à la liste</a></p>
 <h1>${esc(who(names[m.student_id]))} <span class="yr">${m.year}-${m.year+1}</span></h1>
-<div class="box"><h3>${esc(m.title||'(sans titre)')}</h3><p>${esc(m.problematique||'Problématique non renseignée.')}</p>${chips?'<div class="chips">'+chips+'</div>':''}</div>${cadHtml}${tSee('methode')&&ws.meth&&ws.meth.choix?`<div class="box" style="margin-top:12px"><b>Dispositif méthodologique retenu</b>${ws.meth.at?' <span class="note">('+esc(fmtD(ws.meth.at))+')</span>':''}<div style="white-space:pre-wrap;margin-top:6px">${esc(ws.meth.choix)}</div></div>`:''}
+<div class="box"><h3>${esc(m.title||'(sans titre)')}</h3><p>${esc(m.problematique||'Problématique non renseignée.')}</p>${chips?'<div class="chips">'+chips+'</div>':''}</div>${cadHtml}${tSee('planmem')&&ws.mplan&&ws.mplan.choix?`<div class="box" style="margin-top:12px"><b>Plan du mémoire retenu${ws.mplan.nom?' : '+esc(ws.mplan.nom):''}</b>${ws.mplan.at?' <span class="note">('+esc(fmtD(ws.mplan.at))+')</span>':''}<div style="white-space:pre-wrap;margin-top:6px;font-size:14px">${esc(ws.mplan.choix)}</div></div>`:''}${tSee('methode')&&ws.meth&&ws.meth.choix?`<div class="box" style="margin-top:12px"><b>Dispositif méthodologique retenu</b>${ws.meth.at?' <span class="note">('+esc(fmtD(ws.meth.at))+')</span>':''}<div style="white-space:pre-wrap;margin-top:6px">${esc(ws.meth.choix)}</div></div>`:''}
 ${tSee('axes')&&(ws.axes||[]).length?`<h2 style="margin-top:24px">Axes de l'état de l'art</h2>`+ws.axes.map(a=>{const R=(rs||[]).filter(r=>(r.axis_ids||[]).includes(a.id));const lu=R.filter(r=>r.student_status==='lu'||r.student_status==='retenu').length,ret=R.filter(r=>r.student_status==='retenu').length;const ok=(a.reperes||[]).filter(x=>x.found===true).length;return `<div class="axis"><h3>${esc(a.titre||'(sans titre)')}</h3>${a.question?`<p>${esc(a.question)}</p>`:''}<div class="cov"><span><b>${R.length}</b>trouvées</span><span><b>${lu}</b>lues</span><span class="${ret<3?'weak':''}"><b>${ret}</b>retenues</span><span><b>${ok}</b>repères vérifiés sur ${(a.reperes||[]).length}</span></div>${a.angle_mort?`<p class="note">Angle mort signalé : ${esc(a.angle_mort)}</p>`:''}</div>`}).join(''):''}
 ${tSee('jalons')?`<h2 style="margin-top:24px">Jalons</h2><div>${Object.entries(MILES).map(([k,l])=>`<label class="mile ${done[k]?'ok':''}"><input type="checkbox" data-mile="${k}"${done[k]?' checked':''}> ${l}${done[k]?' <span class="note">('+esc(who(names[done[k].validated_by]))+', '+esc(fmtD(done[k].validated_at))+')</span>':''}</label>`).join('')}</div>`:''}
 <div class="grid2" style="margin-top:24px">
@@ -1561,6 +1657,7 @@ async function viewAdmin(){
 <p class="note" style="margin-top:0">Désactivé : la partie « Axes de l'état de l'art » (axes, fiches, classement du corpus par axe) est masquée pour tout le monde, étudiants, enseignants et administrateur, y compris dans les pages de suivi et les essais. Les axes déjà créés sont conservés et réapparaissent si vous réactivez l'option.</p>
 <label class="check"><input type="checkbox" id="setReform"${SET.reformulation_etudiants!==false?' checked':''}> Aide à la reformulation de la problématique, accessible aux étudiants</label>
 <label class="check"><input type="checkbox" id="setJustif"${SET.reformulation_justif_obligatoire===true?' checked':''}> Phrase de justification obligatoire quand un étudiant adopte une reformulation</label>
+<label class="check"><input type="checkbox" id="setPlanM"${SET.planmem_etudiants!==false?' checked':''}> Onglet « Plan du mémoire » (hypothèses de plan, export Word ou Google Docs), accessible aux étudiants</label>
 <label class="check"><input type="checkbox" id="setMeth"${SET.methode_etudiants!==false?' checked':''}> Onglet « Méthode » (dispositifs de recueil des données), accessible aux étudiants</label>
 <label class="check"><input type="checkbox" id="setReglages"${SET.reglages_claude_etudiants===true?' checked':''}> Réglages de l'assistant Claude (mode, modèles) visibles par les étudiants</label>
 <p class="note" style="margin-top:0">Réglages masqués : les étudiants utilisent les réglages par défaut (Sonnet pour les mots-clés et le plan, Haiku pour le tri). La justification, facultative ou obligatoire, est visible par les enseignants dans l'historique des versions.</p>
@@ -1585,6 +1682,7 @@ ${(ps||[]).map(p=>`<tr><td><b>${esc(p.full_name||'-')}</b><div class="note">${es
   renderFbAdmin();
   el.querySelectorAll('[data-ens]').forEach(cb=>{const k='ens_'+cb.dataset.ens;cb.id='set_'+k;setBox(cb.id,k,'Réglage enregistré : visible par les enseignants.','Réglage enregistré : masqué pour les enseignants.')});
   $('btnContact').onclick=async()=>{const v=$('setContact').value.trim();const {error}=await sb.from('app_settings').upsert({key:'contact_admin',value:v,updated_at:new Date().toISOString()});if(error){st(error.message);return}SET.contact_admin=v;st('Adresse de contact enregistrée.')};
+  setBox('setPlanM','planmem_etudiants','Onglet Plan du mémoire activé pour les étudiants.','Onglet Plan du mémoire masqué pour les étudiants.');
   setBox('setMeth','methode_etudiants','Onglet Méthode activé pour les étudiants.','Onglet Méthode masqué pour les étudiants.');
   setBox('setReglages','reglages_claude_etudiants','Réglages Claude visibles par les étudiants.','Réglages Claude masqués pour les étudiants.');
   setBox('setReform','reformulation_etudiants','Reformulation activée pour les étudiants.','Reformulation masquée pour les étudiants.');
