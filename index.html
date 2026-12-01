@@ -354,7 +354,7 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 </div>
 <label for="mContr">Contraintes ou précisions (accès, confidentialité, personnes joignables…)</label>
 <textarea id="mContr" rows="2" placeholder="Ex. : accès facile aux équipes marketing, pas d'accès direct aux clients."></textarea>
-<div class="row" style="margin-top:14px"><button class="main" id="btnMeth">Proposer des dispositifs</button><span class="status" id="stMeth"></span></div>
+<div class="row" style="margin-top:14px"><button class="main" id="btnMeth">Proposer des méthodes de recueil</button><span class="status" id="stMeth"></span></div>
 <div id="methOut"></div>
 <div id="methChoice"></div>
 </section>
@@ -1221,11 +1221,11 @@ Problématique : ${prob}
 ${impLine()}${cad?'\nCe que l\'étudiant avait envisagé (tableau de suivi) :\n'+cad:''}${DEMCTX()}`;
   const regles=(design?`Démarche de design : chaque dispositif doit couvrir les trois phases, diagnostic de la situation (entretiens, observation ou documents), conception du prototype (éventuellement avec des ateliers de co-conception avec les usagers) et évaluation auprès de 4 à 8 bénéficiaires (tests d'usage, entretiens après usage, observation, journal d'usage, critères d'évaluation définis à l'avance). Les trois dispositifs diffèrent par la manière d'outiller ces phases et par le type de prototype (numérique ou non, maquette basse fidélité ou version utilisable). Signale le biais d'un concepteur qui évalue son propre prototype et la manière de le limiter. `:'')+`Règles : 4 à 8 entretiens principaux (bas de la fourchette si une autre source complète) ; 1 ou 2 entretiens d'expert quand c'est pertinent (phase exploratoire, discours souvent normatif, à analyser à part) ; tirer parti de l'accès de l'alternant à son entreprise en signalant le biais de l'insider ; compter 4 à 6 h de transcription et d'analyse par heure d'entretien ; RGPD et consentement. Sois concis : respecte les longueurs maximales indiquées. Réponds en français.`;
   const pA=`Tu aides à choisir un dispositif de recueil de données pour un mémoire.\n${ctx}\n\nPropose exactement 3 dispositifs réellement différents, rattachés à cette problématique et à ce terrain (nom et principe seulement)${design?', chacun décrivant une démarche complète diagnostic, prototype et évaluation':''}. Si l'étudiant avait envisagé une méthode, discute sa faisabilité dans « critique », franchement et de façon constructive. Propose enfin un croisement de deux sources : un dispositif principal et une source secondaire peu coûteuse.\n${regles}`;
-  $('btnMeth').disabled=true;$('stMeth').textContent='Claude choisit trois dispositifs…';
+  $('btnMeth').disabled=true;$('stMeth').textContent='Claude choisit trois méthodes de recueil…';
   try{const a=await llmJSON(pA,$('modelBig').value,1500,'plan','methA');
     S.meth=S.meth||{};S.meth.props={critique:a.critique||'',dispositifs:(a.dispositifs||[]).slice(0,3).map(d=>({nom:d.nom,principe:d.principe,_wait:true})),triangulation:a.triangulation||null};
     S.meth.demarche=dem();S.meth.params={duree:$('mDuree').value,heures:$('mHeures').value,terrain:$('mTerrain').value,contr:$('mContr').value};renderMeth();
-    $('stMeth').textContent='Claude détaille chaque dispositif…';
+    $('stMeth').textContent='Claude détaille chaque méthode…';
     const others=S.meth.props.dispositifs.map(d=>d.nom);
     await Promise.all(S.meth.props.dispositifs.map(async(d,i)=>{
       const pB=`Tu détailles un dispositif de recueil de données pour un mémoire.\n${ctx}\n\nDispositif à détailler : « ${d.nom} » - ${d.principe}\n(Les autres dispositifs proposés sont : ${others.filter((_,k)=>k!==i).join(' ; ')}.)\nDonne, pour ce dispositif seulement : ce qu'il éclaire dans la problématique, le recueil (volume et profils), les éventuels entretiens d'expert, le temps estimé, l'accès, les limites et risques, la méthode d'analyse.\n${regles}`;
