@@ -141,6 +141,14 @@ table.t{width:100%;border-collapse:collapse;font-size:15px;margin-top:12px}.t th
 @media(max-width:600px){.step{padding-left:30px;margin-left:12px}.num{left:-15px;width:28px;height:28px;font-size:13px}.grid2{grid-template-columns:minmax(0,1fr)}.card .head{grid-template-columns:minmax(0,1fr)}.stamp{justify-self:start}}
 @media(prefers-reduced-motion:reduce){.bar i{transition:none}}
 .previewBar[hidden]{display:none}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+#sMeth{--zone:light-dark(#eff7f8,#172628)!important;--zb:light-dark(#c3e0e4,#2a4549)!important}
+table.cmp{width:100%;border-collapse:separate;border-spacing:0;font-size:14.5px;margin-top:14px;background:var(--bg);border:1.5px solid var(--line);border-radius:10px;overflow:hidden}
+table.cmp th,table.cmp td{vertical-align:top;text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
+table.cmp thead th{background:var(--paper);font-size:15px}table.cmp tbody th{width:150px;color:var(--mute);font-weight:600;font-size:13px}
+table.cmp tr:last-child td,table.cmp tr:last-child th{border-bottom:0}
+.methBox{background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:12px 14px;margin-top:14px;font-size:15px}
+.methBox h3{margin:0 0 6px;font-size:16px}
 .budgetBar{background:light-dark(#fdecea,#3a1d1b);border:2px solid light-dark(#e08a80,#7a3a33);border-radius:12px;padding:12px 16px;margin:14px 0;font-size:15px}.budgetBar[hidden]{display:none}.budgetBar.warn{background:light-dark(#fff6e0,#2e2615);border-color:light-dark(#e6c26a,#6b5526)}
 .sbxBar{background:light-dark(#fff1e6,#2e2218);border:2px solid light-dark(#e9a46a,#7a5333);border-radius:12px;padding:12px 16px;margin:0 0 18px}.sbxBar[hidden]{display:none}
 /* zones de couleur */
@@ -217,7 +225,7 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <div class="box" id="costPanel" hidden></div>
 <div class="budgetBar" id="budgetBar" hidden></div>
 <div class="box" id="envWarn" hidden style="border:2px solid var(--red);margin-top:20px"></div>
-<nav class="secnav" id="secNav" aria-label="Rubriques"><button class="viewmode" id="btnViewMode" title="Changer d'affichage : une rubrique à la fois ou page continue">▤ Page continue</button><button data-go="s1">Sujet</button><button data-go="s2">Mots-clés</button><button data-go="sAx">Axes</button><button data-go="s3">Tri des références</button><button data-go="s4">Suivi et échanges</button><button data-go="sClip">Presse-papiers <span id="clipN" class="note"></span></button></nav>
+<nav class="secnav" id="secNav" aria-label="Rubriques"><button class="viewmode" id="btnViewMode" title="Changer d'affichage : une rubrique à la fois ou page continue">▤ Page continue</button><button data-go="s1">Sujet</button><button data-go="s2">Mots-clés</button><button data-go="sAx">Axes</button><button data-go="s3">Tri des références</button><button data-go="sMeth">Méthode</button><button data-go="s4">Suivi et échanges</button><button data-go="sClip">Presse-papiers <span id="clipN" class="note"></span></button></nav>
 <section class="step" id="s1">
 <div class="num">1</div>
 <h2>Votre sujet</h2>
@@ -314,6 +322,23 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <div class="cards" id="cards"></div>
 </section>
 
+<section class="step" id="sMeth">
+<div class="num">5</div>
+<h2>Méthode de recueil des données</h2>
+<p class="lead">Claude compare trois dispositifs de recueil adaptés à votre problématique et à votre situation d'alternant, avec une estimation du temps nécessaire. Ce sont des ordres de grandeur : à discuter avec votre enseignant.</p>
+<div id="methCad"></div>
+<div class="grid3">
+<div><label for="mDuree">Temps disponible pour le terrain</label><select id="mDuree"><option>2 à 3 mois</option><option selected>3 à 4 mois</option><option>5 à 6 mois</option></select></div>
+<div><label for="mHeures">Heures par semaine</label><select id="mHeures"><option>2 à 3 h</option><option selected>4 à 6 h</option><option>7 h et plus</option></select></div>
+<div><label for="mTerrain">Terrain principal</label><select id="mTerrain"><option>Mon entreprise d'accueil</option><option>Un terrain externe</option><option>Des contenus en ligne ou des documents</option><option>Plusieurs terrains</option></select></div>
+</div>
+<label for="mContr">Contraintes ou précisions (accès, confidentialité, personnes joignables…)</label>
+<textarea id="mContr" rows="2" placeholder="Ex. : accès facile aux équipes marketing, pas d'accès direct aux clients."></textarea>
+<div class="row" style="margin-top:14px"><button class="main" id="btnMeth">Proposer des dispositifs</button><span class="status" id="stMeth"></span></div>
+<div id="methOut"></div>
+<div id="methChoice"></div>
+</section>
+
 <section class="step" id="s4">
 <div class="num">5</div>
 <h2>Suivi et échanges</h2>
@@ -356,7 +381,7 @@ function setSaved(t){$('saveState').textContent=t}
 function saveAll(){if(!MEM)return;clearTimeout(saveT);setSaved('Enregistrement…');saveT=setTimeout(flush,700)}
 async function flush(){
   clearTimeout(saveT);if(!MEM)return;const ws={};WSK.forEach(k=>ws[k]=$(k).value);if(MEM.workspace&&MEM.workspace.sandboxName)ws.sandboxName=MEM.workspace.sandboxName;
-  Object.assign(ws,{clips:S.clips||[],kwFr:S.kwFr,kwEn:S.kwEn,angles:S.angles,sugAuthors:S.sugAuthors||[],axes:(S.axes||[]).map(({_busy,_err,...a})=>a)});
+  Object.assign(ws,{meth:S.meth||null,clips:S.clips||[],kwFr:S.kwFr,kwEn:S.kwEn,angles:S.angles,sugAuthors:S.sugAuthors||[],axes:(S.axes||[]).map(({_busy,_err,...a})=>a)});
   const {error}=await sb.from('memoires').update({title:$('title').value,problematique:$('prob').value,workspace:ws,plan_draft:S.plan||''}).eq('id',MEM.id);
   setSaved(error?'Erreur d\'enregistrement : '+error.message:'Enregistré');
 }
@@ -422,6 +447,9 @@ const SCHEMAS={
     angles:ARR(STR())}),
   ev:OBJ({evaluations:ARR(OBJ({id:STR('identifiant r1, r2…'),verdict:{type:'string',enum:['lire','survoler','ecarter']},score:{type:'integer'},resume:STR(),apport:STR(),axe:STR('axe de l\'état de l\'art, ou chaîne vide')}))}),
   terms:OBJ({terms:ARR(STR())}),
+  meth:OBJ({critique:STR('discussion en 2 ou 3 phrases de la faisabilité de la méthode envisagée par l\'étudiant, ou chaîne vide si rien n\'est indiqué'),
+    dispositifs:ARR(OBJ({nom:STR('nom court du dispositif'),principe:STR('le dispositif en une ou deux phrases'),repond_a:STR('ce que ce dispositif permet de répondre dans la problématique'),recueil:STR('volume réaliste et déroulé : nombre et profils des enquêtés, documents ou contenus, période'),experts:STR('1 ou 2 entretiens d\'expert : profil à viser, moment, traitement ; ou chaîne vide si non pertinent'),temps:STR('ordre de grandeur en heures, détaillé : recueil, transcription ou préparation, analyse'),acces:STR('conditions d\'accès au terrain'),risques:STR('limites et risques : biais, confidentialité, RGPD'),analyse:STR('méthode d\'analyse associée')})),
+    triangulation:OBJ({principal:STR('dispositif principal'),secondaire:STR('source secondaire peu coûteuse'),justification:STR('pourquoi cette combinaison convient à un M2 en alternance'),temps:STR('ordre de grandeur total en heures')})}),
   reform:OBJ({variantes:ARR(OBJ({problematique:STR('problématique reformulée, une ou deux phrases'),change:STR('ce qui change par rapport à la version actuelle, en une phrase'),implications:STR('ce que cela implique pour le terrain, le corpus ou la méthode, en une phrase')}))})
 };
 async function llmJSON(prompt,model,max,task,schemaName){
@@ -954,7 +982,7 @@ async function copyText(btn,plain,html){const old=btn.textContent;
 
 const mdPlain=t=>String(t||'').replace(/^#{1,6}\s*/gm,'').replace(/^\s*[-*]\s+/gm,'• ').replace(/\*\*(.+?)\*\*/g,'$1');
 /* ---------- presse-papiers de l'étudiant ---------- */
-const CLIPKIND={reformulation:'Reformulation de la problématique',problematique:'Problématique',plan:'Plan d\'état de l\'art'};
+const CLIPKIND={methode:'Méthode de recueil',reformulation:'Reformulation de la problématique',problematique:'Problématique',plan:'Plan d\'état de l\'art'};
 const nowD=()=>new Date().toLocaleString('fr-FR',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
 function addClip(kind,title,text,detail){S.clips=S.clips||[];
   const dup=S.clips.find(c=>c.text===text);if(dup){S.clips=[dup,...S.clips.filter(c=>c!==dup)];renderClips();saveAll();return dup}
@@ -973,13 +1001,59 @@ $('btnClipAll').onclick=e=>{const L=S.clips||[];copyText(e.target,L.map(clipPlai
 function copyAndKeep(btn,kind,title,text,detail){const c=addClip(kind,title,text,detail);copyText(btn,clipPlain(c),clipHtml(c));$('stClip').textContent='';
   const n=btn.parentNode.querySelector('.kept');if(!n)btn.insertAdjacentHTML('afterend','<span class="note kept">rangé dans le <a href="#" onclick="goSec(\'sClip\');return false">presse-papiers</a></span>')}
 
+/* ---------- méthode de recueil des données ---------- */
+const methOn=()=>!ME||role()!=='etudiant'||SET.methode_etudiants!==false;
+const CADL={concepts:'Concepts et auteurs clés',terrain:'Terrain',donnees:'Données et mode de collecte',methode:'Méthode d\'analyse'};
+async function loadCadrage(){S.cadrage=null;
+  try{if(SANDBOX){const {data:ri}=await sb.rpc('roster_info');const r=(ri||[]).find(x=>x.email===SANDBOX);S.cadrage=r&&r.cadrage||null}
+    else{const {data}=await sb.rpc('my_roster_start');const r=(data||[])[0];S.cadrage=r&&r.cadrage||null}}catch(e){}
+  renderMeth()}
+const cadText=()=>{const c=S.cadrage;if(!c)return '';return Object.entries(CADL).filter(([k])=>c[k]).map(([k,l])=>l+' : '+c[k]).join('\n')};
+const METROWS=[['principe','Principe'],['repond_a','Ce qu\'il éclaire'],['recueil','Recueil'],['experts','Entretiens d\'expert'],['temps','Temps estimé'],['acces','Accès'],['risques','Limites et risques'],['analyse','Analyse']];
+function renderMeth(){
+  const sec=$('sMeth');if(!sec)return;const on=methOn();sec.style.display=on?'':'none';const nb=document.querySelector('#secNav [data-go=sMeth]');if(nb)nb.style.display=on?'':'none';
+  const c=S.cadrage;$('methCad').innerHTML=c&&Object.keys(CADL).some(k=>c[k])?`<details class="methBox"><summary><b>Ce que vous aviez indiqué dans le tableau de suivi</b></summary>${Object.entries(CADL).map(([k,l])=>c[k]?'<p><b>'+l+' :</b> '+esc(c[k]).replace(/\n/g,'<br>')+'</p>':'').join('')}</details>`:'';
+  const M=S.meth||{};const P=M.props;
+  $('methOut').innerHTML=P?`${P.critique?'<div class="methBox"><h3>Votre méthode envisagée</h3>'+esc(P.critique)+'</div>':''}
+<div class="scroll"><table class="cmp"><thead><tr><th></th>${P.dispositifs.map((d,i)=>`<th>${esc(d.nom)}<div style="margin-top:6px"><button class="small" data-mpick="${i}">Retenir</button></div></th>`).join('')}</tr></thead>
+<tbody>${METROWS.map(([k,l])=>`<tr><th>${l}</th>${P.dispositifs.map(d=>`<td>${d[k]?esc(d[k]):'<span class="note">-</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+${P.triangulation&&P.triangulation.principal?`<div class="methBox"><h3>Variante : triangulation légère</h3><p><b>Principal :</b> ${esc(P.triangulation.principal)}<br><b>Complément :</b> ${esc(P.triangulation.secondaire)}<br><b>Pourquoi :</b> ${esc(P.triangulation.justification)}<br><b>Temps estimé :</b> ${esc(P.triangulation.temps)}</p><button class="small" data-mpick="tri">Retenir cette variante</button></div>`:''}
+<p class="note">Rappel : 4 à 8 entretiens principaux suffisent pour un M2 en alternance (bas de la fourchette si une autre source complète). Les entretiens d'expert aident à explorer et à construire la grille, mais leur discours est souvent normatif : analysez-les à part. Pour transcrire et analyser entretiens et documents, vous pouvez utiliser <a href="https://corpus.ricod.net" target="_blank" rel="noopener">Corpus</a>.</p>`:'';
+  $('methChoice').innerHTML=M.choix!=null?`<div class="methBox"><h3>Dispositif retenu</h3><p class="note" style="margin-top:0">Ajustez-le librement ; il est enregistré dans votre mémoire et visible par vos enseignants.</p><textarea id="mChoix" class="auto" rows="6">${esc(M.choix)}</textarea><div class="row" style="margin-top:8px"><button class="small" id="mCopy">Copier</button><button class="link danger" id="mDrop">Retirer</button></div></div>`:'';
+  $('methOut').querySelectorAll('[data-mpick]').forEach(b=>b.onclick=()=>{const k=b.dataset.mpick;let t;
+    if(k==='tri'){const T=P.triangulation;t='Triangulation légère\nPrincipal : '+T.principal+'\nComplément : '+T.secondaire+'\nPourquoi : '+T.justification+'\nTemps estimé : '+T.temps}
+    else{const d=P.dispositifs[+k];t=d.nom+'\n'+METROWS.filter(([kk])=>d[kk]).map(([kk,l])=>l+' : '+d[kk]).join('\n')}
+    S.meth.choix=t;S.meth.at=new Date().toISOString();saveAll();logAct('methode',{});renderMeth();$('mChoix').focus()});
+  if($('mChoix')){const ta=$('mChoix');ta.style.height='auto';ta.style.height=(ta.scrollHeight+4)+'px';ta.oninput=()=>{S.meth.choix=ta.value;saveAll()};
+    $('mCopy').onclick=e=>copyAndKeep(e.target,'methode','Dispositif méthodologique'+($('title').value.trim()?' : '+$('title').value.trim():''),S.meth.choix,'');
+    $('mDrop').onclick=()=>{delete S.meth.choix;saveAll();renderMeth()}}
+}
+$('btnMeth').addEventListener('click',async()=>{const prob=$('prob').value.trim();if(!prob){$('stMeth').textContent='Rédigez d\'abord votre problématique (onglet Sujet).';return}
+  if(!aiOn()){$('stMeth').textContent='Cette fonction demande l\'assistant Claude.';return}
+  const cad=cadText();
+  const p=`Tu aides un étudiant de Master 2 en sciences de l'information et de la communication, en alternance, à choisir un dispositif de recueil de données pour son mémoire. Il dispose de peu de temps : ${$('mDuree').value} de terrain, ${$('mHeures').value} par semaine. Terrain principal : ${$('mTerrain').value}.${$('mContr').value.trim()?' Contraintes : '+$('mContr').value.trim()+'.':''}
+Titre : ${$('title').value}
+Problématique : ${prob}
+${impLine()}${cad?'\nCe que l\'étudiant avait envisagé (tableau de suivi) :\n'+cad:''}
+
+Propose exactement 3 dispositifs réellement différents, chacun rattaché précisément à cette problématique et à ce terrain, pas un catalogue générique. Règles :
+- Si le dispositif repose sur des entretiens, prévois 4 à 8 entretiens principaux (bas de la fourchette si une autre source complète, haut si l'entretien est la source principale), avec les profils à viser.
+- Quand c'est pertinent, ajoute 1 ou 2 entretiens d'expert (consultant, responsable professionnel, chercheur du domaine) : profil, moment (de préférence exploratoire, pour affiner la problématique et la grille), et rappelle que leur discours est souvent normatif et s'analyse à part.
+- Tire parti de l'accès de l'alternant à son entreprise quand c'est le cas (observation participante, documents internes, traces), en signalant le biais de l'insider et la confidentialité.
+- Donne le temps en ordre de grandeur réaliste, en heures, en comptant qu'une heure d'entretien demande 4 à 6 heures de transcription et d'analyse.
+- Mentionne le RGPD et le consentement quand des personnes sont enquêtées.
+Si l'étudiant avait envisagé une méthode, discute sa faisabilité dans « critique » (2 ou 3 phrases, franches et constructives). Propose enfin une triangulation légère : un dispositif principal et une source secondaire peu coûteuse. Réponds en français.`;
+  $('btnMeth').disabled=true;$('stMeth').textContent='Claude compare trois dispositifs…';
+  try{const d=await llmJSON(p,$('modelBig').value,4000,'plan','meth');S.meth=S.meth||{};S.meth.props={critique:d.critique||'',dispositifs:(d.dispositifs||[]).slice(0,3),triangulation:d.triangulation||null};S.meth.params={duree:$('mDuree').value,heures:$('mHeures').value,terrain:$('mTerrain').value,contr:$('mContr').value};$('stMeth').textContent='';saveAll();logAct('methode',{});renderMeth()}
+  catch(e){$('stMeth').textContent='Échec : '+e.message}finally{$('btnMeth').disabled=false}});
+
 /* ---------- reformulation de la problématique ---------- */
 const RFDIR={general:'Plus générale',specifique:'Plus spécifique',orienter:'Orientée'};
 let RF=null;
 const reformOn=()=>!ME||role()!=='etudiant'||SET.reformulation_etudiants!==false;
 const settingsOn=()=>!ME||role()!=='etudiant'||SET.reglages_claude_etudiants===true;
 function syncSettings(){$('settings').hidden=!settingsOn();$('btnCfg').hidden=!settingsOn()}
-const ENS={axes:'Axes de l\'état de l\'art et couverture par axe',jalons:'Jalons (validation)',versions:'Versions de la problématique',activite:'Activité récente',corpus:'Corpus détaillé',avis:'Avis de l\'IA dans le corpus',plan:'Esquisse de plan'};
+const ENS={methode:'Dispositif méthodologique retenu',axes:'Axes de l\'état de l\'art et couverture par axe',jalons:'Jalons (validation)',versions:'Versions de la problématique',activite:'Activité récente',corpus:'Corpus détaillé',avis:'Avis de l\'IA dans le corpus',plan:'Esquisse de plan'};
 const asTeacher=()=>ME&&(role()==='enseignant'||(ME.role==='admin'&&(()=>{try{return !!sessionStorage.getItem('memViewAs')}catch(e){return false}})()));
 const tSee=k=>(k!=='axes'||fichesOn())&&(!asTeacher()||SET['ens_'+k]!==false);
 const justifReq=()=>SET.reformulation_justif_obligatoire===true;
@@ -1071,12 +1145,12 @@ async function loadAtelier(sbx){
   const ws=m.workspace||{};WSK.forEach(k=>{$(k).value=(ws[k]!=null&&ws[k]!=='')?ws[k]:(WSDEF[k]||'')});
   syncSandbox(ws.sandboxName||sbx);RF=null;renderRf();['st1','st2','stRf','stV'].forEach(k=>{if($(k))$(k).textContent=''});
   if(!$('mode').value)$('mode').value='claude';
-  S.kwFr=ws.kwFr||[];S.kwEn=ws.kwEn||[];S.angles=ws.angles||[];S.sugAuthors=ws.sugAuthors||[];S.axes=ws.axes||[];S.clips=ws.clips||[];S.plan=m.plan_draft||'';
+  S.kwFr=ws.kwFr||[];S.kwEn=ws.kwEn||[];S.angles=ws.angles||[];S.sugAuthors=ws.sugAuthors||[];S.axes=ws.axes||[];S.clips=ws.clips||[];S.meth=ws.meth||null;if(S.meth&&S.meth.params){const q=S.meth.params;$('mDuree').value=q.duree||'3 à 4 mois';$('mHeures').value=q.heures||'4 à 6 h';$('mTerrain').value=q.terrain||$('mTerrain').options[0].value;$('mContr').value=q.contr||''}else{$('mContr').value=''}S.plan=m.plan_draft||'';
   qEdited=!!(ws.qFr||ws.qEn);
   $('nameRow').hidden=!!ME.full_name||!!sbx||ME.role!=='etudiant';
   await loadRefs();
   renderKw();const hasKw=!!(S.kwFr.length||S.kwEn.length);$('s2body').classList.toggle('off',!hasKw);$('sAx').classList.toggle('off',!(hasKw||(S.axes||[]).length));$('s3').classList.toggle('off',!S.items.length);
-  render();renderAxes();renderClips();fillRfTarget();CURSEC='s1';applyView();syncSettings();['title','prob'].forEach(k=>growBig($(k)));syncMode();loadCost();loadHistory();setSaved('');
+  render();renderAxes();renderClips();renderMeth();loadCadrage();fillRfTarget();CURSEC='s1';applyView();syncSettings();['title','prob'].forEach(k=>growBig($(k)));syncMode();loadCost();loadHistory();setSaved('');
 }
 $('btnName').addEventListener('click',async()=>{const v=$('myName').value.trim();if(!v)return;const {error}=await sb.from('profiles').update({full_name:v}).eq('id',ME.id);if(!error){ME.full_name=v;$('nameRow').hidden=true;$('meName').textContent=v}});
 
@@ -1288,14 +1362,14 @@ let TABS=true;try{TABS=localStorage.getItem('memView')!=='scroll'}catch(e){}
 let CURSEC='s1';
 const secOk=id=>{const el=$(id);return el&&el.style.display!=='none'};
 function applyView(){document.body.classList.toggle('tabs',TABS);$('btnViewMode').textContent=TABS?'▤ Page continue':'▦ Une rubrique à la fois';
-  if(TABS){if(!secOk(CURSEC))CURSEC='s1';['s1','s2','sAx','s3','s4','sClip'].forEach(id=>{const el=$(id);if(el)el.classList.toggle('tabHide',id!==CURSEC)});document.querySelectorAll('#secNav [data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===CURSEC))}
+  if(TABS){if(!secOk(CURSEC))CURSEC='s1';['s1','s2','sAx','s3','sMeth','s4','sClip'].forEach(id=>{const el=$(id);if(el)el.classList.toggle('tabHide',id!==CURSEC)});document.querySelectorAll('#secNav [data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===CURSEC))}
   else{document.querySelectorAll('#vAtelier section.step.tabHide').forEach(el=>el.classList.remove('tabHide'));secSpy()}}
 function goSec(id,anchor){if(TABS){CURSEC=id;applyView();const nav=$('secNav');const y=nav.getBoundingClientRect().top+scrollY-70;if(scrollY>y)scrollTo({top:y});if(anchor)setTimeout(()=>anchor.scrollIntoView({block:'start'}),30)}
   else (anchor||$(id)).scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
 $('btnViewMode').onclick=()=>{TABS=!TABS;try{localStorage.setItem('memView',TABS?'tabs':'scroll')}catch(e){}applyView()};
 document.querySelectorAll('#secNav [data-go]').forEach(bt=>bt.addEventListener('click',()=>goSec(bt.dataset.go)));
 if(false)document.querySelectorAll('#secNav [data-go]').forEach(bt=>bt.addEventListener('click',()=>{const t=$(bt.dataset.go);if(t)t.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})}));
-function secSpy(){if($('vAtelier').hidden||TABS)return;let cur='s1';for(const id of ['s1','s2','sAx','s3','s4','sClip']){const el=$(id);if(el&&!el.classList.contains('off')&&el.getBoundingClientRect().top<170)cur=id}
+function secSpy(){if($('vAtelier').hidden||TABS)return;let cur='s1';for(const id of ['s1','s2','sAx','s3','sMeth','s4','sClip']){const el=$(id);if(el&&!el.classList.contains('off')&&el.getBoundingClientRect().top<170)cur=id}
   document.querySelectorAll('#secNav button').forEach(b=>b.classList.toggle('on',b.dataset.go===cur))}
 window.addEventListener('scroll',()=>requestAnimationFrame(secSpy),{passive:true});
 
@@ -1370,7 +1444,7 @@ async function viewFollow(mid){
   const ACT={search:'Recherche de sources',evaluation:'Tri par l\'IA',plan:'Plan proposé',version:'Nouvelle version de la problématique',comment:'Commentaire',status:'Statut de lecture modifié',axes:'Fiches d\'axes',cleanup:'Nettoyage du corpus'};
   el.innerHTML=`<p><a href="#etudiants">← Retour à la liste</a></p>
 <h1>${esc(who(names[m.student_id]))} <span class="yr">${m.year}-${m.year+1}</span></h1>
-<div class="box"><h3>${esc(m.title||'(sans titre)')}</h3><p>${esc(m.problematique||'Problématique non renseignée.')}</p>${chips?'<div class="chips">'+chips+'</div>':''}</div>${cadHtml}
+<div class="box"><h3>${esc(m.title||'(sans titre)')}</h3><p>${esc(m.problematique||'Problématique non renseignée.')}</p>${chips?'<div class="chips">'+chips+'</div>':''}</div>${cadHtml}${tSee('methode')&&ws.meth&&ws.meth.choix?`<div class="box" style="margin-top:12px"><b>Dispositif méthodologique retenu</b>${ws.meth.at?' <span class="note">('+esc(fmtD(ws.meth.at))+')</span>':''}<div style="white-space:pre-wrap;margin-top:6px">${esc(ws.meth.choix)}</div></div>`:''}
 ${tSee('axes')&&(ws.axes||[]).length?`<h2 style="margin-top:24px">Axes de l'état de l'art</h2>`+ws.axes.map(a=>{const R=(rs||[]).filter(r=>(r.axis_ids||[]).includes(a.id));const lu=R.filter(r=>r.student_status==='lu'||r.student_status==='retenu').length,ret=R.filter(r=>r.student_status==='retenu').length;const ok=(a.reperes||[]).filter(x=>x.found===true).length;return `<div class="axis"><h3>${esc(a.titre||'(sans titre)')}</h3>${a.question?`<p>${esc(a.question)}</p>`:''}<div class="cov"><span><b>${R.length}</b>trouvées</span><span><b>${lu}</b>lues</span><span class="${ret<3?'weak':''}"><b>${ret}</b>retenues</span><span><b>${ok}</b>repères vérifiés sur ${(a.reperes||[]).length}</span></div>${a.angle_mort?`<p class="note">Angle mort signalé : ${esc(a.angle_mort)}</p>`:''}</div>`}).join(''):''}
 ${tSee('jalons')?`<h2 style="margin-top:24px">Jalons</h2><div>${Object.entries(MILES).map(([k,l])=>`<label class="mile ${done[k]?'ok':''}"><input type="checkbox" data-mile="${k}"${done[k]?' checked':''}> ${l}${done[k]?' <span class="note">('+esc(who(names[done[k].validated_by]))+', '+esc(fmtD(done[k].validated_at))+')</span>':''}</label>`).join('')}</div>`:''}
 <div class="grid2" style="margin-top:24px">
@@ -1425,6 +1499,7 @@ async function viewAdmin(){
 <p class="note" style="margin-top:0">Désactivé : la partie « Axes de l'état de l'art » (axes, fiches, classement du corpus par axe) est masquée pour tout le monde, étudiants, enseignants et administrateur, y compris dans les pages de suivi et les essais. Les axes déjà créés sont conservés et réapparaissent si vous réactivez l'option.</p>
 <label class="check"><input type="checkbox" id="setReform"${SET.reformulation_etudiants!==false?' checked':''}> Aide à la reformulation de la problématique, accessible aux étudiants</label>
 <label class="check"><input type="checkbox" id="setJustif"${SET.reformulation_justif_obligatoire===true?' checked':''}> Phrase de justification obligatoire quand un étudiant adopte une reformulation</label>
+<label class="check"><input type="checkbox" id="setMeth"${SET.methode_etudiants!==false?' checked':''}> Onglet « Méthode » (dispositifs de recueil des données), accessible aux étudiants</label>
 <label class="check"><input type="checkbox" id="setReglages"${SET.reglages_claude_etudiants===true?' checked':''}> Réglages de l'assistant Claude (mode, modèles) visibles par les étudiants</label>
 <p class="note" style="margin-top:0">Réglages masqués : les étudiants utilisent les réglages par défaut (Sonnet pour les mots-clés et le plan, Haiku pour le tri). La justification, facultative ou obligatoire, est visible par les enseignants dans l'historique des versions.</p>
 <h3 style="margin-top:20px">Ce que voient les enseignants</h3>
@@ -1447,6 +1522,7 @@ ${(ps||[]).map(p=>`<tr><td><b>${esc(p.full_name||'-')}</b><div class="note">${es
   const setBox=(id,key,on,off)=>{$(id).onchange=async e=>{const v=e.target.checked;const {error}=await sb.from('app_settings').upsert({key,value:v,updated_at:new Date().toISOString()});if(error){st(error.message);e.target.checked=!v;return}SET[key]=v;st(v?on:off)}};
   el.querySelectorAll('[data-ens]').forEach(cb=>{const k='ens_'+cb.dataset.ens;cb.id='set_'+k;setBox(cb.id,k,'Réglage enregistré : visible par les enseignants.','Réglage enregistré : masqué pour les enseignants.')});
   $('btnContact').onclick=async()=>{const v=$('setContact').value.trim();const {error}=await sb.from('app_settings').upsert({key:'contact_admin',value:v,updated_at:new Date().toISOString()});if(error){st(error.message);return}SET.contact_admin=v;st('Adresse de contact enregistrée.')};
+  setBox('setMeth','methode_etudiants','Onglet Méthode activé pour les étudiants.','Onglet Méthode masqué pour les étudiants.');
   setBox('setReglages','reglages_claude_etudiants','Réglages Claude visibles par les étudiants.','Réglages Claude masqués pour les étudiants.');
   setBox('setReform','reformulation_etudiants','Reformulation activée pour les étudiants.','Reformulation masquée pour les étudiants.');
   setBox('setJustif','reformulation_justif_obligatoire','Justification obligatoire.','Justification facultative.');
