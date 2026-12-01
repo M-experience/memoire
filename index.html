@@ -176,7 +176,7 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <span class="me"><span id="saveState" class="note"></span><button class="small" id="btnPreview" hidden>Voir comme un étudiant</button><span id="meName"></span><button class="small" id="btnLogout">Déconnexion</button></span>
 </nav>
 
-<div class="previewBar" id="previewBar" hidden>Aperçu étudiant : vous voyez Mon mémoire comme un étudiant le verrait, avec les paramètres actuels. <button class="small" id="btnPreviewOff">Revenir à la vue administrateur</button></div>
+<div class="previewBar" id="previewBar" hidden>Aperçu étudiant : vous voyez cet espace comme un étudiant le verrait, avec les paramètres actuels. <button class="small" id="btnPreviewOff">Revenir à la vue administrateur</button></div>
 <main class="wrap view" id="vSetup" hidden><h1>Memoire</h1><p class="lead">Configuration manquante : renseignez l'adresse et la clé publique du projet Supabase dans <code>config.js</code>.</p></main>
 
 <main class="wrap view" id="vLogin" hidden>
@@ -1077,12 +1077,12 @@ async function loadAtelier(sbx){
 }
 $('btnName').addEventListener('click',async()=>{const v=$('myName').value.trim();if(!v)return;const {error}=await sb.from('profiles').update({full_name:v}).eq('id',ME.id);if(!error){ME.full_name=v;$('nameRow').hidden=true;$('meName').textContent=v}});
 
-function syncSandbox(name){const on=!!SANDBOX;$('sbxBar').hidden=!on;if(on)$('sbxName').textContent=name||SANDBOX;$('atTitle').textContent=on?'Essai : '+(name||SANDBOX):'Mon mémoire';
+function syncSandbox(name){const on=!!SANDBOX;syncPreview();$('sbxBar').hidden=!on;if(on)$('sbxName').textContent=name||SANDBOX;$('atTitle').textContent=on?'Essai : '+(name||SANDBOX):'Mon mémoire';
   $('s4').style.display=on?'none':'';const nb=document.querySelector('#secNav [data-go=s4]');if(nb)nb.style.display=on?'none':''}
-async function leaveSandbox(){await flush();MEM=null;MEMKEY=null;SANDBOX=null;location.hash='#etudiants'}
+async function leaveSandbox(){await flush();MEM=null;MEMKEY=null;SANDBOX=null;if(PREVIEW&&ME.role!=='admin'){PREVIEW=false;try{sessionStorage.setItem('memPreview','0')}catch(e){}}syncPreview();location.hash='#etudiants'}
 $('sbxQuit').onclick=leaveSandbox;
 $('sbxSave').onclick=async()=>{if(!MEM)return;await flush();const {error}=await sb.from('memoires').update({archived:true}).eq('id',MEM.id);if(error){setSaved('Erreur : '+error.message);return}leaveSandbox()};
-$('sbxPurge').onclick=async()=>{if(!MEM||!SANDBOX)return;if(!confirm('Purger cet essai ? Tout ce qui a été généré dans l\'essai sera supprimé définitivement. L\'espace de l\'étudiant n\'est pas concerné.'))return;clearTimeout(saveT);const {error}=await sb.from('memoires').delete().eq('id',MEM.id).not('sandbox_for','is',null);if(error){setSaved('Erreur : '+error.message);return}MEM=null;MEMKEY=null;SANDBOX=null;location.hash='#etudiants'};
+$('sbxPurge').onclick=async()=>{if(!MEM||!SANDBOX)return;if(!confirm('Purger cet essai ? Tout ce qui a été généré dans l\'essai sera supprimé définitivement. L\'espace de l\'étudiant n\'est pas concerné.'))return;clearTimeout(saveT);const {error}=await sb.from('memoires').delete().eq('id',MEM.id).not('sandbox_for','is',null);if(error){setSaved('Erreur : '+error.message);return}MEM=null;MEMKEY=null;SANDBOX=null;syncPreview();location.hash='#etudiants'};
 
 /* ================= Axes de l'état de l'art ================= */
 const newAxId=()=>'ax'+Math.random().toString(36).slice(2,9);
@@ -1478,10 +1478,10 @@ window.addEventListener('hashchange',route);
 const SET={fiches_axes_etudiants:false};
 async function loadSettings(){try{const {data}=await sb.from('app_settings').select('key,value');(data||[]).forEach(r=>SET[r.key]=r.value)}catch(e){}}
 let PREVIEW=false;try{PREVIEW=sessionStorage.getItem('memPreview')==='1'}catch(e){}
-const role=()=>ME&&ME.role==='admin'&&PREVIEW?'etudiant':ME&&ME.role;
+const role=()=>ME&&(ME.role==='admin'||(ME.role==='enseignant'&&SANDBOX))&&PREVIEW?'etudiant':ME&&ME.role;
 const fichesOn=()=>SET.fiches_axes_etudiants===true;
-function setPreview(on){PREVIEW=on;try{sessionStorage.setItem('memPreview',on?'1':'0')}catch(e){}syncPreview();if(on)location.hash='#atelier';route();if(MEM){renderAxes();updAxBtn();fillRfTarget();syncSettings()}syncMode()}
-function syncPreview(){const adm=ME&&ME.role==='admin';$('btnPreview').hidden=!adm||PREVIEW;$('previewBar').hidden=!adm||!PREVIEW}
+function setPreview(on){PREVIEW=on;try{sessionStorage.setItem('memPreview',on?'1':'0')}catch(e){}syncPreview();if(on&&!SANDBOX&&location.hash!=='#atelier')location.hash='#atelier';else route();if(MEM){renderAxes();updAxBtn();fillRfTarget();syncSettings()}syncMode()}
+function syncPreview(){const adm=ME&&(ME.role==='admin'||(ME.role==='enseignant'&&!!SANDBOX));$('btnPreview').hidden=!adm||PREVIEW;$('previewBar').hidden=!adm||!PREVIEW}
 $('btnPreview').onclick=()=>setPreview(true);$('btnPreviewOff').onclick=()=>setPreview(false);
 let booted=false;
 async function boot(){
