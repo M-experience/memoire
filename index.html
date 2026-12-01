@@ -451,7 +451,7 @@ async function logAct(kind,detail){if(MEM)await sb.from('activity').insert({memo
 /* ---------- suivi des coûts (tarifs API en $ par million de jetons, novembre 2026) ---------- */
 const PRICE={'claude-haiku-5-5':[0.10,0.50],'claude-sonnet-5-5':[2,10],'claude-opus-5-5':[4,20]};
 const MNAME={'claude-haiku-5-5':'Haiku 5.5','claude-sonnet-5-5':'Sonnet 5.5','claude-opus-5-5':'Opus 5.5'};
-const TASKS={kw:'Mots-clés',tr:'Traductions',ev:'Tri des articles',plan:'Plan'};
+const TASKS={kw:'Mots-clés',tr:'Traductions',ev:'Tri des références',plan:'Plan d\'état de l\'art',reform:'Reformulation de la problématique',methode:'Méthode de recueil',planmem:'Plan du mémoire',axes:'Axes et fiches d\'axes'};
 const usd=x=>{const d=x===0?2:x<0.01?4:x<0.1?3:2;return x.toLocaleString('fr-FR',{minimumFractionDigits:d,maximumFractionDigits:d})+' $'};
 function costOf(m,i,o){const p=PRICE[m]||PRICE['claude-sonnet-5-5'];const big=m==='claude-haiku-5-5'&&i>100000?5:1;return (i*p[0]+o*p[1])*big/1e6}
 async function loadCost(){if(!ME)return;const {data}=await sb.from('ai_usage').select('task,model,input_tokens,output_tokens,cost_usd').eq('user_id',ME.id).gte('created_at',yearStartISO()).limit(5000);
@@ -1137,12 +1137,12 @@ Problématique : ${prob}
 ${axesLine(true)}${S.plan?'\nPlan d\'état de l\'art déjà esquissé :\n'+S.plan.slice(0,2500):''}${meth?'\nDispositif méthodologique retenu :\n'+meth.slice(0,1500):''}${cad&&!meth?'\nCe que l\'étudiant avait envisagé (tableau de suivi) :\n'+cad:''}${$('pmConsignes').value.trim()?'\nConsignes : '+$('pmConsignes').value.trim():''}${DEMCTX()}`;
   const pA=`Tu aides un étudiant à construire le plan de son mémoire.\n${ctx}\n\nPropose exactement 3 options de plan réellement différentes dans leur logique, adaptées à cette problématique. Noms et logiques dans un registre académique, sans le vocabulaire de l'outil ni mention de l'alternance.${dem()==='design'?' Les trois options suivent la démarche de recherche-action par le design (état de l\'art, diagnostic de la situation, conception du prototype, évaluation auprès des bénéficiaires, discussion et recommandations) mais l\'organisent différemment, par exemple : un plan linéaire par phases ; un plan par cycles de conception et d\'évaluation (itérations) ; un plan qui part des problèmes identifiés et met chaque fonction du prototype à l\'épreuve.':''} ${({mixte:'La première option regroupe tout l\'état de l\'art dans une première partie, au début du mémoire (état de l\'art, puis méthodologie, puis résultats et analyse, puis discussion ou préconisations) ; les deux autres sont libres (par exemple plan thématique par axes, plan guidé par les hypothèses), la littérature pouvant y être répartie dans les parties.',debut:'Dans les trois options, tout l\'état de l\'art est regroupé dans une première partie, au début du mémoire ; elles diffèrent par l\'organisation de cet état de l\'art et de la suite (méthodologie, résultats, discussion).',reparti:'Dans les trois options, la littérature est répartie dans les parties, au fil de l\'argumentation, plutôt que regroupée au début (par exemple plan thématique par axes, plan guidé par les hypothèses, plan par tensions).'})[$('pmEda').value]} Donne seulement le nom et la logique de chacune. Réponds en français.`;
   $('btnPlanM').disabled=true;$('stPlanM').textContent='Claude choisit trois logiques de plan…';
-  try{const a=await llmJSON(pA,$('modelBig').value,800,'plan','planA');
+  try{const a=await llmJSON(pA,$('modelBig').value,800,'planmem','planA');
     S.mplan=S.mplan||{};S.mplan.props=(a.hypotheses||[]).slice(0,3).map((h,i)=>({nom:h.nom,logique:h.logique,design:dem()==='design',global:$('pmEda').value==='debut'||($('pmEda').value==='mixte'&&i===0),_wait:true}));S.mplan.refs=PMREFS;renderPlanM();
     $('stPlanM').textContent='Claude détaille et pré-remplit chaque plan…';
     await Promise.all(S.mplan.props.map(async h=>{
       const pB=`Tu construis le plan détaillé d'un mémoire selon la logique : « ${h.nom} » - ${h.logique}${h.global?'\nTout l\'état de l\'art doit être regroupé dans la première partie.':''}\n${ctx}\n${refs?'\nRéférences de l\'étudiant (cite leurs identifiants r1, r2... dans « references » quand elles servent une sous-partie, sans en inventer) :\n'+refs:''}\n\nFormule les titres et les contenus dans un registre académique : n'emploie pas le vocabulaire de l'outil (par exemple « triangulation légère », « dispositif retenu ») et ne mentionne ni l'alternance ni le temps disponible de l'étudiant dans les titres. ${dem()==='design'?'Commence par expliciter une hypothèse de conception discutable (le prototype devrait produire tel effet pour tels bénéficiaires, parce que…), l\'hypothèse concurrente (il ne change rien, ou produit un autre effet), et la manière dont l\'évaluation auprès des bénéficiaires pourra la conforter ou, mieux, la remettre en question (ce qu\'on observerait dans chaque cas, avec quels critères). Prévois une partie consacrée au diagnostic, une à la conception du prototype (choix, versions, justification) et une à son évaluation.':'Commence par expliciter une tension de recherche : une hypothèse de travail discutable (et non une évidence), l\'hypothèse concurrente, et la manière dont le dispositif de recueil pourra la conforter ou, mieux, la remettre en question (ce qu\'on observerait dans chaque cas).'} Le plan doit poser cette tension puis la mettre à l'épreuve du terrain. Donne ensuite 3 ou 4 parties (introduction et conclusion non comprises), chacune avec 2 ou 3 sous-parties pré-remplies : ce qu'il faut y mettre, les références de la liste à mobiliser, les données du terrain à utiliser. Le mémoire fait par défaut 25 à 50 pages au total, introduction, conclusion et bibliographie comprises (sauf consigne contraire ci-dessus) : les données brutes (transcriptions d'entretiens, corpus, questionnaires) vont en annexe et ne comptent pas. Indique un volume en pages par partie, cohérent avec ce total. Termine par la liste des annexes à prévoir, adaptée au dispositif de recueil (par exemple grille d'entretien, formulaire de consentement, transcriptions, tableau de codage, corpus, questionnaire${dem()==='design'?' ; en démarche de design, prévois obligatoirement la présentation du prototype (description, maquettes ou captures, versions successives), le protocole et la grille d\'évaluation, les photos ou enregistrements des séances de test (avec le consentement des participants) et, le cas échéant, les supports d\'ateliers de co-conception':''}). Sois concis. Réponds en français.`;
-      try{const b=await llmJSON(pB,$('modelBig').value,4000,'plan','planB');Object.assign(h,b)}catch(e){h._err=e.message}
+      try{const b=await llmJSON(pB,$('modelBig').value,4000,'planmem','planB');Object.assign(h,b)}catch(e){h._err=e.message}
       delete h._wait;renderPlanM()}));
     $('stPlanM').textContent='';saveAll();logAct('planmem',{what:'options de plan'});renderPlanM()}
   catch(e){$('stPlanM').textContent='Échec : '+e.message}finally{$('btnPlanM').disabled=false}});
@@ -1233,7 +1233,7 @@ ${impLine()}${cad?'\nCe que l\'étudiant avait envisagé (tableau de suivi) :\n'
   const regles=(design?`Démarche de design : chaque dispositif doit couvrir les trois phases, diagnostic de la situation (entretiens, observation ou documents), conception du prototype (éventuellement avec des ateliers de co-conception avec les usagers) et évaluation auprès de ${volume().benef} bénéficiaires (tests d'usage, entretiens après usage, observation, journal d'usage, critères d'évaluation définis à l'avance). Les trois dispositifs diffèrent par la manière d'outiller ces phases et par le type de prototype (numérique ou non, maquette basse fidélité ou version utilisable). Signale le biais d'un concepteur qui évalue son propre prototype et la manière de le limiter. `:'')+`${EXPLO} Règles : ${volume().entretiens} entretiens principaux au maximum, compte tenu du temps disponible (bas de la fourchette si une autre source complète ; ne dépasse pas ce volume) ; ${volume().experts} entretien d'expert quand c'est pertinent (phase exploratoire, discours souvent normatif, à analyser à part) ; tirer parti de l'accès de l'alternant à son entreprise en signalant le biais de l'insider ; compter 4 à 6 h de transcription et d'analyse par heure d'entretien ; RGPD et consentement. Sois concis : respecte les longueurs maximales indiquées. Réponds en français.`;
   const pA=`Tu aides à choisir un dispositif de recueil de données pour un mémoire.\n${ctx}\n\nPropose exactement 3 dispositifs réellement différents, rattachés à cette problématique et à ce terrain (nom et principe seulement)${design?', chacun décrivant une démarche complète diagnostic, prototype et évaluation':''}. Si l'étudiant avait envisagé une méthode, discute sa faisabilité dans « critique », franchement et de façon constructive. ${design?'Propose enfin une variante resserrée de la démarche : une source principale pour le diagnostic, une source complémentaire peu coûteuse, et surtout le prototype envisagé avec la manière de l\'évaluer auprès des bénéficiaires (champ « prototype », obligatoire).':'Propose enfin un croisement de deux sources : un dispositif principal et une source secondaire peu coûteuse.'}\n${regles}`;
   $('btnMeth').disabled=true;$('stMeth').textContent='Claude choisit trois méthodes de recueil…';
-  try{const a=await llmJSON(pA,$('modelBig').value,1500,'plan','methA');
+  try{const a=await llmJSON(pA,$('modelBig').value,1500,'methode','methA');
     S.meth=S.meth||{};S.meth.props={critique:a.critique||'',dispositifs:(a.dispositifs||[]).slice(0,3).map(d=>({nom:d.nom,principe:d.principe,_wait:true})),triangulation:a.triangulation||null};
     S.meth.demarche=dem();S.meth.params={duree:$('mDuree').value,heures:$('mHeures').value,terrain:$('mTerrain').value,contr:$('mContr').value};renderMeth();
     $('stMeth').textContent='Claude détaille chaque méthode…';
@@ -1246,7 +1246,7 @@ ${impLine()}${cad?'\nCe que l\'étudiant avait envisagé (tableau de suivi) :\n'
 let METHDET=null;
 async function detailMeth(i){const d=S.meth.props.dispositifs[i];if(!METHDET||!d)return;const {ctx,regles,others}=METHDET;d._wait=true;delete d._err;renderMeth();
   const pB=`Tu détailles un dispositif de recueil de données pour un mémoire.\n${ctx}\n\nDispositif à détailler : « ${d.nom} » - ${d.principe}\n(Les autres dispositifs proposés sont : ${others.filter((_,k)=>k!==i).join(' ; ')}.)\nDonne, pour ce dispositif seulement : ce qu'il éclaire dans la problématique, le recueil (volume et profils), les éventuels entretiens d'expert, le temps estimé, l'accès, les limites et risques, la méthode d'analyse.\n${regles}`;
-  try{let b;try{b=await llmJSON(pB,$('modelBig').value,2500,'plan','methB')}catch(e){if(/longue|coupée/i.test(e.message))b=await llmJSON(pB+'\nSois encore plus bref : 25 mots maximum par champ.',$('modelBig').value,3500,'plan','methB');else throw e}
+  try{let b;try{b=await llmJSON(pB,$('modelBig').value,2500,'methode','methB')}catch(e){if(/longue|coupée/i.test(e.message))b=await llmJSON(pB+'\nSois encore plus bref : 25 mots maximum par champ.',$('modelBig').value,3500,'methode','methB');else throw e}
     Object.assign(d,b)}catch(e){d._err=e.message}
   delete d._wait;renderMeth();saveAll()}
 
@@ -1279,7 +1279,7 @@ document.querySelectorAll('[data-rf]').forEach(b=>b.addEventListener('click',asy
   const axes=(S.axes||[]).filter(x=>x.titre).map(x=>'- '+x.titre).join('\n');
   const p=`Tu aides un étudiant de Master 2 en sciences de l'information et de la communication à retravailler sa problématique de mémoire. Tu proposes, tu ne décides pas.\nTitre : ${$('title').value}\nProblématique actuelle : ${prob}\n${impLine()}${axes?'\nAxes de l\'état de l\'art :\n'+axes:''}\n\nConsigne : ${consigne}\nPropose exactement 3 variantes, formulées comme des questions de recherche, en français, dans le vocabulaire des SIC, sans jargon inutile. Pour chacune, dis en une phrase ce qui change et en une phrase ce que cela implique pour le terrain, le corpus ou la méthode.`;
   document.querySelectorAll('[data-rf]').forEach(x=>x.disabled=true);$('stRf').textContent='Claude prépare trois variantes…';
-  try{const d=await llmJSON(p,$('modelBig').value,1500,'kw','reform');RF={dir,target,base:prob,list:(d.variantes||[]).slice(0,3)};$('stRf').textContent='';renderRf()}
+  try{const d=await llmJSON(p,$('modelBig').value,1500,'reform','reform');RF={dir,target,base:prob,list:(d.variantes||[]).slice(0,3)};$('stRf').textContent='';renderRf()}
   catch(e){$('stRf').textContent='Échec : '+e.message}
   finally{document.querySelectorAll('[data-rf]').forEach(x=>x.disabled=false);fillRfTarget()}
 }));
@@ -1501,7 +1501,7 @@ ${A.map((a,k)=>(k+1)+'. '+a.titre+(a.question?' - '+a.question:'')).join('\n')}
 Pour chaque référence ci-dessous, indique dans « axes » les numéros des axes qu'elle documente réellement (zéro, un ou plusieurs). Sois exigeant : un simple mot commun ne suffit pas.
 Références :
 ${JSON.stringify(refs)}`;
-    try{const d=await llmJSON(p,$('modelSmall').value,3000,'ev','classer');
+    try{const d=await llmJSON(p,$('modelSmall').value,3000,'axes','classer');
       const links=[];for(const c of d.classements||[])for(const n of c.axes||[]){const ai=S.axes.indexOf(A[n-1]);if(ai>=0)links.push([c.id,ai])}
       linked+=await linkCorpus(map,links)}catch(e){$('stAx').innerHTML='<span class="err">'+esc(e.message)+'</span>';break}
     done+=batch.length;
@@ -1536,7 +1536,7 @@ ${corp.list.length?'\nCorpus déjà trouvé et jugé utile ('+corp.list.length+'
 async function prepareAxis(a,corp,onReady){
   a._busy=true;delete a._err;renderAxes();
   try{
-    const g=await llmJSON(axePrompt(a.titre,S.axes.filter(x=>x!==a&&x.titre).map(x=>x.titre),corp),$('modelBig').value,2500,'kw','axe');
+    const g=await llmJSON(axePrompt(a.titre,S.axes.filter(x=>x!==a&&x.titre).map(x=>x.titre),corp),$('modelBig').value,2500,'axes','axe');
     Object.assign(a,{titre:g.titre||a.titre,question:g.question||'',concepts:g.concepts||[],requetes_fr:g.requetes_fr||[],requetes_en:g.requetes_en||[],reperes:(g.reperes||[]).map(r=>({...r,found:null})),angle_mort:g.angle_mort||''});
     const n=await linkCorpus(corp.map,(g.corpus_ids||[]).map(cid=>[cid,S.axes.indexOf(a)]));
     a._busy=false;onReady&&onReady();renderAxes();saveAll();
@@ -1551,7 +1551,7 @@ $('btnAxEnrich').addEventListener('click',async()=>{
     axesFromAngles();
     if(!(S.axes||[]).some(a=>a.titre)){
       $('stAx').textContent='Claude propose des axes…';
-      const d=await llmJSON(`Propose 3 à 5 axes pour l'état de l'art d'un mémoire de Master 2 en sciences de l'information et de la communication.\nTitre : ${$('title').value}\nProblématique : ${$('prob').value}\n${impLine()}\nDonne seulement les intitulés, chacun en une ligne explicite.`,$('modelBig').value,600,'kw','titres');
+      const d=await llmJSON(`Propose 3 à 5 axes pour l'état de l'art d'un mémoire de Master 2 en sciences de l'information et de la communication.\nTitre : ${$('title').value}\nProblématique : ${$('prob').value}\n${impLine()}\nDonne seulement les intitulés, chacun en une ligne explicite.`,$('modelBig').value,600,'axes','titres');
       S.axes=(d.titres||[]).slice(0,6).map(t=>({id:newAxId(),sel:true,titre:t,question:'',concepts:[],requetes_fr:[],requetes_en:[],reperes:[],angle_mort:''}));renderAxes();
     }
     const A=S.axes.filter(a=>a.titre&&a.sel===true);if(!A.length){$('stAx').textContent='Cochez les axes à développer, ou utilisez « Préparer cette fiche » dans un axe.';b.disabled=false;delete b.dataset.busy;updAxBtn();return}

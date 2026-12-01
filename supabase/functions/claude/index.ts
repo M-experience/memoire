@@ -8,7 +8,7 @@ const PRICE: Record<string, [number, number]> = {
   "claude-sonnet-5-5": [2, 10],
   "claude-opus-5-5": [4, 20],
 };
-const TASKS = new Set(["kw", "tr", "ev", "plan"]);
+const TASKS = new Set(["kw", "tr", "ev", "plan", "reform", "methode", "planmem", "axes"]);
 const MAX_TOKENS = 6000;
 
 const cors = {
@@ -92,5 +92,6 @@ Deno.serve(async (req) => {
     content: data.content,
     usage: { input_tokens: i, output_tokens: o, cost_usd: c },
     budget: { spent: spent + c, limit: Number(prof.ai_budget_usd), unlimited: prof.role === "admin" },
+    stop_reason: data.stop_reason,
   });
 });
