@@ -148,6 +148,8 @@ table.t{width:100%;border-collapse:collapse;font-size:15px;margin-top:12px}.t th
 .pmcard{background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:12px 14px;font-size:14.5px;display:flex;flex-direction:column;gap:8px}
 .pmcard h3{margin:0;font-size:16px}.pmcard ol{margin:0;padding-left:20px}.pmcard ol ol{list-style:lower-alpha;color:var(--mute)}
 #sPlanM{--zone:light-dark(#f7f3ea,#262219)!important;--zb:light-dark(#e3d6b8,#4a4130)!important}
+.demBtns{display:flex;gap:10px;flex-wrap:wrap;margin:4px 0 2px}.demBtns button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:10px 14px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);max-width:420px}
+.demBtns button span{font-size:13px;color:var(--mute);font-weight:400}.demBtns button.on{border-color:var(--ink);background:var(--ink);color:var(--bg)}.demBtns button.on span{color:var(--bg);opacity:.8}
 .grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
 #sMeth{--zone:light-dark(#eff7f8,#172628)!important;--zb:light-dark(#c3e0e4,#2a4549)!important}
 table.cmp{width:100%;border-collapse:separate;border-spacing:0;font-size:14.5px;margin-top:14px;background:var(--bg);border:1.5px solid var(--line);border-radius:10px;overflow:hidden}
@@ -345,7 +347,7 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <h2>Méthode de recueil des données</h2>
 <p class="lead">Claude compare trois dispositifs de recueil adaptés à votre problématique et à votre situation d'alternant, avec une estimation du temps nécessaire. Ce sont des ordres de grandeur : à discuter avec votre enseignant.</p>
 <div id="methCad"></div>
-<label for="mDem">Type de démarche</label><select id="mDem" class="demSel" style="max-width:620px"><option value="enquete">Enquête : comprendre une situation (entretiens, observation, corpus…)</option><option value="design">Recherche-action par le design : diagnostic, prototype, évaluation auprès de bénéficiaires</option></select>
+<label>Type de démarche</label><div class="demBtns" id="mDem" role="radiogroup"><button type="button" data-dem="enquete" role="radio"><b>Enquête</b><span>comprendre une situation : entretiens, observation, corpus…</span></button><button type="button" data-dem="design" role="radio"><b>Recherche-action par le design</b><span>diagnostic, prototype, évaluation auprès de bénéficiaires</span></button></div>
 <p class="note" id="demNoteM" style="margin-top:4px"></p>
 <div class="grid3">
 <div><label for="mDuree">Temps disponible pour le terrain</label><select id="mDuree"><option>2 à 3 mois</option><option selected>3 à 4 mois</option><option>5 à 6 mois</option></select></div>
@@ -363,7 +365,7 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <div class="num">6</div>
 <h2>Plan du mémoire</h2>
 <p class="lead">Claude propose plusieurs options de plan pour l'ensemble du mémoire, pré-remplies avec vos choix : problématique, axes, méthode retenue, références lues ou retenues. Comparez-les, retenez-en une et ajustez-la ; chaque plan peut être exporté en document Word ou Google Docs.</p>
-<label for="pmDem">Type de démarche</label><select id="pmDem" class="demSel" style="max-width:620px"><option value="enquete">Enquête : comprendre une situation (entretiens, observation, corpus…)</option><option value="design">Recherche-action par le design : diagnostic, prototype, évaluation auprès de bénéficiaires</option></select>
+<label>Type de démarche</label><div class="demBtns" id="pmDem" role="radiogroup"><button type="button" data-dem="enquete" role="radio"><b>Enquête</b><span>comprendre une situation : entretiens, observation, corpus…</span></button><button type="button" data-dem="design" role="radio"><b>Recherche-action par le design</b><span>diagnostic, prototype, évaluation auprès de bénéficiaires</span></button></div>
 <p class="note" id="demNoteP" style="margin-top:4px"></p>
 <label for="pmEda">Place de l'état de l'art</label>
 <select id="pmEda" style="max-width:520px"><option value="mixte">Varier : une option avec l'état de l'art regroupé au début, les autres libres</option><option value="debut">Toujours regroupé au début du mémoire</option><option value="reparti">Réparti dans les parties</option></select>
@@ -1090,8 +1092,8 @@ const fr=t=>esc(t).replace(/ ([:;?!»])/g,'\u00a0$1').replace(/« /g,'«\u00a0')
 /* ---------- type de démarche (enquête ou recherche-action par le design) ---------- */
 const DEMNOTE={enquete:'',design:'La démarche part d\'une analyse de la situation et de ses problèmes, propose un prototype (numérique ou non : maquette, service, outil, dispositif, support) puis l\'évalue auprès de quelques bénéficiaires.'};
 const dem=()=>(S&&S.demarche)||'enquete';
-function syncDem(){document.querySelectorAll('.demSel').forEach(x=>x.value=dem());['demNoteM','demNoteP'].forEach(id=>{const e=$(id);if(e){e.textContent=DEMNOTE[dem()];e.hidden=!DEMNOTE[dem()]}})}
-document.querySelectorAll('.demSel').forEach(x=>x.addEventListener('change',()=>{S.demarche=x.value;syncDem();saveAll()}));
+function syncDem(){document.querySelectorAll('.demBtns [data-dem]').forEach(b=>{const on=b.dataset.dem===dem();b.classList.toggle('on',on);b.setAttribute('aria-checked',on)});['demNoteM','demNoteP'].forEach(id=>{const e=$(id);if(e){e.textContent=DEMNOTE[dem()];e.hidden=!DEMNOTE[dem()]}})}
+document.querySelectorAll('.demBtns [data-dem]').forEach(b=>b.addEventListener('click',()=>{S.demarche=b.dataset.dem;syncDem();saveAll()}));
 const DEMCTX=()=>dem()==='design'?`\nType de démarche : recherche-action par le design. Après une analyse de la situation et de ses problèmes (diagnostic), l'étudiant conçoit un prototype, numérique ou non (maquette, service, outil, dispositif, support), puis l'évalue auprès de quelques bénéficiaires (4 à 8 en général).`:'';
 
 /* ---------- plan du mémoire ---------- */
