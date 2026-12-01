@@ -1111,7 +1111,7 @@ document.querySelectorAll('.demBtns [data-dem]').forEach(b=>b.addEventListener('
 const DEMCTX=()=>dem()==='design'?`\nType de démarche : recherche-action par le design. Après une analyse de la situation et de ses problèmes (diagnostic), l'étudiant conçoit un prototype, numérique ou non (maquette, service, outil, dispositif, support), puis l'évalue auprès de quelques bénéficiaires (${volume().benef}).`:'';
 
 /* ---------- plan du mémoire ---------- */
-const planMOn=()=>!ME||role()!=='etudiant'||SET.planmem_etudiants!==false;
+const planMOn=()=>!ME||role()!=='etudiant'||(SET.planmem_etudiants!==false&&!CLOSED.has('planmem'));
 const ROMAN=['I','II','III','IV','V','VI','VII','VIII'];
 let PMREFS=[];
 function pmRefList(){const order={retenu:0,lu:1,a_lire:2};const L=(S.items||[]).filter(x=>order[x.status]!=null||(S.ev[x.id]&&!S.ev[x.id].auto&&S.ev[x.id].verdict==='lire'));
@@ -1201,7 +1201,7 @@ async function exportPlanGdoc(nom,txt,btn){const old=btn.textContent;btn.disable
   setTimeout(()=>{btn.textContent=old;btn.disabled=false},1800)}
 
 /* ---------- méthode de recueil des données ---------- */
-const methOn=()=>!ME||role()!=='etudiant'||SET.methode_etudiants!==false;
+const methOn=()=>!ME||role()!=='etudiant'||(SET.methode_etudiants!==false&&!CLOSED.has('methode'));
 const CADL={concepts:'Concepts et auteurs clés',terrain:'Terrain',donnees:'Données et mode de collecte',methode:'Méthode d\'analyse'};
 async function loadCadrage(){S.cadrage=null;
   try{if(SANDBOX){const {data:ri}=await sb.rpc('roster_info');const r=(ri||[]).find(x=>x.email===SANDBOX);S.cadrage=r&&r.cadrage||null}
@@ -1259,7 +1259,7 @@ async function detailMeth(i){const d=S.meth.props.dispositifs[i];if(!METHDET||!d
 /* ---------- reformulation de la problématique ---------- */
 const RFDIR={general:'Plus générale',specifique:'Plus spécifique',orienter:'Orientée'};
 let RF=null;
-const reformOn=()=>!ME||role()!=='etudiant'||SET.reformulation_etudiants!==false;
+const reformOn=()=>!ME||role()!=='etudiant'||(SET.reformulation_etudiants!==false&&!CLOSED.has('reform'));
 const settingsOn=()=>!ME||role()!=='etudiant'||SET.reglages_claude_etudiants===true;
 function syncSettings(){$('settings').hidden=!settingsOn();$('btnCfg').hidden=!settingsOn()}
 const ENS={planmem:'Plan du mémoire retenu',methode:'Dispositif méthodologique retenu',axes:'Axes de l\'état de l\'art et couverture par axe',jalons:'Jalons (validation)',versions:'Versions de la problématique',activite:'Activité récente',corpus:'Corpus détaillé',avis:'Avis de l\'IA dans le corpus',plan:'Esquisse de plan'};
@@ -1623,6 +1623,7 @@ async function viewTeacher(arg){
   const maxRead=Math.max(1,...rows.map(r=>r.refs_read+r.refs_kept));
   const days=d=>d?Math.floor((Date.now()-new Date(d))/864e5):null;
   el.innerHTML=`<h1>${esc(heading)}</h1>
+${ME.role==='enseignant'?tsBox():''}
 ${adm?`<div class="row viewas"><label for="tAs" style="margin:0">Voir comme</label><select id="tAs" style="width:auto"><option value="">L'administrateur : tous les étudiants</option>${staff.map(t=>`<option value="${esc(t.email)}"${t.email===viewAs?' selected':''}>${esc(t.name)}${t.id?'':' (pas encore connecté)'}</option>`).join('')}</select>${viewAs?'<span class="note">Vous voyez la liste telle que cet enseignant la voit. Vos actions restent celles de l\'administrateur.</span>':''}</div>`:''}
 <div class="row"><label for="tYear" style="margin:0">Année</label><select id="tYear" style="width:auto">${years.map(v=>`<option value="${v}"${v===y?' selected':''}>${v}-${v+1}</option>`).join('')}</select><span class="note">${rows.length} mémoire(s) en cours${notStarted.length?', '+notStarted.length+' étudiant(s) pas encore commencé(s)':''}</span></div>
 <div class="scroll"><table class="t"><thead><tr><th>Étudiant</th><th>Sujet</th><th class="n">Versions</th><th class="n">Corpus</th><th class="n">Évaluées</th><th>Lues et retenues</th><th>Plan</th><th>Jalons</th><th class="n">Commentaires</th><th>Dernière activité</th></tr></thead><tbody>
@@ -1785,10 +1786,21 @@ async function route(){
 }
 window.addEventListener('hashchange',route);
 const SET={fiches_axes_etudiants:false};
-async function loadSettings(){try{const {data}=await sb.from('app_settings').select('key,value');(data||[]).forEach(r=>SET[r.key]=r.value)}catch(e){}}
+async function loadSettings(){try{const {data}=await sb.from('app_settings').select('key,value');(data||[]).forEach(r=>SET[r.key]=r.value)}catch(e){}await loadClosed()}
+// modules fermés par les enseignants : pour un étudiant, l'union de ceux de ses enseignants ; pour un enseignant (aperçu étudiant), les siens
+var CLOSED=new Set();
+async function loadClosed(){CLOSED=new Set();if(!ME)return;try{if(ME.role==='etudiant'){const {data}=await sb.rpc('my_closed_modules');CLOSED=new Set(data||[])}else{const {data}=await sb.from('teacher_settings').select('closed').eq('teacher_id',ME.id).maybeSingle();CLOSED=new Set((data&&data.closed)||[])}}catch(e){}}
+const stuClosed=k=>!!ME&&role()==='etudiant'&&CLOSED.has(k);
+const MODS=[['reform','Retravailler la problématique (reformulation avec Claude)','reformulation_etudiants',false],['axes','Axes de l\'état de l\'art et fiches d\'axes','fiches_axes_etudiants',true],['methode','Méthode (propositions de méthodes de recueil)','methode_etudiants',false],['planmem','Plan du mémoire (options de plan, export Word ou Google Docs)','planmem_etudiants',false]];
+const adminOpen=m=>m[3]?SET[m[2]]===true:SET[m[2]]!==false;
+function tsBox(){return `<details class="box tsbox"><summary><b>Modules ouverts à mes étudiants</b> <span class="note">${CLOSED.size?CLOSED.size+' fermé(s)':'tous ceux ouverts par l\'administrateur'}</span></summary><p class="note">Vous pouvez fermer certains modules pour vos étudiants, par exemple pour avancer pas à pas. Vous ne pouvez pas ouvrir un module que l'administrateur a fermé. Si un étudiant a plusieurs enseignants, un module fermé par l'un d'eux est fermé pour lui.</p>${MODS.map(m=>{const ao=adminOpen(m);return `<label class="check"><input type="checkbox" data-tsmod="${m[0]}"${ao&&!CLOSED.has(m[0])?' checked':''}${ao?'':' disabled'}> ${esc(m[1])}${ao?'':' <span class="note">(fermé par l\'administrateur)</span>'}</label>`}).join('')}<p class="note" id="tsState"></p></details>`}
+document.addEventListener('change',async e=>{const k=e.target.dataset&&e.target.dataset.tsmod;if(!k)return;if(e.target.checked)CLOSED.delete(k);else CLOSED.add(k);
+  const {error}=await sb.from('teacher_settings').upsert({teacher_id:ME.id,closed:[...CLOSED],updated_at:new Date().toISOString()});
+  const st=$('tsState');if(st)st.textContent=error?'Erreur : '+error.message:'Enregistré. Vos étudiants verront le changement à leur prochain chargement de page.';
+  const sm=document.querySelector('.tsbox summary .note');if(sm)sm.textContent=CLOSED.size?CLOSED.size+' fermé(s)':'tous ceux ouverts par l\'administrateur'});
 let PREVIEW=false;try{PREVIEW=sessionStorage.getItem('memPreview')==='1'}catch(e){}
 const role=()=>ME&&(ME.role==='admin'||(ME.role==='enseignant'&&SANDBOX))&&PREVIEW?'etudiant':ME&&ME.role;
-const fichesOn=()=>SET.fiches_axes_etudiants===true;
+const fichesOn=()=>SET.fiches_axes_etudiants===true&&!stuClosed('axes');
 function setPreview(on){PREVIEW=on;try{sessionStorage.setItem('memPreview',on?'1':'0')}catch(e){}syncPreview();if(on&&!SANDBOX&&location.hash!=='#atelier')location.hash='#atelier';else route();if(MEM){renderAxes();updAxBtn();fillRfTarget();syncSettings()}syncMode()}
 function syncHelp(){const a=$('lnkHelp');if(a&&ME)a.href='aide.html#'+({etudiant:'etudiant',enseignant:'enseignant',admin:'admin'}[role()]||'etudiant')}
 function syncPreview(){syncHelp();const adm=ME&&(ME.role==='admin'||(ME.role==='enseignant'&&!!SANDBOX));$('btnPreview').hidden=!adm||PREVIEW;$('previewBar').hidden=!adm||!PREVIEW}
