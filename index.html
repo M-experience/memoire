@@ -138,6 +138,7 @@ table.t{width:100%;border-collapse:collapse;font-size:15px;margin-top:12px}.t th
 @media(max-width:600px){.step{padding-left:30px;margin-left:12px}.num{left:-15px;width:28px;height:28px;font-size:13px}.grid2{grid-template-columns:minmax(0,1fr)}.card .head{grid-template-columns:minmax(0,1fr)}.stamp{justify-self:start}}
 @media(prefers-reduced-motion:reduce){.bar i{transition:none}}
 .previewBar[hidden]{display:none}
+.budgetBar{background:light-dark(#fdecea,#3a1d1b);border:2px solid light-dark(#e08a80,#7a3a33);border-radius:12px;padding:12px 16px;margin:14px 0;font-size:15px}.budgetBar[hidden]{display:none}.budgetBar.warn{background:light-dark(#fff6e0,#2e2615);border-color:light-dark(#e6c26a,#6b5526)}
 .sbxBar{background:light-dark(#fff1e6,#2e2218);border:2px solid light-dark(#e9a46a,#7a5333);border-radius:12px;padding:12px 16px;margin:0 0 18px}.sbxBar[hidden]{display:none}
 /* zones de couleur */
 #vAtelier .step{isolation:isolate;padding-right:22px;padding-bottom:34px;margin-bottom:14px;--zone:transparent;--zb:var(--line)}
@@ -211,6 +212,7 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 
 <div class="row claude-bar"><span id="aiState"></span><button class="small" id="btnCfg">Réglages</button><button class="small" id="btnCost">Coûts IA : 0,00 $</button></div>
 <div class="box" id="costPanel" hidden></div>
+<div class="budgetBar" id="budgetBar" hidden></div>
 <div class="box" id="envWarn" hidden style="border:2px solid var(--red);margin-top:20px"></div>
 <nav class="secnav" id="secNav" aria-label="Rubriques"><button data-go="s1">Sujet</button><button data-go="s2">Mots-clés</button><button data-go="sAx">Axes</button><button data-go="s3">Tri des références</button><button data-go="s4">Suivi et échanges</button><button data-go="sClip">Presse-papiers <span id="clipN" class="note"></span></button></nav>
 <section class="step" id="s1">
@@ -377,7 +379,7 @@ const usd=x=>{const d=x===0?2:x<0.01?4:x<0.1?3:2;return x.toLocaleString('fr-FR'
 function costOf(m,i,o){const p=PRICE[m]||PRICE['claude-sonnet-5-5'];const big=m==='claude-haiku-5-5'&&i>100000?5:1;return (i*p[0]+o*p[1])*big/1e6}
 async function loadCost(){if(!ME)return;const {data}=await sb.from('ai_usage').select('task,model,input_tokens,output_tokens,cost_usd').eq('user_id',ME.id).gte('created_at',yearStartISO()).limit(5000);
   const C={};for(const r of data||[]){const k=r.task+'|'+r.model;const c=C[k]||(C[k]={i:0,o:0,n:0,refs:0,usd:0});c.i+=r.input_tokens;c.o+=r.output_tokens;c.n++;c.usd+=+r.cost_usd;if(r.task==='ev')c.refs+=8}
-  S.cost=C;const spent=Object.values(C).reduce((a,c)=>a+c.usd,0);BUDGET={spent,limit:+ME.ai_budget_usd,unlimited:ME.role==='admin'};renderCost();syncMode()}
+  S.cost=C;const spent=Object.values(C).reduce((a,c)=>a+c.usd,0);BUDGET={spent,limit:+ME.ai_budget_usd,unlimited:ME.role==='admin'};renderCost();syncMode();syncBudgetBar()}
 function renderCost(){const C=S.cost||{};let tot=0;const rows=Object.entries(C).map(([k,r])=>{const [t,m]=k.split('|');const c=r.usd!=null?r.usd:costOf(m,r.i,r.o);tot+=c;return `<tr><td>${esc(TASKS[t]||t)}</td><td>${esc(MNAME[m]||m)}</td><td>${r.n}</td><td>${r.i.toLocaleString('fr-FR')}</td><td>${r.o.toLocaleString('fr-FR')}</td><td>${usd(c)}</td></tr>`});
   $('btnCost').textContent='Coûts IA : '+usd(tot);
   const ev=Object.entries(C).filter(([k])=>k.startsWith('ev|'));const refs=ev.reduce((a,[,r])=>a+r.refs,0);
@@ -394,7 +396,7 @@ async function llm(prompt,model,max=2500,task='kw'){
   // texte libre ; si la réponse est coupée (limite de longueur), on demande la suite, deux fois au plus
   const call=async messages=>{
     const {data,error}=await sb.functions.invoke('claude',{body:{model,max_tokens:max,messages,task,memoire_id:MEM&&MEM.id}});
-    if(error){let msg=error.message;try{const j=await error.context.json();msg=(j.error&&j.error.message)||msg}catch(e){}throw new Error(msg)}
+    if(error){let msg=error.message,code='';try{const j=await error.context.json();msg=(j.error&&j.error.message)||msg;code=j.error&&j.error.code}catch(e){}if(code==='budget'){budgetHit();msg='Budget IA atteint : contactez l\'administrateur de Memoire pour une rallonge.'}throw new Error(msg)}
     if(data&&data.budget)BUDGET=data.budget;
     return {text:((data&&data.content)||[]).filter(b=>b.type==='text').map(b=>b.text).join(''),stop:data&&data.stop_reason};
   };
@@ -423,7 +425,7 @@ async function llmJSON(prompt,model,max,task,schemaName){
   let lastErr;
   for(let attempt=0;attempt<2;attempt++){
     const {data,error}=await sb.functions.invoke('claude',{body:{model,max_tokens:attempt?Math.min(max*2,6000):max,messages:[{role:'user',content:prompt}],task,memoire_id:MEM&&MEM.id,schema:SCHEMAS[schemaName]}});
-    if(error){let msg=error.message;try{const j=await error.context.json();msg=(j.error&&j.error.message)||msg}catch(e){}throw new Error(msg)}
+    if(error){let msg=error.message,code='';try{const j=await error.context.json();msg=(j.error&&j.error.message)||msg;code=j.error&&j.error.code}catch(e){}if(code==='budget'){budgetHit();msg='Budget IA atteint : contactez l\'administrateur de Memoire pour une rallonge.'}throw new Error(msg)}
     if(data&&data.budget)BUDGET=data.budget;loadCost();
     const blocks=(data&&data.content)||[];
     const tu=blocks.find(b=>b.type==='tool_use');if(tu&&tu.input)return tu.input;
@@ -454,7 +456,14 @@ function parseJSON(t){
     if(out.length)return out}
   throw new Error('Réponse de Claude illisible (JSON mal formé).');
 }
-const aiOn=()=>$('mode').value!=='none';
+let BUDGET_HIT=false;
+const aiOn=()=>$('mode').value!=='none'&&!BUDGET_HIT;
+const adminContact=()=>{const c=String(SET.contact_admin||'').trim();return c?` : <a href="mailto:${esc(c)}?subject=${encodeURIComponent('Memoire - budget IA')}">${esc(c)}</a>`:''};
+function budgetHit(){BUDGET_HIT=true;syncBudgetBar()}
+function syncBudgetBar(){const el=$('budgetBar');if(!el)return;const b=BUDGET;
+  if(BUDGET_HIT||(b&&!b.unlimited&&b.limit>0&&b.spent>=b.limit)){BUDGET_HIT=true;el.className='budgetBar';el.innerHTML='<b>Votre budget d\'assistance IA pour l\'année est épuisé.</b> Les fonctions qui font appel à Claude (mots-clés, reformulation, avis sur les références, plan) sont suspendues ; la recherche documentaire et le tri restent disponibles. Pour continuer, contactez l\'administrateur de Memoire'+adminContact()+'.';el.hidden=false}
+  else if(b&&!b.unlimited&&b.limit>0&&b.spent>=0.8*b.limit){el.className='budgetBar warn';el.innerHTML='Vous avez utilisé '+Math.round(100*b.spent/b.limit)+' % de votre budget d\'assistance IA pour l\'année. Si vous en avez besoin de davantage, contactez l\'administrateur de Memoire'+adminContact()+'.';el.hidden=false}
+  else el.hidden=true}
 const aiNote=()=>'';
 
 /* ---------- traduction sans IA : glossaire du domaine, puis MyMemory ---------- */
@@ -1395,7 +1404,9 @@ async function viewAdmin(){
   el.innerHTML=`<h1>Administration</h1>
 <div class="tally"><span><b>${(ps||[]).length}</b>comptes</span><span><b>${studs.length}</b>étudiants actifs</span><span><b>${teach.length}</b>enseignants et admins</span><span><b>${esc(usd(total))}</b>dépense IA de l'année</span></div>
 <h2>Paramètres</h2>
-<h3>Ce que voient les étudiants</h3>
+<label for="setContact">Adresse de contact de l'administrateur (indiquée aux utilisateurs dont le budget IA est épuisé)</label>
+<div class="row" style="margin-top:4px"><input type="email" id="setContact" value="${esc(SET.contact_admin||'')}" placeholder="ex. contact@ecole-edm.fr" style="max-width:360px"><button class="small" id="btnContact">Enregistrer</button></div>
+<h3 style="margin-top:18px">Ce que voient les étudiants</h3>
 <label class="check"><input type="checkbox" id="setFiches"${SET.fiches_axes_etudiants===true?' checked':''}> Partie « Axes de l'état de l'art » et fiches d'axes, activée pour tous</label>
 <p class="note" style="margin-top:0">Désactivé : la partie « Axes de l'état de l'art » (axes, fiches, classement du corpus par axe) est masquée pour tout le monde, étudiants, enseignants et administrateur, y compris dans les pages de suivi et les essais. Les axes déjà créés sont conservés et réapparaissent si vous réactivez l'option.</p>
 <label class="check"><input type="checkbox" id="setReform"${SET.reformulation_etudiants!==false?' checked':''}> Aide à la reformulation de la problématique, accessible aux étudiants</label>
@@ -1421,6 +1432,7 @@ ${(ps||[]).map(p=>`<tr><td><b>${esc(p.full_name||'-')}</b><div class="note">${es
   const st=m=>{$('aSt').textContent=m};
   const setBox=(id,key,on,off)=>{$(id).onchange=async e=>{const v=e.target.checked;const {error}=await sb.from('app_settings').upsert({key,value:v,updated_at:new Date().toISOString()});if(error){st(error.message);e.target.checked=!v;return}SET[key]=v;st(v?on:off)}};
   el.querySelectorAll('[data-ens]').forEach(cb=>{const k='ens_'+cb.dataset.ens;cb.id='set_'+k;setBox(cb.id,k,'Réglage enregistré : visible par les enseignants.','Réglage enregistré : masqué pour les enseignants.')});
+  $('btnContact').onclick=async()=>{const v=$('setContact').value.trim();const {error}=await sb.from('app_settings').upsert({key:'contact_admin',value:v,updated_at:new Date().toISOString()});if(error){st(error.message);return}SET.contact_admin=v;st('Adresse de contact enregistrée.')};
   setBox('setReglages','reglages_claude_etudiants','Réglages Claude visibles par les étudiants.','Réglages Claude masqués pour les étudiants.');
   setBox('setReform','reformulation_etudiants','Reformulation activée pour les étudiants.','Reformulation masquée pour les étudiants.');
   setBox('setJustif','reformulation_justif_obligatoire','Justification obligatoire.','Justification facultative.');
