@@ -142,6 +142,8 @@ table.t{width:100%;border-collapse:collapse;font-size:15px;margin-top:12px}.t th
 @media(max-width:600px){.step{padding-left:30px;margin-left:12px}.num{left:-15px;width:28px;height:28px;font-size:13px}.grid2{grid-template-columns:minmax(0,1fr)}.card .head{grid-template-columns:minmax(0,1fr)}.stamp{justify-self:start}}
 @media(prefers-reduced-motion:reduce){.bar i{transition:none}}
 .previewBar[hidden]{display:none}
+.rnote{width:100%;margin-top:8px;font-size:15px;line-height:1.45;min-height:64px;resize:vertical;background:var(--bg)}
+@supports (field-sizing:content){.rnote{field-sizing:content;max-height:50vh}}
 .s4help{margin:2px 0 10px;font-size:13.5px}
 .fbbtn{background:light-dark(#fff1c9,#3a3015);border-color:light-dark(#e2b84a,#7a6328);font-weight:600}
 .fbdlg{max-width:620px;width:92vw;border:1.5px solid var(--line);border-radius:14px;padding:22px 24px;background:var(--bg);color:var(--ink)}.fbdlg::backdrop{background:rgba(0,0,0,.35)}
@@ -934,7 +936,7 @@ function render(){
 ${e.resume?`<p><span class="k">Résumé.</span> ${esc(e.resume)}</p>`:''}${e.apport?`<p><span class="k">Pour votre problématique.</span> ${esc(e.apport)}</p>`:''}${e.axe?`<p class="note">Axe : ${esc(e.axe)}</p>`:''}
 <div class="src">${x.srcs.map(s=>`<span class="tag">${esc(s)}</span>`).join('')}${x.abstract?'':'<span class="tag">sans résumé</span>'}<span class="tag">trouvé via : ${esc(String(x.via).slice(0,60))}</span></div>
 ${x.abstract?`<details><summary>Résumé d'origine</summary><p>${esc(x.abstract)}</p></details>`:''}
-<div class="row stat"><select data-st="${esc(x.id)}" aria-label="Mon statut">${Object.entries(STL).map(([k,l])=>`<option value="${k}"${(x.status||'a_trier')===k?' selected':''}>${l}</option>`).join('')}</select><input data-nt="${esc(x.id)}" placeholder="Note de lecture" value="${esc(x.note||'')}"></div></article>`}).join('')||'<p class="note">Aucune référence pour ces filtres.</p>';
+<div class="row stat"><select data-st="${esc(x.id)}" aria-label="Mon statut">${Object.entries(STL).map(([k,l])=>`<option value="${k}"${(x.status||'a_trier')===k?' selected':''}>${l}</option>`).join('')}</select><span class="note" style="margin:0">${x.note?'Note enregistrée':'Ajoutez une note de lecture ci-dessous'}</span></div><textarea class="rnote" data-nt="${esc(x.id)}" rows="2" maxlength="4000" placeholder="Note de lecture : idées clés, citation et page, lien avec votre problématique, ce que vous en retenez…">${esc(x.note||'')}</textarea></article>`}).join('')||'<p class="note">Aucune référence pour ces filtres.</p>';
   $('plan').innerHTML=S.plan?'<div class="plan"><div class="planhd"><h2>Esquisse de plan</h2><button class="small" id="btnCopyPlan" title="Copier le plan, titres et mise en forme compris, pour le coller dans un traitement de texte">Copier le plan</button></div>'+md(S.plan)+'</div>':'';
   if(S.plan)$('btnCopyPlan').onclick=e=>copyAndKeep(e.target,'plan','Plan d\'état de l\'art'+($('title').value.trim()?' : '+$('title').value.trim():'')+' ('+nowD()+')',S.plan,$('title').value.trim()?'':'');
 }
@@ -1015,8 +1017,9 @@ async function saveEval(list,model){
     return {...refRow(x),ai_verdict:v,ai_score:Math.max(0,Math.min(100,Math.round(+e.score||0))),ai_resume:String(e.resume||'').slice(0,2000),ai_apport:String(e.apport||'').slice(0,2000),ai_axe:String(e.axe||'').slice(0,300),ai_model:model,ai_auto:false,axis_ids:x.axes||[]}});
   const {error}=await sb.from('refs').upsert(rows,{onConflict:'id'});renderAxes();if(error)$('st3').innerHTML='<span class="err">Enregistrement de l\'évaluation impossible : '+esc(error.message)+'</span>';
 }
+const NT={};document.addEventListener('input',e=>{const nt=e.target.dataset&&e.target.dataset.nt;if(!nt)return;clearTimeout(NT[nt]);setSaved('Saisie…');NT[nt]=setTimeout(()=>e.target.dispatchEvent(new Event('change',{bubbles:true})),1500)});
 document.addEventListener('change',async e=>{
-  const st=e.target.dataset&&e.target.dataset.st,nt=e.target.dataset&&e.target.dataset.nt;
+  const st=e.target.dataset&&e.target.dataset.st,nt=e.target.dataset&&e.target.dataset.nt;if(nt)clearTimeout(NT[nt]);
   if(!st&&!nt||!MEM)return;const id=st||nt;const it=S.items.find(x=>x.id===id);if(!it)return;
   const patch=st?{student_status:e.target.value}:{student_note:e.target.value.slice(0,4000)};
   if(st)it.status=e.target.value;else it.note=e.target.value;
