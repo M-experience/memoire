@@ -1073,7 +1073,7 @@ async function loadAtelier(sbx){
   if(!$('mode').value)$('mode').value='claude';
   S.kwFr=ws.kwFr||[];S.kwEn=ws.kwEn||[];S.angles=ws.angles||[];S.sugAuthors=ws.sugAuthors||[];S.axes=ws.axes||[];S.clips=ws.clips||[];S.plan=m.plan_draft||'';
   qEdited=!!(ws.qFr||ws.qEn);
-  $('nameRow').hidden=!!ME.full_name;
+  $('nameRow').hidden=!!ME.full_name||!!sbx||ME.role!=='etudiant';
   await loadRefs();
   renderKw();const hasKw=!!(S.kwFr.length||S.kwEn.length);$('s2body').classList.toggle('off',!hasKw);$('sAx').classList.toggle('off',!(hasKw||(S.axes||[]).length));$('s3').classList.toggle('off',!S.items.length);
   render();renderAxes();renderClips();fillRfTarget();CURSEC='s1';applyView();syncSettings();['title','prob'].forEach(k=>growBig($(k)));syncMode();loadCost();loadHistory();setSaved('');
