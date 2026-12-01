@@ -89,6 +89,9 @@ details.settings summary{cursor:pointer;font-weight:500}
 .err{color:var(--red)}
 .step{scroll-margin-top:130px}
 .secnav{position:sticky;top:58px;z-index:4;display:flex;gap:6px;overflow-x:auto;padding:10px 0;margin:16px 0 0;background:var(--bg);border-bottom:1.5px solid var(--line)}
+.secnav .viewmode{margin-left:auto;order:99;font-size:13px;color:var(--mute)}
+body.tabs #vAtelier section.step.tabHide{display:none!important}
+body.tabs #vAtelier section.step{min-height:50vh}
 .secnav button{flex:none;min-height:36px;font-size:14px;border-color:var(--line)}.secnav button.on{border-color:var(--ink);background:var(--paper)}
 .axes{display:grid;gap:16px;margin-top:16px}
 .axis{border:1.5px solid var(--line);border-radius:10px;background:var(--bg)}
@@ -214,7 +217,7 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <div class="box" id="costPanel" hidden></div>
 <div class="budgetBar" id="budgetBar" hidden></div>
 <div class="box" id="envWarn" hidden style="border:2px solid var(--red);margin-top:20px"></div>
-<nav class="secnav" id="secNav" aria-label="Rubriques"><button data-go="s1">Sujet</button><button data-go="s2">Mots-clés</button><button data-go="sAx">Axes</button><button data-go="s3">Tri des références</button><button data-go="s4">Suivi et échanges</button><button data-go="sClip">Presse-papiers <span id="clipN" class="note"></span></button></nav>
+<nav class="secnav" id="secNav" aria-label="Rubriques"><button class="viewmode" id="btnViewMode" title="Changer d'affichage : une rubrique à la fois ou page continue">▤ Page continue</button><button data-go="s1">Sujet</button><button data-go="s2">Mots-clés</button><button data-go="sAx">Axes</button><button data-go="s3">Tri des références</button><button data-go="s4">Suivi et échanges</button><button data-go="sClip">Presse-papiers <span id="clipN" class="note"></span></button></nav>
 <section class="step" id="s1">
 <div class="num">1</div>
 <h2>Votre sujet</h2>
@@ -577,7 +580,7 @@ Pour les auteurs, cite 5 à 10 chercheurs réels et reconnus sur ces questions, 
       $('reform').textContent=d.reformulation?('Problématique reformulée : '+d.reformulation):'';
     }
     $('st1').textContent='';renderKw();$('s2body').classList.remove('off');axesFromAngles();$('sAx').classList.remove('off');renderAxes();fillRfTarget();saveAll();
-    $('s2').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+    goSec('s2');
   }catch(e){$('st1').innerHTML='<span class="err">'+esc(e.message)+'</span>'}
   b.disabled=false;
 });
@@ -759,7 +762,7 @@ $('btnSearch').addEventListener('click',async()=>{
       :'Aucune référence trouvée, même après élargissement. Pistes : employer des termes plus généraux ou des synonymes (« outils collaboratifs » plutôt qu\'un nom de logiciel), ajouter des concepts en anglais, abaisser l\'année de départ, ajouter un auteur de référence, ou reformuler la problématique en mots plus courants dans la littérature.';
   }
   $('st2').textContent=msg;$('bar2').style.width='100%';
-  if(items.length)$('s3').classList.remove('off');
+  if(items.length){$('s3').classList.remove('off');if(TABS){$('st2').insertAdjacentHTML('beforeend',' ');const b=document.createElement('button');b.className='small main';b.textContent='Voir le tri des références →';b.style.marginTop='8px';b.onclick=()=>goSec('s3');$('st2').after(b);setTimeout(()=>b.remove(),600000)}}
   if(!aiOn())await autoClassify();
   await sb.from('searches').insert({memoire_id:MEM.id,queries:{fr:qFr,en:qEn,authors:auth},counts,total:items.length,relevant});
   logAct('search',{total:items.length,relevant});
@@ -827,7 +830,7 @@ N'ajoute aucune référence absente de la liste. Réponds en Markdown simple : t
 
 Références :
 ${JSON.stringify(refs)}`;
-  try{S.plan=await llm(p,$('modelBig').value,6000,'plan');$('st3').textContent='';render();saveAll();logAct('plan',{});$('plan').scrollIntoView({behavior:'smooth'})}catch(e){$('st3').innerHTML='<span class="err">'+esc(e.message)+'</span>'}
+  try{S.plan=await llm(p,$('modelBig').value,6000,'plan');$('st3').textContent='';render();saveAll();logAct('plan',{});goSec('s3',$('plan'))}catch(e){$('st3').innerHTML='<span class="err">'+esc(e.message)+'</span>'}
   b.disabled=false;
 });
 function impLine(){const f=w=>S.kwFr.filter(k=>k.on&&k.w===w).map(k=>k.t+(k.en?' / '+k.en:'')).join(' ; ');const e=f(3),i=f(2);return (e?'Concepts essentiels : '+e+'\n':'')+(i?'Concepts importants : '+i:'')}
@@ -968,7 +971,7 @@ function renderClips(){const el=$('clips');if(!el)return;const L=S.clips||[];$('
     d.querySelector('[data-cld]').onclick=()=>{S.clips=S.clips.filter(x=>x!==c);renderClips();saveAll()}})}
 $('btnClipAll').onclick=e=>{const L=S.clips||[];copyText(e.target,L.map(clipPlain).join('\n\n\n'),L.map(clipHtml).join(''))};
 function copyAndKeep(btn,kind,title,text,detail){const c=addClip(kind,title,text,detail);copyText(btn,clipPlain(c),clipHtml(c));$('stClip').textContent='';
-  const n=btn.parentNode.querySelector('.kept');if(!n)btn.insertAdjacentHTML('afterend','<span class="note kept">rangé dans le <a href="#" onclick="document.getElementById(\'sClip\').scrollIntoView({behavior:\'smooth\'});return false">presse-papiers</a></span>')}
+  const n=btn.parentNode.querySelector('.kept');if(!n)btn.insertAdjacentHTML('afterend','<span class="note kept">rangé dans le <a href="#" onclick="goSec(\'sClip\');return false">presse-papiers</a></span>')}
 
 /* ---------- reformulation de la problématique ---------- */
 const RFDIR={general:'Plus générale',specifique:'Plus spécifique',orienter:'Orientée'};
@@ -1010,7 +1013,7 @@ function renderRf(){const el=$('rfOut');if(!RF){el.innerHTML='';return}
   el.querySelectorAll('[data-rfpick]').forEach(b=>b.onclick=()=>{RF.pick=+b.dataset.rfpick;renderRf();const t=$('rfJust');t.focus();t.oninput=()=>{$('rfOk').disabled=justifReq()&&!t.value.trim()}});
   if($('rfOk'))$('rfOk').onclick=async()=>{const v=RF.list[RF.pick],j=$('rfJust').value.trim();if(justifReq()&&!j)return;
     $('prob').value=v.problematique;growBig($('prob'));saveAll();await saveVersion('Reformulation ('+lab.toLowerCase()+')'+(j?' : '+j:''));logAct('reformulation',{dir:RF.dir});
-    RF=null;renderRf();$('stRf').innerHTML='Problématique mise à jour et enregistrée dans l\'historique. <button class="small" id="rfKw">Proposer des mots-clés à partir de cette problématique</button>';$('rfKw').onclick=()=>{$('s2').scrollIntoView({behavior:'smooth'});$('btnKw').click()}};
+    RF=null;renderRf();$('stRf').innerHTML='Problématique mise à jour et enregistrée dans l\'historique. <button class="small" id="rfKw">Proposer des mots-clés à partir de cette problématique</button>';$('rfKw').onclick=()=>{goSec('s2');$('btnKw').click()}};
   if($('rfCancel'))$('rfCancel').onclick=()=>{delete RF.pick;renderRf()};
   $('rfClose').onclick=()=>{RF=null;renderRf()};
 }
@@ -1073,11 +1076,11 @@ async function loadAtelier(sbx){
   $('nameRow').hidden=!!ME.full_name;
   await loadRefs();
   renderKw();const hasKw=!!(S.kwFr.length||S.kwEn.length);$('s2body').classList.toggle('off',!hasKw);$('sAx').classList.toggle('off',!(hasKw||(S.axes||[]).length));$('s3').classList.toggle('off',!S.items.length);
-  render();renderAxes();renderClips();fillRfTarget();syncSettings();['title','prob'].forEach(k=>growBig($(k)));syncMode();loadCost();loadHistory();setSaved('');
+  render();renderAxes();renderClips();fillRfTarget();CURSEC='s1';applyView();syncSettings();['title','prob'].forEach(k=>growBig($(k)));syncMode();loadCost();loadHistory();setSaved('');
 }
 $('btnName').addEventListener('click',async()=>{const v=$('myName').value.trim();if(!v)return;const {error}=await sb.from('profiles').update({full_name:v}).eq('id',ME.id);if(!error){ME.full_name=v;$('nameRow').hidden=true;$('meName').textContent=v}});
 
-function syncSandbox(name){const on=!!SANDBOX;syncPreview();$('sbxBar').hidden=!on;if(on)$('sbxName').textContent=name||SANDBOX;$('atTitle').textContent=on?'Essai : '+(name||SANDBOX):'Mon mémoire';
+function syncSandbox(name){const on=!!SANDBOX;syncPreview();setTimeout(applyView,0);$('sbxBar').hidden=!on;if(on)$('sbxName').textContent=name||SANDBOX;$('atTitle').textContent=on?'Essai : '+(name||SANDBOX):'Mon mémoire';
   $('s4').style.display=on?'none':'';const nb=document.querySelector('#secNav [data-go=s4]');if(nb)nb.style.display=on?'none':''}
 async function leaveSandbox(){await flush();MEM=null;MEMKEY=null;SANDBOX=null;if(PREVIEW&&ME.role!=='admin'){PREVIEW=false;try{sessionStorage.setItem('memPreview','0')}catch(e){}}syncPreview();location.hash='#etudiants'}
 $('sbxQuit').onclick=leaveSandbox;
@@ -1130,7 +1133,7 @@ document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('.ax
 function parseConcepts(t){return t.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const w=l.startsWith('★★')?3:l.startsWith('★')?2:1;const [fr,en]=l.replace(/^★+\s*/,'').split(/\s*\/\s*/);return {fr:fr||'',en:en||'',poids:w}})}
 function parseReq(t){const L=t.split('\n').map(l=>l.trim()).filter(Boolean);const k=L.findIndex(l=>/^EN:?$/i.test(l));return k<0?{fr:L,en:[]}:{fr:L.slice(0,k),en:L.slice(k+1)}}
 document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.aplan){const c=e.target.closest('[data-axi]');const a=S.axes[+c.dataset.axi];if(a){a.plan=e.target.checked;saveAll()}return}if(e.target.dataset&&e.target.dataset.asel){const c=e.target.closest('[data-axi]');const a=S.axes[+c.dataset.axi];if(a){a.sel=e.target.checked;saveAll();updAxBtn()}return}});
-function updAxBtn(){const axOn=fichesOn();$('sAx').style.display=axOn?'':'none';const nb=document.querySelector('#secNav [data-go=sAx]');if(nb)nb.style.display=axOn?'':'none';let k=0;document.querySelectorAll('#vAtelier section.step').forEach(sec=>{if(sec.style.display==='none')return;const n=sec.querySelector('.num');if(n)n.textContent=++k});$('btnAxEnrich').hidden=!fichesOn();const lead=$('axLead');if(lead)lead.textContent=fichesOn()?lead.dataset.on:lead.dataset.off;const n=(S.axes||[]).filter(a=>a.titre&&a.sel===true).length,t=(S.axes||[]).filter(a=>a.titre).length;const b=$('btnAxEnrich');if(!b.dataset.busy)b.disabled=!!t&&!n;b.textContent=!t?'Proposer des axes':n?'Développer '+(n>1?'les '+n+' axes cochés':'l\'axe coché'):'Cochez les axes à développer'}
+function updAxBtn(){const axOn=fichesOn();$('sAx').style.display=axOn?'':'none';const nb=document.querySelector('#secNav [data-go=sAx]');if(nb)nb.style.display=axOn?'':'none';let k=0;document.querySelectorAll('#vAtelier section.step').forEach(sec=>{if(sec.style.display==='none')return;const n=sec.querySelector('.num');if(n)n.textContent=++k});if(typeof applyView==='function')try{applyView()}catch(e){}$('btnAxEnrich').hidden=!fichesOn();const lead=$('axLead');if(lead)lead.textContent=fichesOn()?lead.dataset.on:lead.dataset.off;const n=(S.axes||[]).filter(a=>a.titre&&a.sel===true).length,t=(S.axes||[]).filter(a=>a.titre).length;const b=$('btnAxEnrich');if(!b.dataset.busy)b.disabled=!!t&&!n;b.textContent=!t?'Proposer des axes':n?'Développer '+(n>1?'les '+n+' axes cochés':'l\'axe coché'):'Cochez les axes à développer'}
 document.addEventListener('change',e=>{const f=e.target.dataset&&e.target.dataset.af;if(!f)return;const card=e.target.closest('[data-axi]');const a=S.axes[+card.dataset.axi];if(!a)return;
   if(f==='concepts')a.concepts=parseConcepts(e.target.value);else if(f==='requetes'){const r=parseReq(e.target.value);a.requetes_fr=r.fr;a.requetes_en=r.en}else a[f]=e.target.value;saveAll()});
 document.addEventListener('click',async e=>{const act=e.target.dataset&&e.target.dataset.aa;if(!act)return;const card=e.target.closest('[data-axi]');const i=+card.dataset.axi;const a=S.axes[i];if(!a)return;
@@ -1280,8 +1283,19 @@ $('btnAxEnrich').addEventListener('click',async()=>{
 });
 
 /* menu des rubriques */
-document.querySelectorAll('#secNav [data-go]').forEach(bt=>bt.addEventListener('click',()=>{const t=$(bt.dataset.go);if(t)t.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})}));
-function secSpy(){if($('vAtelier').hidden)return;let cur='s1';for(const id of ['s1','s2','sAx','s3','s4','sClip']){const el=$(id);if(el&&!el.classList.contains('off')&&el.getBoundingClientRect().top<170)cur=id}
+/* affichage par onglets : une rubrique à la fois */
+let TABS=true;try{TABS=localStorage.getItem('memView')!=='scroll'}catch(e){}
+let CURSEC='s1';
+const secOk=id=>{const el=$(id);return el&&el.style.display!=='none'};
+function applyView(){document.body.classList.toggle('tabs',TABS);$('btnViewMode').textContent=TABS?'▤ Page continue':'▦ Une rubrique à la fois';
+  if(TABS){if(!secOk(CURSEC))CURSEC='s1';['s1','s2','sAx','s3','s4','sClip'].forEach(id=>{const el=$(id);if(el)el.classList.toggle('tabHide',id!==CURSEC)});document.querySelectorAll('#secNav [data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===CURSEC))}
+  else{document.querySelectorAll('#vAtelier section.step.tabHide').forEach(el=>el.classList.remove('tabHide'));secSpy()}}
+function goSec(id,anchor){if(TABS){CURSEC=id;applyView();const nav=$('secNav');const y=nav.getBoundingClientRect().top+scrollY-70;if(scrollY>y)scrollTo({top:y});if(anchor)setTimeout(()=>anchor.scrollIntoView({block:'start'}),30)}
+  else (anchor||$(id)).scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
+$('btnViewMode').onclick=()=>{TABS=!TABS;try{localStorage.setItem('memView',TABS?'tabs':'scroll')}catch(e){}applyView()};
+document.querySelectorAll('#secNav [data-go]').forEach(bt=>bt.addEventListener('click',()=>goSec(bt.dataset.go)));
+if(false)document.querySelectorAll('#secNav [data-go]').forEach(bt=>bt.addEventListener('click',()=>{const t=$(bt.dataset.go);if(t)t.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})}));
+function secSpy(){if($('vAtelier').hidden||TABS)return;let cur='s1';for(const id of ['s1','s2','sAx','s3','s4','sClip']){const el=$(id);if(el&&!el.classList.contains('off')&&el.getBoundingClientRect().top<170)cur=id}
   document.querySelectorAll('#secNav button').forEach(b=>b.classList.toggle('on',b.dataset.go===cur))}
 window.addEventListener('scroll',()=>requestAnimationFrame(secSpy),{passive:true});
 
