@@ -969,7 +969,7 @@ const settingsOn=()=>!ME||role()!=='etudiant'||SET.reglages_claude_etudiants===t
 function syncSettings(){$('settings').hidden=!settingsOn();$('btnCfg').hidden=!settingsOn()}
 const ENS={axes:'Axes de l\'état de l\'art et couverture par axe',jalons:'Jalons (validation)',versions:'Versions de la problématique',activite:'Activité récente',corpus:'Corpus détaillé',avis:'Avis de l\'IA dans le corpus',plan:'Esquisse de plan'};
 const asTeacher=()=>ME&&(role()==='enseignant'||(ME.role==='admin'&&(()=>{try{return !!sessionStorage.getItem('memViewAs')}catch(e){return false}})()));
-const tSee=k=>!asTeacher()||SET['ens_'+k]!==false;
+const tSee=k=>(k!=='axes'||fichesOn())&&(!asTeacher()||SET['ens_'+k]!==false);
 const justifReq=()=>SET.reformulation_justif_obligatoire===true;
 function fillRfTarget(){const sel=$('rfTarget');if(!sel)return;const cur=sel.value;
   const k=(S.kwFr||[]).filter(x=>x.on).sort((a,b)=>(b.w||1)-(a.w||1)).map(x=>['k:'+x.t,(x.w===3?'★★ ':x.w===2?'★ ':'')+x.t]);
@@ -1396,8 +1396,8 @@ async function viewAdmin(){
 <div class="tally"><span><b>${(ps||[]).length}</b>comptes</span><span><b>${studs.length}</b>étudiants actifs</span><span><b>${teach.length}</b>enseignants et admins</span><span><b>${esc(usd(total))}</b>dépense IA de l'année</span></div>
 <h2>Paramètres</h2>
 <h3>Ce que voient les étudiants</h3>
-<label class="check"><input type="checkbox" id="setFiches"${SET.fiches_axes_etudiants===true?' checked':''}> Partie « Axes de l'état de l'art » et fiches d'axes, accessibles aux étudiants</label>
-<p class="note" style="margin-top:0">Désactivé : toute la partie « Axes de l'état de l'art » est masquée pour les étudiants (axes, fiches, classement du corpus par axe). Les axes déjà créés sont conservés. Enseignants et administrateurs y ont toujours accès.</p>
+<label class="check"><input type="checkbox" id="setFiches"${SET.fiches_axes_etudiants===true?' checked':''}> Partie « Axes de l'état de l'art » et fiches d'axes, activée pour tous</label>
+<p class="note" style="margin-top:0">Désactivé : la partie « Axes de l'état de l'art » (axes, fiches, classement du corpus par axe) est masquée pour tout le monde, étudiants, enseignants et administrateur, y compris dans les pages de suivi et les essais. Les axes déjà créés sont conservés et réapparaissent si vous réactivez l'option.</p>
 <label class="check"><input type="checkbox" id="setReform"${SET.reformulation_etudiants!==false?' checked':''}> Aide à la reformulation de la problématique, accessible aux étudiants</label>
 <label class="check"><input type="checkbox" id="setJustif"${SET.reformulation_justif_obligatoire===true?' checked':''}> Phrase de justification obligatoire quand un étudiant adopte une reformulation</label>
 <label class="check"><input type="checkbox" id="setReglages"${SET.reglages_claude_etudiants===true?' checked':''}> Réglages de l'assistant Claude (mode, modèles) visibles par les étudiants</label>
@@ -1467,7 +1467,7 @@ const SET={fiches_axes_etudiants:false};
 async function loadSettings(){try{const {data}=await sb.from('app_settings').select('key,value');(data||[]).forEach(r=>SET[r.key]=r.value)}catch(e){}}
 let PREVIEW=false;try{PREVIEW=sessionStorage.getItem('memPreview')==='1'}catch(e){}
 const role=()=>ME&&ME.role==='admin'&&PREVIEW?'etudiant':ME&&ME.role;
-const fichesOn=()=>!ME||role()!=='etudiant'||SET.fiches_axes_etudiants===true;
+const fichesOn=()=>SET.fiches_axes_etudiants===true;
 function setPreview(on){PREVIEW=on;try{sessionStorage.setItem('memPreview',on?'1':'0')}catch(e){}syncPreview();if(on)location.hash='#atelier';route();if(MEM){renderAxes();updAxBtn();fillRfTarget();syncSettings()}syncMode()}
 function syncPreview(){const adm=ME&&ME.role==='admin';$('btnPreview').hidden=!adm||PREVIEW;$('previewBar').hidden=!adm||!PREVIEW}
 $('btnPreview').onclick=()=>setPreview(true);$('btnPreviewOff').onclick=()=>setPreview(false);
