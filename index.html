@@ -1040,7 +1040,8 @@ function addClip(kind,title,text,detail){S.clips=S.clips||[];
   const c={id:'cl'+Math.random().toString(36).slice(2,9),kind,title,text,detail:detail||'',at:new Date().toISOString()};
   S.clips=[c,...S.clips].slice(0,100);renderClips();saveAll();return c}
 const clipPlain=c=>c.title+'\n\n'+(c.kind==='plan'?mdPlain(c.text):c.text);
-const clipHtml=c=>'<h3>'+esc(c.title)+'</h3>'+(c.kind==='plan'?md(c.text):'<p>'+esc(c.text)+'</p>');
+const linesHtml=t=>String(t||'').split('\n').map(l=>{if(!l.trim())return '';const m=l.match(/^(\s*)([^:]{2,45}) : (.*)$/);const ind=l.match(/^\s*/)[0].length?' style="margin-left:1.5em"':'';return m?'<p'+ind+'><b>'+esc(m[2])+' :</b> '+esc(m[3])+'</p>':'<p'+ind+'>'+esc(l.trim())+'</p>'}).join('');
+const clipHtml=c=>'<h3>'+esc(c.title)+'</h3>'+(c.kind==='plan'?md(c.text):linesHtml(c.text));
 function renderClips(){const el=$('clips');if(!el)return;const L=S.clips||[];$('clipN').textContent=L.length?'('+L.length+')':'';$('btnClipAll').hidden=!L.length;
   el.innerHTML=L.length?L.map(c=>`<div class="clip" data-cl="${esc(c.id)}"><div class="cht"><input type="text" data-clt value="${esc(c.title)}" aria-label="Titre"><button class="small" data-clc>Copier</button><button class="link danger" data-cld>Retirer</button></div>
 <div class="src">${esc(CLIPKIND[c.kind]||c.kind)}${c.detail?' · '+esc(c.detail):''} · ${esc(fmtD(c.at))}</div><div class="txt${c.kind==='plan'?' plan':''}">${c.kind==='plan'?md(c.text):esc(c.text)}</div></div>`).join(''):'<p class="note">Rien pour l\'instant. Utilisez « Copier » sur une variante de problématique ou sur le plan d\'état de l\'art.</p>';
