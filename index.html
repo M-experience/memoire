@@ -142,6 +142,7 @@ table.t{width:100%;border-collapse:collapse;font-size:15px;margin-top:12px}.t th
 @media(max-width:600px){.step{padding-left:30px;margin-left:12px}.num{left:-15px;width:28px;height:28px;font-size:13px}.grid2{grid-template-columns:minmax(0,1fr)}.card .head{grid-template-columns:minmax(0,1fr)}.stamp{justify-self:start}}
 @media(prefers-reduced-motion:reduce){.bar i{transition:none}}
 .previewBar[hidden]{display:none}
+.s4help{margin:2px 0 10px;font-size:13.5px}
 .fbbtn{background:light-dark(#fff1c9,#3a3015);border-color:light-dark(#e2b84a,#7a6328);font-weight:600}
 .fbdlg{max-width:620px;width:92vw;border:1.5px solid var(--line);border-radius:14px;padding:22px 24px;background:var(--bg);color:var(--ink)}.fbdlg::backdrop{background:rgba(0,0,0,.35)}
 .pmgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:14px}
@@ -383,8 +384,8 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <p class="lead" id="teachersLine"></p>
 <p class="note" id="s4Sbx" hidden style="background:var(--bg);border:1.5px dashed var(--line);border-radius:8px;padding:8px 12px">Dans un essai, les étapes et les messages restent dans l'essai : ils ne sont envoyés ni à l'étudiant ni à ses enseignants.</p>
 <div class="grid2">
-<div><h3>Versions de la problématique</h3><div id="versions" class="hist"></div></div>
-<div><h3>Jalons</h3><div id="miles"></div><h3 style="margin-top:18px">Commentaires</h3><div id="comments"></div>
+<div><h3>Versions de la problématique</h3><p class="note s4help">Historique de vos titres et problématiques : chaque « Enregistrer cette version » et chaque reformulation adoptée y figure, avec votre justification. Vos enseignants le consultent dans votre suivi ; vous n'avez rien à y faire.</p><div id="versions" class="hist"></div></div>
+<div><h3>Jalons</h3><p class="note s4help">Les trois étapes du mémoire. Elles sont validées par votre enseignant depuis votre suivi ; une étape validée apparaît cochée, avec la date et le nom de l'enseignant.</p><div id="miles"></div><h3 style="margin-top:18px">Commentaires</h3><p class="note s4help">Écrivez ici à vos enseignants (question, point d'étape, demande de rendez-vous) ; leurs réponses s'affichent au-dessus du champ.</p><div id="comments"></div>
 <label for="cmtBody">Écrire à vos enseignants</label><textarea id="cmtBody" rows="3"></textarea><div class="row" style="margin-top:8px"><button class="small" id="btnCmt">Envoyer</button></div></div>
 </div>
 </section>
@@ -1316,7 +1317,13 @@ async function loadHistory(){
     sb.from('supervisions').select('teacher_id').eq('student_id',ME.id)]);
   const names=await loadNames([...(cs||[]).map(c=>c.author_id),...(sup||[]).map(s=>s.teacher_id),...(ms||[]).map(m=>m.validated_by)]);
   const t=(sup||[]).map(s=>who(names[s.teacher_id]));
-  $('teachersLine').textContent=t.length?'Suivi par : '+t.join(', ')+'.':'Aucun enseignant ne vous est encore attribué : l\'administrateur s\'en charge.';
+  if(SANDBOX){let tt=[];try{const {data:pr}=await sb.from('profiles').select('id').eq('email',SANDBOX).maybeSingle();
+      if(pr){const {data:sp}=await sb.from('supervisions').select('teacher_id').eq('student_id',pr.id);const nn=await loadNames((sp||[]).map(x=>x.teacher_id));tt=(sp||[]).map(x=>who(nn[x.teacher_id]))}
+      const {data:pp}=await sb.from('pending_supervisions').select('teacher_email').eq('student_email',SANDBOX);
+      if((pp||[]).length){const em=pp.map(x=>x.teacher_email);const [{data:rr},{data:pf}]=await Promise.all([sb.from('roster').select('email,full_name').in('email',em),sb.from('profiles').select('email,full_name').in('email',em)]);
+        em.forEach(e=>{const n=((pf||[]).find(x=>x.email===e)||(rr||[]).find(x=>x.email===e)||{}).full_name||e;if(!tt.includes(n))tt.push(n)})}}catch(e){}
+    $('teachersLine').textContent=tt.length?'Dans son espace réel, cet étudiant est suivi par : '+tt.join(', ')+'.':'Aucun enseignant n\'est encore attribué à cet étudiant (ou vous n\'avez pas accès à cette information).';}
+  else $('teachersLine').textContent=t.length?'Suivi par : '+t.join(', ')+'.':'Aucun enseignant ne vous est encore attribué : l\'administrateur s\'en charge.';
   $('versions').innerHTML=(vs||[]).length?vs.map(v=>`<div class="v"><b>${esc(fmtD(v.created_at))}</b><div><b style="color:var(--ink)">${esc(v.title)}</b></div><div>${esc(v.problematique)}</div>${v.note?`<div class="note" style="margin:4px 0 0">${esc(v.note)}</div>`:''}</div>`).join(''):'<p class="note">Aucune version enregistrée. Une version est créée à chaque « Proposer des mots-clés » ou avec « Enregistrer cette version ».</p>';
   const done=Object.fromEntries((ms||[]).map(m=>[m.kind,m]));
   $('miles').innerHTML=Object.entries(MILES).map(([k,l])=>`<span class="mile ${done[k]?'ok':''}">${done[k]?'✓ ':''}${l}${done[k]?' <span class="note">('+esc(who(names[done[k].validated_by]))+')</span>':''}</span>`).join('');
