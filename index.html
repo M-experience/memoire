@@ -1406,7 +1406,7 @@ async function loadAtelier(sbx){
   else ({data:m,error}=await sb.from('memoires').select('*').eq('student_id',ME.id).eq('year',y).is('sandbox_for',null).maybeSingle());
   if(!sbx&&!m&&!error){let t0='',p0='';try{const {data:st}=await sb.rpc('my_roster_start');const r0=(st||[])[0]||{};t0=String(r0.sujet||'').split('\n')[0].replace(/^peut[ -]?[eê]tre\s*:\s*/i,'').trim().slice(0,300);p0=String(r0.problematique||'').trim().slice(0,4000)}catch(e){}
     const r=await sb.from('memoires').insert({student_id:ME.id,year:y,title:t0,problematique:p0}).select().single();m=r.data;error=r.error}
-  if(error){$('st1').innerHTML='<span class="err">'+esc(error.message)+'</span>';return}
+  if(error){$('st1').innerHTML='<span class="err">Impossible d\'ouvrir votre mémoire : '+esc(error.message)+'. Rechargez la page ; si le problème persiste, utilisez « Une remarque ? ».</span>';try{syncSettings();syncMode();renderMeth();renderPlanM();updAxBtn()}catch(e){}return}
   MEM=m;MEMKEY=sbx?'sbx:'+sbx:'own';$('memYear').textContent=y+'-'+(y+1);
   $('title').value=m.title||'';$('prob').value=m.problematique||'';
   const ws=m.workspace||{};WSK.forEach(k=>{$(k).value=(ws[k]!=null&&ws[k]!=='')?ws[k]:(WSDEF[k]||'')});
