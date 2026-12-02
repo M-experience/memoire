@@ -97,6 +97,7 @@ body.tabs #vAtelier section.step{min-height:50vh}
 .pwwrap{position:relative}.pwwrap input{padding-right:48px}.pweye{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:none;min-height:36px;padding:0 10px;color:var(--mute);cursor:pointer}.pweye:hover{color:var(--ink)}
 .lgsteps{display:grid;gap:10px;margin-top:14px}.lgstep{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.lgstep .note{margin:0;flex:1;min-width:180px}.lgstep button{flex:none}
 .lgmsg{margin:14px 0 0;padding:10px 14px;border-radius:8px;background:var(--bg);border:1.5px solid var(--line);font-size:15px}.lgmsg.ok{border-color:#2e7d4f;background:#eaf6ee;color:#14462a}.lgmsg.err{border-color:var(--red);background:#fdeeee;color:#7a1f1f}
+.refcopy{margin-top:6px}
 .rfnokw{margin-top:12px;padding:12px 14px;border-radius:8px;border:1.5px dashed #c9a227;background:#fffaf0;font-size:16px;line-height:1.5}.rfnokw button{margin-left:6px}
 .signupbox{border-color:var(--ink);background:var(--paper);margin-bottom:16px}
 .trialBar{background:#fff4d6;color:#4a3b00;padding:8px 24px;font-size:14px;border-bottom:1px solid #e9d9a6}
@@ -937,6 +938,12 @@ ${JSON.stringify(refs)}`;
   try{S.plan=await llm(p,$('modelBig').value,6000,'plan');$('st3').textContent='';render();saveAll();logAct('plan',{});goSec('s3',$('plan'))}catch(e){$('st3').innerHTML='<span class="err">'+esc(e.message)+'</span>'}
   b.disabled=false;
 });
+// référence + note de lecture, vers le presse-papiers
+function refCite(x){const a=(x.authors||[]);const au=a.length>3?a.slice(0,3).join(', ')+' et al.':a.join(', ');return (au||'Auteur inconnu')+' ('+(x.year||'s.d.')+'). '+x.title+(x.venue?'. '+x.venue:'')+'.'+(safeUrl(x.url)?' '+safeUrl(x.url):'')}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-refcopy]');if(!b)return;const x=(S.items||[]).find(i=>i.id===b.dataset.refcopy);if(!x)return;
+  const ta=b.closest('.card')&&b.closest('.card').querySelector('[data-nt]');const note=((ta&&ta.value)||x.note||'').trim();
+  const a=(x.authors||[])[0]||'';const nom=a?a.split(/[ ,]+/).filter(Boolean).pop():'';
+  copyAndKeep(b,'lecture','Note de lecture : '+(nom||String(x.title).slice(0,40))+' ('+(x.year||'s.d.')+')',refCite(x)+'\n\n'+(note?'Note de lecture : '+note:'Note de lecture : (aucune note pour l\'instant)'),STL[x.status||'a_trier']&&x.status&&x.status!=='a_trier'?STL[x.status]:'')});
 function impLine(){const f=w=>S.kwFr.filter(k=>k.on&&k.w===w).map(k=>k.t+(k.en?' / '+k.en:'')).join(' ; ');const e=f(3),i=f(2);return (e?'Concepts essentiels : '+e+'\n':'')+(i?'Concepts importants : '+i:'')}
 function md(t){return fr(t).split('\n').map(l=>{l=l.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');if(/^#{1,4}\s/.test(l))return '<h3>'+l.replace(/^#+\s/,'')+'</h3>';if(/^\s*[-*]\s/.test(l))return '<li>'+l.replace(/^\s*[-*]\s/,'')+'</li>';return l.trim()?'<p>'+l+'</p>':''}).join('').replace(/(<li>.*?<\/li>)+/g,m=>'<ul>'+m+'</ul>')}
 
@@ -959,7 +966,7 @@ function render(){
 ${e.resume?`<p><span class="k">Résumé.</span> ${esc(e.resume)}</p>`:''}${e.apport?`<p><span class="k">Pour votre problématique.</span> ${esc(e.apport)}</p>`:''}${e.axe?`<p class="note">Axe : ${esc(e.axe)}</p>`:''}
 <div class="src">${x.srcs.map(s=>`<span class="tag">${esc(s)}</span>`).join('')}${x.abstract?'':'<span class="tag">sans résumé</span>'}<span class="tag">trouvé via : ${esc(String(x.via).slice(0,60))}</span></div>
 ${x.abstract?`<details><summary>Résumé d'origine</summary><p>${esc(x.abstract)}</p></details>`:''}
-<div class="row stat"><select data-st="${esc(x.id)}" aria-label="Mon statut">${Object.entries(STL).map(([k,l])=>`<option value="${k}"${(x.status||'a_trier')===k?' selected':''}>${l}</option>`).join('')}</select><span class="note" style="margin:0">${x.note?'Note enregistrée':'Ajoutez une note de lecture ci-dessous'}</span></div><textarea class="rnote" data-nt="${esc(x.id)}" rows="2" maxlength="4000" placeholder="Note de lecture : idées clés, citation et page, lien avec votre problématique, ce que vous en retenez…">${esc(x.note||'')}</textarea></article>`}).join('')||'<p class="note">Aucune référence pour ces filtres.</p>';
+<div class="row stat"><select data-st="${esc(x.id)}" aria-label="Mon statut">${Object.entries(STL).map(([k,l])=>`<option value="${k}"${(x.status||'a_trier')===k?' selected':''}>${l}</option>`).join('')}</select><span class="note" style="margin:0">${x.note?'Note enregistrée':'Ajoutez une note de lecture ci-dessous'}</span></div><textarea class="rnote" data-nt="${esc(x.id)}" rows="2" maxlength="4000" placeholder="Note de lecture : idées clés, citation et page, lien avec votre problématique, ce que vous en retenez…">${esc(x.note||'')}</textarea><div class="row refcopy"><button class="small" data-refcopy="${esc(x.id)}" title="Copier la référence complète et votre note de lecture ; une copie est rangée dans le presse-papiers de Memoire">Copier la référence et la note</button></div></article>`}).join('')||'<p class="note">Aucune référence pour ces filtres.</p>';
   $('plan').innerHTML=S.plan?'<div class="plan"><div class="planhd"><h2>Esquisse de plan</h2><button class="small" id="btnCopyPlan" title="Copier le plan, titres et mise en forme compris, pour le coller dans un traitement de texte">Copier le plan</button></div>'+md(S.plan)+'</div>':'';
   if(S.plan)$('btnCopyPlan').onclick=e=>copyAndKeep(e.target,'plan','Plan d\'état de l\'art'+($('title').value.trim()?' : '+$('title').value.trim():'')+' ('+nowD()+')',S.plan,$('title').value.trim()?'':'');
 }
@@ -1059,7 +1066,7 @@ async function copyText(btn,plain,html){const old=btn.textContent;
 
 const mdPlain=t=>String(t||'').replace(/^#{1,6}\s*/gm,'').replace(/^\s*[-*]\s+/gm,'• ').replace(/\*\*(.+?)\*\*/g,'$1');
 /* ---------- presse-papiers de l'étudiant ---------- */
-const CLIPKIND={planmem:'Plan du mémoire',methode:'Méthode de recueil',reformulation:'Reformulation de la problématique',problematique:'Problématique',plan:'Plan d\'état de l\'art'};
+const CLIPKIND={lecture:'Note de lecture',planmem:'Plan du mémoire',methode:'Méthode de recueil',reformulation:'Reformulation de la problématique',problematique:'Problématique',plan:'Plan d\'état de l\'art'};
 const nowD=()=>new Date().toLocaleString('fr-FR',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
 function addClip(kind,title,text,detail){S.clips=S.clips||[];
   const dup=S.clips.find(c=>c.text===text);if(dup){S.clips=[dup,...S.clips.filter(c=>c!==dup)];renderClips();saveAll();return dup}
@@ -1067,7 +1074,7 @@ function addClip(kind,title,text,detail){S.clips=S.clips||[];
   S.clips=[c,...S.clips].slice(0,100);renderClips();saveAll();return c}
 const clipPlain=c=>c.title+'\n\n'+(c.kind==='plan'?mdPlain(c.text):c.text);
 const linesHtml=t=>String(t||'').split('\n').map(l=>{if(!l.trim())return '';const m=l.match(/^(\s*)([^:]{2,45}) : (.*)$/);const ind=l.match(/^\s*/)[0].length?' style="margin-left:1.5em"':'';return m?'<p'+ind+'><b>'+esc(m[2])+' :</b> '+esc(m[3])+'</p>':'<p'+ind+'>'+esc(l.trim())+'</p>'}).join('');
-const clipHtml=c=>'<h3>'+esc(c.title)+'</h3>'+(c.kind==='plan'?md(c.text):linesHtml(c.text));
+const clipHtml=c=>'<h3>'+esc(c.title)+'</h3>'+(c.kind==='plan'?md(c.text):c.kind==='lecture'?String(c.text).split('\n').filter(l=>l.trim()).map(l=>/^Note de lecture : /.test(l)?'<p><b>Note de lecture :</b> '+esc(l.replace(/^Note de lecture : /,''))+'</p>':'<p>'+esc(l)+'</p>').join(''):linesHtml(c.text));
 function renderClips(){const el=$('clips');if(!el)return;const L=S.clips||[];$('clipN').textContent=L.length?'('+L.length+')':'';$('btnClipAll').hidden=!L.length;
   el.innerHTML=L.length?L.map(c=>`<div class="clip" data-cl="${esc(c.id)}"><div class="cht"><input type="text" data-clt value="${esc(c.title)}" aria-label="Titre"><button class="small" data-clc>Copier</button><button class="link danger" data-cld>Retirer</button></div>
 <div class="src">${esc(CLIPKIND[c.kind]||c.kind)}${c.detail?' · '+esc(c.detail):''} · ${esc(fmtD(c.at))}</div><div class="txt${c.kind==='plan'?' plan':''}">${c.kind==='plan'?md(c.text):esc(c.text)}</div></div>`).join(''):'<p class="note">Rien pour l\'instant. Utilisez « Copier » sur une variante de problématique ou sur le plan d\'état de l\'art.</p>';
