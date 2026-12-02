@@ -47,8 +47,9 @@ Deno.serve(async (req) => {
   if (ue || !u?.user) return json(401, { error: { message: "Session invalide : reconnectez-vous." } });
   const uid = u.user.id;
 
-  const { data: prof } = await admin.from("profiles").select("role, active, ai_budget_usd").eq("id", uid).single();
+  const { data: prof } = await admin.from("profiles").select("role, active, ai_budget_usd, trial_until").eq("id", uid).single();
   if (!prof?.active) return json(403, { error: { message: "Compte non activé : demandez l'accès à l'administrateur." } });
+  if (prof.trial_until && new Date(prof.trial_until) <= new Date()) return json(403, { error: { message: "Votre accès d'essai est terminé : contactez l'administrateur." } });
 
   let body: any;
   try { body = await req.json(); } catch { return json(400, { error: { message: "Requête invalide" } }); }

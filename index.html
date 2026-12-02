@@ -94,6 +94,8 @@ details.settings summary{cursor:pointer;font-weight:500}
 body.tabs #vAtelier section.step.tabHide{display:none!important}
 body.tabs #vAtelier section.step{min-height:50vh}
 .admnav{position:static;margin:20px 0 8px}.admSec h2:first-child{margin-top:12px}
+.signupbox{border-color:var(--ink);background:var(--paper);margin-bottom:16px}
+.trialBar{background:#fff4d6;color:#4a3b00;padding:8px 24px;font-size:14px;border-bottom:1px solid #e9d9a6}
 .secnav button.locked{opacity:.42;cursor:not-allowed;border-style:dashed}
 #lockTip{position:fixed;z-index:50;background:var(--ink);color:var(--bg);padding:6px 10px;border-radius:6px;font-size:13px;pointer-events:none;white-space:nowrap}
 .secnav button{flex:none;min-height:36px;font-size:14px;border-color:var(--line)}.secnav button.on{border-color:var(--ink);background:var(--paper)}
@@ -215,15 +217,17 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <div class="row"><button class="main" id="fbSend" type="button">Envoyer</button><button type="button" id="fbCancel">Annuler</button><span class="status" id="fbSt"></span></div>
 <div id="fbMine"></div>
 </form></dialog>
+<div class="trialBar" id="trialBar" hidden></div>
 <div class="previewBar" id="previewBar" hidden>Aperçu étudiant : vous voyez cet espace comme un étudiant le verrait, avec les paramètres actuels. <button class="small" id="btnPreviewOff">Revenir à la vue administrateur</button></div>
 <main class="wrap view" id="vSetup" hidden><h1>Memoire</h1><p class="lead">Configuration manquante : renseignez l'adresse et la clé publique du projet Supabase dans <code>config.js</code>.</p></main>
 
 <main class="wrap view" id="vLogin" hidden>
 <h1 style="display:flex;align-items:center;gap:16px"><img src="icon-v2.svg" alt="" width="64" height="64">Memoire</h1>
 <p class="lead">Suivi du mémoire de Master : état de l'art, lectures, plan, échanges avec vos enseignants.</p>
+<div class="box signupbox" id="signupBox" hidden><h3>Inscription à Memoire</h3><p id="signupMsg">Vous avez reçu un lien d'inscription : créez votre compte avec Google ou avec votre adresse électronique. Vous disposerez immédiatement d'un accès d'essai de 7 jours, que l'administrateur validera ensuite.</p></div>
 <div class="login">
 <div class="box"><h3>Étudiants et enseignants de l'EDM</h3><p class="note">Connexion avec votre compte @ecole-edm.fr, sans mot de passe.</p><button class="main" id="btnGoogle">Se connecter avec Google (EDM)</button></div>
-<div class="box"><h3>Autres adresses</h3><p class="note">Sur invitation de l'administrateur.</p>
+<div class="box"><h3>Autres adresses</h3><p class="note" id="otherNote">Sur invitation de l'administrateur.</p>
 <label for="lgEmail">Adresse électronique</label><input type="text" id="lgEmail" autocomplete="email">
 <label for="lgPass">Mot de passe</label><input type="password" id="lgPass" autocomplete="current-password">
 <div class="row" style="margin-top:12px"><button class="main" id="btnLogin">Se connecter</button><button id="btnSignup">Créer mon compte</button></div>
@@ -236,7 +240,7 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 
 <main class="wrap view" id="vPending" hidden>
 <h1>Compte en attente</h1>
-<p class="lead">Votre compte (<span id="pendEmail"></span>) n'est pas encore activé. Les adresses @ecole-edm.fr sont activées automatiquement ; pour une autre adresse, demandez une invitation à l'administrateur (contact@ecole-edm.fr).</p>
+<p class="lead" id="pendMsg">Votre compte (<span id="pendEmail"></span>) n'est pas encore activé. Les adresses @ecole-edm.fr sont activées automatiquement ; pour une autre adresse, demandez une invitation à l'administrateur (contact@ecole-edm.fr).</p>
 </main>
 
 <main class="wrap view" id="vTeacher" hidden></main>
@@ -1732,20 +1736,21 @@ ${tSee('plan')?`<div class="planhd" style="margin-top:24px"><h2>Esquisse de plan
 }
 
 /* ================= Administration ================= */
-const ADMS=[['fb','Retours'],['conso','Consommation IA'],['param','Paramètres'],['attr','Attributions'],['inv','Invitations'],['comptes','Comptes']];
+const ADMS=[['fb','Retours'],['insc','Inscriptions'],['conso','Consommation IA'],['param','Paramètres'],['attr','Attributions'],['inv','Invitations'],['comptes','Comptes']];
 let ADMCUR='fb';try{ADMCUR=sessionStorage.getItem('memAdm')||'fb'}catch(e){}
 function admShow(k){if(k){ADMCUR=k;try{sessionStorage.setItem('memAdm',k)}catch(e){}}if(!ADMS.some(a=>a[0]===ADMCUR))ADMCUR='fb';
   document.querySelectorAll('#vAdmin .admSec').forEach(x=>x.hidden=x.dataset.admsec!==ADMCUR);document.querySelectorAll('#admNav [data-adm]').forEach(b=>b.classList.toggle('on',b.dataset.adm===ADMCUR));const st=$('aSt');if(st)st.textContent=''}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#admNav [data-adm]');if(b)admShow(b.dataset.adm)});
 async function viewAdmin(){
   const el=$('vAdmin');el.innerHTML='<h1>Administration</h1><p class="status">Chargement…</p>';
-  const [{data:ps},{data:inv},{data:sup},{data:use},{data:ros},{data:pend}]=await Promise.all([
+  const [{data:ps},{data:inv},{data:sup},{data:use},{data:ros},{data:pend},{data:links}]=await Promise.all([
     sb.from('profiles').select('*').order('created_at',{ascending:false}),
     sb.from('invitations').select('*').order('created_at',{ascending:false}),
     sb.from('supervisions').select('*'),
     sb.from('ai_usage').select('user_id,cost_usd,created_at').gte('created_at',yearStartISO()).limit(20000),
     sb.from('roster').select('*').order('full_name'),
-    sb.from('pending_supervisions').select('*')]);
+    sb.from('pending_supervisions').select('*'),
+    sb.from('signup_links').select('*').order('created_at',{ascending:false})]);
   const spent={},calls={},lastUse={};(use||[]).forEach(u=>{spent[u.user_id]=(spent[u.user_id]||0)+(+u.cost_usd);calls[u.user_id]=(calls[u.user_id]||0)+1;if(!lastUse[u.user_id]||u.created_at>lastUse[u.user_id])lastUse[u.user_id]=u.created_at});
   const byId=Object.fromEntries((ps||[]).map(p=>[p.id,p]));
   const studs=(ps||[]).filter(p=>p.role==='etudiant'&&p.active),teach=(ps||[]).filter(p=>p.role!=='etudiant'&&p.active);
@@ -1764,14 +1769,24 @@ async function viewAdmin(){
   const consoWait=(ros||[]).filter(r=>r.role==='etudiant'&&!pByEmail[lc(r.email)]).sort((a,b)=>String(a.full_name||a.email).localeCompare(String(b.full_name||b.email),'fr'));
   const nOver=consoRows.filter(r=>r.pct>=1).length,nWarn=consoRows.filter(r=>r.pct>=.8&&r.pct<1).length;
   const consoRow=r=>{const c=r.pct>=1?'var(--red)':r.pct>=.8?'var(--ochre)':'var(--ink)';return `<td><b>${esc(r.p.full_name||'-')}</b><div class="note">${esc(r.p.email)}${r.p.active?'':' · inactif'}</div></td><td class="n">${esc(usd(r.sp))}</td><td class="n"><span data-cbud="${esc(r.p.id)}">${esc(usd(r.lim))}</span></td><td style="min-width:140px"><div class="bar" style="margin:4px 0"><i style="width:${Math.min(100,Math.round(r.pct*100))}%;background:${c}"></i></div><span class="note" style="color:${c}">${Math.round(r.pct*100)} %${r.pct>=1?' · épuisé':r.pct>=.8?' · bientôt épuisé':''}</span></td><td class="n">${calls[r.p.id]||0}</td><td>${esc(lastUse[r.p.id]?fmtD(lastUse[r.p.id]):'-')}</td><td><div class="row" style="gap:6px;flex-wrap:nowrap"><input type="number" min="0.1" step="0.5" value="1" data-ramt="${esc(r.p.id)}" style="width:80px" aria-label="Montant à ajouter en dollars"><button class="small" data-recharge="${esc(r.p.id)}">Recharger</button></div></td>`};
+  const appUrl=location.origin+location.pathname.replace(/index\.html$/,'');
+  const signups=(ps||[]).filter(p=>p.signup_code).sort((a,b)=>String(b.signup_at||'').localeCompare(String(a.signup_at||'')));
+  const nEssai=signups.filter(p=>p.signup_status==='essai').length;
+  const sgState=p=>p.signup_status==='rejete'?'<span style="color:var(--red)">Rejetée</span>':p.signup_status==='valide'?'Validée':accOk(p)?'Essai jusqu\'au '+esc(fmtD(p.trial_until)):'<span style="color:var(--red)">Essai terminé</span>';
+  const lkState=l=>l.revoked?'Révoqué':l.expires_at&&new Date(l.expires_at)<=new Date()?'Expiré':l.max_uses!=null&&l.uses>=l.max_uses?'Complet':'Actif';
+  const inscHtml=()=>`<h2>Liens d'inscription</h2><p class="note">Toute personne qui a le lien peut créer un compte étudiant, avec un accès d'essai immédiat (budget IA réduit). Vous êtes prévenu par courriel et décidez ensuite de valider, prolonger ou rejeter. Le rôle se change ensuite dans l'onglet Comptes.</p>
+<div class="row" style="align-items:flex-end;gap:10px;flex-wrap:wrap"><div><label for="lkLabel">Nom du lien (facultatif)</label><input type="text" id="lkLabel" placeholder="Par exemple : M2 promo B, séance du 3 décembre" style="width:300px"></div><div><label for="lkDays">Valable (jours)</label><input type="number" id="lkDays" value="14" min="1" style="width:90px"></div><div><label for="lkMax">Inscriptions max.</label><input type="number" id="lkMax" value="50" min="1" style="width:90px"></div><div><label for="lkTrial">Essai (jours)</label><input type="number" id="lkTrial" value="7" min="1" style="width:90px"></div><div><label for="lkBud">Budget d'essai ($)</label><input type="number" id="lkBud" value="0.5" min="0" step="0.1" style="width:90px"></div><button class="main" id="lkNew">Créer un lien</button></div>
+<div class="scroll"><table class="t" style="margin-top:12px"><thead><tr><th>Lien</th><th>Nom</th><th class="n">Inscriptions</th><th>Expire le</th><th>Essai</th><th>État</th><th></th></tr></thead><tbody>${(links||[]).map(l=>`<tr><td><code style="font-size:13px">${esc(appUrl+'#inscription-'+l.code)}</code><div><button class="link" data-lkcopy="${esc(l.code)}">Copier le lien</button></div></td><td>${esc(l.label||'-')}</td><td class="n">${l.uses}${l.max_uses!=null?' / '+l.max_uses:''}</td><td>${l.expires_at?esc(fmtD(l.expires_at)):'-'}</td><td>${l.trial_days} j, ${esc(usd(+l.trial_budget))}</td><td>${lkState(l)}</td><td>${l.revoked?'':`<button class="small" data-lkrev="${esc(l.code)}">Révoquer</button>`}</td></tr>`).join('')||'<tr><td colspan="7" class="note">Aucun lien pour l\'instant.</td></tr>'}</tbody></table></div>
+<h2 style="margin-top:24px">Inscriptions par lien</h2><div class="scroll"><table class="t"><thead><tr><th>Personne</th><th>Inscrite le</th><th>Lien</th><th>Statut</th><th class="n">Dépensé</th><th>Décision</th></tr></thead><tbody>${signups.map(p=>`<tr><td><b>${esc(p.full_name||'-')}</b><div class="note">${esc(p.email)} · ${esc(p.role)}</div></td><td>${esc(fmtD(p.signup_at))}</td><td><code style="font-size:13px">${esc(p.signup_code)}</code></td><td>${sgState(p)}</td><td class="n">${esc(usd(spent[p.id]||0))} / ${esc(usd(+p.ai_budget_usd))}</td><td><div class="row" style="gap:6px;flex-wrap:nowrap">${p.signup_status!=='valide'?`<button class="small" data-sg="valide" data-sgid="${esc(p.id)}">Valider</button>`:''}${p.signup_status!=='valide'?`<button class="small" data-sg="prolonger" data-sgid="${esc(p.id)}">Prolonger 7 j</button>`:''}${p.signup_status!=='rejete'?`<button class="small" data-sg="rejete" data-sgid="${esc(p.id)}">Rejeter</button>`:''}</div></td></tr>`).join('')||'<tr><td colspan="6" class="note">Aucune inscription par lien.</td></tr>'}</tbody></table></div>`;
   const consoHtml=()=>`<h2>Consommation IA des étudiants</h2><p class="note">Année universitaire en cours. Les plus consommateurs en premier. « Recharger » ajoute le montant indiqué au budget annuel de l'étudiant ; il retrouve l'accès aux fonctions de Claude dès qu'il recharge la page.</p>
 <div class="tally"><span><b>${consoRows.length}</b>étudiants connectés</span><span><b>${consoWait.length}</b>pas encore connectés</span><span><b>${esc(usd(consoRows.reduce((a,r)=>a+r.sp,0)))}</b>dépensés</span><span><b>${nWarn}</b>à plus de 80 %</span><span><b>${nOver}</b>budget épuisé</span></div>
 ${nOver?`<div class="row" style="margin:8px 0"><span>Recharger tous les budgets épuisés de</span><input type="number" min="0.1" step="0.5" value="1" id="rAllAmt" style="width:80px"><span>$</span><button class="small" id="rAll">Recharger les ${nOver}</button></div>`:''}
 <div class="scroll"><table class="t"><thead><tr><th>Étudiant</th><th class="n">Dépensé</th><th class="n">Budget</th><th>Utilisation</th><th class="n">Appels</th><th>Dernier appel</th><th>Recharger ($)</th></tr></thead><tbody>${consoRows.map(r=>`<tr data-crow="${esc(r.p.id)}">${consoRow(r)}</tr>`).join('')}${consoWait.map(r=>`<tr><td><b>${esc(r.full_name||r.email)}</b><div class="note">${esc(r.email)}${r.promotion?' · M2 '+esc(r.promotion):''}</div></td><td colspan="6" class="note">Pas encore connecté : son compte et son budget (1 $ par défaut) seront créés à la première connexion.</td></tr>`).join('')}${!consoRows.length&&!consoWait.length?'<tr><td colspan="7" class="note">Aucun étudiant.</td></tr>':''}</tbody></table></div>`;
   el.innerHTML=`<h1>Administration</h1>
 <div class="tally"><span><b>${(ps||[]).length}</b>comptes</span><span><b>${studs.length}</b>étudiants actifs</span><span><b>${teach.length}</b>enseignants et admins</span><span><b>${esc(usd(total))}</b>dépense IA de l'année</span></div>
-<nav class="secnav admnav" id="admNav" aria-label="Rubriques de l'administration">${ADMS.map(([k,l])=>`<button data-adm="${k}">${l}${k==='fb'&&FBN?' ('+FBN+')':''}</button>`).join('')}</nav>
+<nav class="secnav admnav" id="admNav" aria-label="Rubriques de l'administration">${ADMS.map(([k,l])=>`<button data-adm="${k}">${l}${k==='fb'&&FBN?' ('+FBN+')':''}${k==='insc'&&nEssai?' ('+nEssai+')':''}</button>`).join('')}</nav>
 <div class="admSec" data-admsec="fb"><div id="fbAdmin"></div></div>
+<div class="admSec" data-admsec="insc">${inscHtml()}</div>
 <div class="admSec" data-admsec="conso">${consoHtml()}</div>
 <div class="admSec" data-admsec="param"><h2>Paramètres</h2>
 <label for="setContact">Adresse de contact de l'administrateur (indiquée aux utilisateurs dont le budget IA est épuisé)</label>
@@ -1808,6 +1823,18 @@ ${(ps||[]).map(p=>`<tr><td><b>${esc(p.full_name||'-')}</b><div class="note">${es
   const st=m=>{$('aSt').textContent=m};
   const setBox=(id,key,on,off)=>{$(id).onchange=async e=>{const v=e.target.checked;const {error}=await sb.from('app_settings').upsert({key,value:v,updated_at:new Date().toISOString()});if(error){st(error.message);e.target.checked=!v;return}SET[key]=v;st(v?on:off)}};
   renderFbAdmin();
+  $('lkNew').onclick=async()=>{const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';const code=Array.from(crypto.getRandomValues(new Uint8Array(8)),x=>A[x%A.length]).join('');
+    const days=+$('lkDays').value||14,max=+$('lkMax').value||null;
+    const {error}=await sb.from('signup_links').insert({code,label:$('lkLabel').value.trim(),expires_at:new Date(Date.now()+days*864e5).toISOString(),max_uses:max,trial_days:+$('lkTrial').value||7,trial_budget:+$('lkBud').value||0});
+    if(error)return st('Erreur : '+error.message);try{await navigator.clipboard.writeText(appUrl+'#inscription-'+code)}catch(e){}admShow('insc');await viewAdmin();st('Lien créé et copié dans le presse-papiers.')};
+  el.querySelectorAll('[data-lkcopy]').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(appUrl+'#inscription-'+b.dataset.lkcopy);b.textContent='Copié'}catch(e){b.textContent='Copie impossible'}});
+  el.querySelectorAll('[data-lkrev]').forEach(b=>b.onclick=async()=>{if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='Confirmer';return}const {error}=await sb.from('signup_links').update({revoked:true}).eq('code',b.dataset.lkrev);if(error)return st('Erreur : '+error.message);await viewAdmin();st('Lien révoqué : il ne permet plus de s\'inscrire.')});
+  el.querySelectorAll('[data-sg]').forEach(b=>b.onclick=async()=>{const p=byId[b.dataset.sgid];if(!p)return;const a=b.dataset.sg;let patch;
+    if(a==='valide')patch={active:true,trial_until:null,signup_status:'valide',ai_budget_usd:Math.max(+p.ai_budget_usd||0,1)};
+    else if(a==='prolonger')patch={active:true,signup_status:'essai',trial_until:new Date(Math.max(Date.now(),new Date(p.trial_until||0).getTime())+7*864e5).toISOString()};
+    else{if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='Confirmer le rejet';return}patch={active:false,signup_status:'rejete'}}
+    const {error}=await sb.from('profiles').update(patch).eq('id',p.id);if(error)return st('Erreur : '+error.message);
+    await viewAdmin();st(a==='valide'?'Inscription validée : budget de 1 $ minimum, accès sans limite de durée.':a==='prolonger'?'Essai prolongé de 7 jours.':'Inscription rejetée : l\'accès est coupé.')});
   const recharge=async(id,amt)=>{const r=consoRows.find(x=>x.p.id===id);if(!r||!(amt>0))return 'Montant invalide.';const nv=Math.round((r.lim+amt)*100)/100;
     const {error}=await sb.from('profiles').update({ai_budget_usd:nv}).eq('id',id);if(error)return error.message;
     r.lim=nv;r.p.ai_budget_usd=nv;r.pct=nv>0?r.sp/nv:0;const tr=el.querySelector(`[data-crow="${CSS.escape(id)}"]`);if(tr)tr.innerHTML=consoRow(r);
@@ -1842,8 +1869,8 @@ const redirect=()=>location.origin+location.pathname;
 $('btnGoogle').onclick=async()=>{const {error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:redirect(),queryParams:{hd:'ecole-edm.fr',prompt:'select_account'}}});if(error)lgSt(error.message)};
 $('btnLogin').onclick=async()=>{const {error}=await sb.auth.signInWithPassword({email:$('lgEmail').value.trim(),password:$('lgPass').value});if(error)lgSt(error.message==='Invalid login credentials'?'Adresse ou mot de passe incorrect.':error.message)};
 $('btnSignup').onclick=async()=>{const email=$('lgEmail').value.trim(),password=$('lgPass').value;if(password.length<8)return lgSt('Choisissez un mot de passe d\'au moins 8 caractères.');
-  const {data,error}=await sb.auth.signUp({email,password,options:{emailRedirectTo:redirect()}});if(error)return lgSt(error.message);lgSt(data.session?'Compte créé.':'Compte créé : confirmez votre adresse avec le lien reçu par courriel, puis connectez-vous.')};
-$('btnMagic').onclick=async()=>{const email=$('lgEmail').value.trim();if(!email)return lgSt('Indiquez votre adresse.');const {error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:redirect(),shouldCreateUser:false}});lgSt(error?error.message:'Lien envoyé : consultez votre messagerie.')};
+  const code=signupCode();const {data,error}=await sb.auth.signUp({email,password,options:{emailRedirectTo:redirect(),data:code?{signup_code:code}:undefined}});if(error)return lgSt(error.message);lgSt(data.session?'Compte créé.':'Compte créé : confirmez votre adresse avec le lien reçu par courriel, puis connectez-vous.')};
+$('btnMagic').onclick=async()=>{const email=$('lgEmail').value.trim();if(!email)return lgSt('Indiquez votre adresse.');const code=signupCode();const {error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:redirect(),shouldCreateUser:!!code,data:code?{signup_code:code}:undefined}});lgSt(error?error.message:'Lien envoyé : consultez votre messagerie.')};
 $('btnForgot').onclick=async()=>{const email=$('lgEmail').value.trim();if(!email)return lgSt('Indiquez votre adresse.');const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:redirect()});lgSt(error?error.message:'Courriel de réinitialisation envoyé.')};
 $('btnNewPass').onclick=async()=>{const {error}=await sb.auth.updateUser({password:$('np1').value});lgSt(error?error.message:'Mot de passe modifié.');if(!error){$('newPass').hidden=true;boot()}};
 $('btnLogout').onclick=async()=>{await sb.auth.signOut();location.hash='';location.reload()};
@@ -1885,14 +1912,32 @@ $('btnPreview').onclick=()=>setPreview(true);$('btnPreviewOff').onclick=()=>setP
 let booted=false;
 async function boot(){
   const {data:{session}}=await sb.auth.getSession();
-  if(!session){$('topNav').hidden=true;show('vLogin');return}
+  if(!session){$('topNav').hidden=true;show('vLogin');syncSignupBox();return}
   const {data:p,error}=await sb.from('profiles').select('*').eq('id',session.user.id).maybeSingle();
   if(error||!p){show('vPending');$('pendEmail').textContent=session.user.email;$('topNav').hidden=false;return}
-  ME=p;await loadSettings();syncPreview();$('topNav').hidden=false;$('meName').textContent=p.full_name||p.email;
-  if(!p.active){$('navLinks').innerHTML='';show('vPending');$('pendEmail').textContent=p.email;return}
+  let me=p;
+  if(!accOk(me)&&(signupCode()||(session.user.user_metadata||{}).signup_code)){const r=await sb.rpc('claim_signup',{p_code:signupCode()||null});const res=r.data;
+    if(res==='ok'){try{localStorage.removeItem('memSignup')}catch(e){}const {data:p2}=await sb.from('profiles').select('*').eq('id',session.user.id).maybeSingle();if(p2)me=p2;sb.functions.invoke('notify',{body:{}}).catch(()=>{})}
+    else if(res==='rejete'||res==='expire'){try{localStorage.removeItem('memSignup')}catch(e){}}
+    me._claim=res}
+  ME=me;await loadSettings();syncPreview();$('topNav').hidden=false;$('meName').textContent=me.full_name||me.email;
+  if(!accOk(me)){$('navLinks').innerHTML='';show('vPending');$('pendEmail').textContent=me.email;
+    const ca=SET.contact_admin||'contact@ecole-edm.fr';
+    if(me.signup_status==='rejete')$('pendMsg').innerHTML='Votre inscription ('+esc(me.email)+') n\'a pas été retenue. Pour toute question, écrivez à '+esc(ca)+'.';
+    else if(me.trial_until)$('pendMsg').innerHTML='Votre accès d\'essai ('+esc(me.email)+') est terminé depuis le '+esc(fmtD(me.trial_until))+'. Pour poursuivre, contactez l\'administrateur : '+esc(ca)+'.';
+    else if(me._claim==='lien_invalide')$('pendMsg').innerHTML='Le lien d\'inscription utilisé n\'est plus valable (expiré, révoqué ou complet). Demandez un nouveau lien à votre enseignant ou à l\'administrateur ('+esc(ca)+').';
+    return}
+  syncTrial();
   booted=true;route();
 }
 
+/* ---------- inscription par lien ---------- */
+function accOk(p){return !!p&&p.active&&(!p.trial_until||new Date(p.trial_until)>new Date())}
+function signupCode(){try{return localStorage.getItem('memSignup')||''}catch(e){return ''}}
+function syncTrial(){const b=$('trialBar');if(!b)return;const on=ME&&ME.signup_status==='essai'&&ME.trial_until;b.hidden=!on;if(on){const d=Math.max(0,Math.ceil((new Date(ME.trial_until)-new Date())/864e5));b.textContent='Accès d\'essai : encore '+d+' jour'+(d>1?'s':'')+' (jusqu\'au '+fmtD(ME.trial_until)+'). L\'administrateur doit valider votre inscription pour la prolonger.'}}
+(function(){const m=location.hash.match(/^#inscription-([A-Za-z0-9]{4,40})$/);if(!m)return;try{localStorage.setItem('memSignup',m[1])}catch(e){}history.replaceState(null,'',location.pathname+location.search)})();
+async function syncSignupBox(){const c=signupCode();const b=$('signupBox');if(!b||!c||!sb)return;b.hidden=false;$('otherNote').textContent='Créez votre compte avec votre adresse et un mot de passe (« Créer mon compte »), ou recevez un lien de connexion.';
+  const {data:ok}=await sb.rpc('signup_link_ok',{p_code:c});if(ok===false){$('signupMsg').textContent='Ce lien d\'inscription n\'est plus valable (expiré, révoqué ou complet). Demandez un nouveau lien à votre enseignant ou à l\'administrateur.';$('otherNote').textContent='Sur invitation de l\'administrateur.'}}
 /* ---------- démarrage ---------- */
 if(!sb){show('vSetup')}
 else{
