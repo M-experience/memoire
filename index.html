@@ -94,6 +94,8 @@ details.settings summary{cursor:pointer;font-weight:500}
 body.tabs #vAtelier section.step.tabHide{display:none!important}
 body.tabs #vAtelier section.step{min-height:50vh}
 .admnav{position:static;margin:20px 0 8px}.admSec h2:first-child{margin-top:12px}
+.pwwrap{position:relative}.pwwrap input{padding-right:48px}.pweye{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:none;min-height:36px;padding:0 10px;color:var(--mute);cursor:pointer}.pweye:hover{color:var(--ink)}
+.lgsteps{display:grid;gap:10px;margin-top:14px}.lgstep{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.lgstep .note{margin:0;flex:1;min-width:180px}.lgstep button{flex:none}
 .signupbox{border-color:var(--ink);background:var(--paper);margin-bottom:16px}
 .trialBar{background:#fff4d6;color:#4a3b00;padding:8px 24px;font-size:14px;border-bottom:1px solid #e9d9a6}
 .secnav button.locked{opacity:.42;cursor:not-allowed;border-style:dashed}
@@ -226,12 +228,16 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <p class="lead">Suivi du mémoire de Master : état de l'art, lectures, plan, échanges avec vos enseignants.</p>
 <div class="box signupbox" id="signupBox" hidden><h3>Inscription à Memoire</h3><p id="signupMsg">Vous avez reçu un lien d'inscription : créez votre compte avec Google ou avec votre adresse électronique. Vous disposerez immédiatement d'un accès d'essai de 7 jours, que l'administrateur validera ensuite.</p></div>
 <div class="login">
-<div class="box"><h3>Étudiants et enseignants de l'EDM</h3><p class="note">Connexion avec votre compte @ecole-edm.fr, sans mot de passe.</p><button class="main" id="btnGoogle">Se connecter avec Google (EDM)</button></div>
+<div class="box"><h3 id="gTitle">Étudiants et enseignants de l'EDM</h3><p class="note" id="gNote">Connexion avec votre compte @ecole-edm.fr, sans mot de passe.</p><button class="main" id="btnGoogle">Se connecter avec Google (EDM)</button></div>
 <div class="box"><h3>Autres adresses</h3><p class="note" id="otherNote">Sur invitation de l'administrateur.</p>
 <label for="lgEmail">Adresse électronique</label><input type="text" id="lgEmail" autocomplete="email">
-<label for="lgPass">Mot de passe</label><input type="password" id="lgPass" autocomplete="current-password">
-<div class="row" style="margin-top:12px"><button class="main" id="btnLogin">Se connecter</button><button id="btnSignup">Créer mon compte</button></div>
-<div class="row" style="margin-top:8px"><button class="small" id="btnMagic">Recevoir un lien de connexion</button><button class="small" id="btnForgot">Mot de passe oublié</button></div>
+<label for="lgPass">Mot de passe <span class="note" id="passHint">(8 caractères minimum pour un nouveau compte)</span></label><div class="pwwrap"><input type="password" id="lgPass" autocomplete="current-password"><button type="button" class="pweye" id="btnEye" aria-label="Afficher le mot de passe" aria-pressed="false" title="Afficher le mot de passe"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><line id="eyeSlash" x1="3" y1="3" x2="21" y2="21" hidden/></svg></button></div>
+<div class="lgsteps">
+<div class="lgstep" id="stepLogin"><button class="main" id="btnLogin">Se connecter</button><span class="note">Vous avez déjà un compte.</span></div>
+<div class="lgstep" id="stepSignup"><button id="btnSignup">Créer mon compte</button><span class="note">Première visite : choisissez un mot de passe, puis confirmez votre adresse avec le courriel reçu.</span></div>
+<div class="lgstep"><button class="small" id="btnMagic">Recevoir un lien de connexion</button><span class="note">Sans mot de passe : un lien vous est envoyé par courriel (seule l'adresse est nécessaire).</span></div>
+<div class="lgstep"><button class="small" id="btnForgot">Mot de passe oublié</button></div>
+</div>
 </div></div>
 <div class="box" id="newPass" hidden><h3>Nouveau mot de passe</h3><input type="password" id="np1" autocomplete="new-password"><div class="row" style="margin-top:10px"><button class="main" id="btnNewPass">Enregistrer</button></div></div>
 <p class="status" id="lgSt"></p>
@@ -1866,7 +1872,8 @@ ${(ps||[]).map(p=>`<tr><td><b>${esc(p.full_name||'-')}</b><div class="note">${es
 function show(id){document.querySelectorAll('.view').forEach(v=>v.hidden=v.id!==id)}
 const lgSt=m=>{$('lgSt').textContent=m};
 const redirect=()=>location.origin+location.pathname;
-$('btnGoogle').onclick=async()=>{const {error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:redirect(),queryParams:{hd:'ecole-edm.fr',prompt:'select_account'}}});if(error)lgSt(error.message)};
+$('btnGoogle').onclick=async()=>{const q=signupCode()?{prompt:'select_account'}:{hd:'ecole-edm.fr',prompt:'select_account'};const {error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:redirect(),queryParams:q}});if(error)lgSt(error.message)};
+$('btnEye').onclick=()=>{const i=$('lgPass'),show=i.type==='password';i.type=show?'text':'password';const b=$('btnEye');b.setAttribute('aria-pressed',String(show));b.setAttribute('aria-label',show?'Masquer le mot de passe':'Afficher le mot de passe');b.title=b.getAttribute('aria-label');$('eyeSlash').toggleAttribute('hidden',!show);i.focus()};
 $('btnLogin').onclick=async()=>{const {error}=await sb.auth.signInWithPassword({email:$('lgEmail').value.trim(),password:$('lgPass').value});if(error)lgSt(error.message==='Invalid login credentials'?'Adresse ou mot de passe incorrect.':error.message)};
 $('btnSignup').onclick=async()=>{const email=$('lgEmail').value.trim(),password=$('lgPass').value;if(password.length<8)return lgSt('Choisissez un mot de passe d\'au moins 8 caractères.');
   const code=signupCode();const {data,error}=await sb.auth.signUp({email,password,options:{emailRedirectTo:redirect(),data:code?{signup_code:code}:undefined}});if(error)return lgSt(error.message);lgSt(data.session?'Compte créé.':'Compte créé : confirmez votre adresse avec le lien reçu par courriel, puis connectez-vous.')};
@@ -1936,7 +1943,9 @@ function accOk(p){return !!p&&p.active&&(!p.trial_until||new Date(p.trial_until)
 function signupCode(){try{return localStorage.getItem('memSignup')||''}catch(e){return ''}}
 function syncTrial(){const b=$('trialBar');if(!b)return;const on=ME&&ME.signup_status==='essai'&&ME.trial_until;b.hidden=!on;if(on){const d=Math.max(0,Math.ceil((new Date(ME.trial_until)-new Date())/864e5));b.textContent='Accès d\'essai : encore '+d+' jour'+(d>1?'s':'')+' (jusqu\'au '+fmtD(ME.trial_until)+'). L\'administrateur doit valider votre inscription pour la prolonger.'}}
 (function(){const m=location.hash.match(/^#inscription-([A-Za-z0-9]{4,40})$/);if(!m)return;try{localStorage.setItem('memSignup',m[1])}catch(e){}history.replaceState(null,'',location.pathname+location.search)})();
-async function syncSignupBox(){const c=signupCode();const b=$('signupBox');if(!b||!c||!sb)return;b.hidden=false;$('otherNote').textContent='Créez votre compte avec votre adresse et un mot de passe (« Créer mon compte »), ou recevez un lien de connexion.';
+async function syncSignupBox(){const c=signupCode();const b=$('signupBox');if(!b||!c||!sb)return;b.hidden=false;$('otherNote').textContent='Toute adresse électronique convient.';
+  $('gTitle').textContent='Avec un compte Google';$('gNote').textContent='Votre compte Google (Gmail ou @ecole-edm.fr), sans mot de passe à créer.';$('btnGoogle').textContent='Continuer avec Google';
+  const st=$('stepSignup');st.parentNode.insertBefore(st,$('stepLogin'));$('btnSignup').classList.add('main');$('btnLogin').classList.remove('main');$('lgPass').autocomplete='new-password';
   const {data:ok}=await sb.rpc('signup_link_ok',{p_code:c});if(ok===false){$('signupMsg').textContent='Ce lien d\'inscription n\'est plus valable (expiré, révoqué ou complet). Demandez un nouveau lien à votre enseignant ou à l\'administrateur.';$('otherNote').textContent='Sur invitation de l\'administrateur.'}}
 /* ---------- démarrage ---------- */
 if(!sb){show('vSetup')}
