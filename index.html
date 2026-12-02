@@ -96,6 +96,7 @@ body.tabs #vAtelier section.step{min-height:50vh}
 .admnav{position:static;margin:20px 0 8px}.admSec h2:first-child{margin-top:12px}
 .pwwrap{position:relative}.pwwrap input{padding-right:48px}.pweye{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:none;min-height:36px;padding:0 10px;color:var(--mute);cursor:pointer}.pweye:hover{color:var(--ink)}
 .lgsteps{display:grid;gap:10px;margin-top:14px}.lgstep{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.lgstep .note{margin:0;flex:1;min-width:180px}.lgstep button{flex:none}
+.lgmsg{margin:14px 0 0;padding:10px 14px;border-radius:8px;background:var(--bg);border:1.5px solid var(--line);font-size:15px}.lgmsg.ok{border-color:#2e7d4f;background:#eaf6ee;color:#14462a}.lgmsg.err{border-color:var(--red);background:#fdeeee;color:#7a1f1f}
 .signupbox{border-color:var(--ink);background:var(--paper);margin-bottom:16px}
 .trialBar{background:#fff4d6;color:#4a3b00;padding:8px 24px;font-size:14px;border-bottom:1px solid #e9d9a6}
 .secnav button.locked{opacity:.42;cursor:not-allowed;border-style:dashed}
@@ -238,9 +239,9 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <div class="lgstep"><button class="small" id="btnMagic">Recevoir un lien de connexion</button><span class="note">Sans mot de passe : un lien vous est envoyé par courriel (seule l'adresse est nécessaire).</span></div>
 <div class="lgstep"><button class="small" id="btnForgot">Mot de passe oublié</button></div>
 </div>
+<p class="lgmsg" id="lgSt" role="status" aria-live="polite" hidden></p>
 </div></div>
 <div class="box" id="newPass" hidden><h3>Nouveau mot de passe</h3><input type="password" id="np1" autocomplete="new-password"><div class="row" style="margin-top:10px"><button class="main" id="btnNewPass">Enregistrer</button></div></div>
-<p class="status" id="lgSt"></p>
 <p class="note" style="margin-top:18px"><a href="aide.html" target="_blank" rel="noopener">Mode d'emploi de l'application</a></p>
 </main>
 
@@ -1870,15 +1871,21 @@ ${(ps||[]).map(p=>`<tr><td><b>${esc(p.full_name||'-')}</b><div class="note">${es
 
 /* ================= Connexion et navigation ================= */
 function show(id){document.querySelectorAll('.view').forEach(v=>v.hidden=v.id!==id)}
-const lgSt=m=>{$('lgSt').textContent=m};
+const lgSt=(m,k)=>{const e=$('lgSt');e.textContent=m;e.className='lgmsg'+(k?' '+k:'');e.hidden=!m;if(m)e.scrollIntoView({block:'nearest',behavior:'smooth'})};
 const redirect=()=>location.origin+location.pathname;
 $('btnGoogle').onclick=async()=>{const q=signupCode()?{prompt:'select_account'}:{hd:'ecole-edm.fr',prompt:'select_account'};const {error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:redirect(),queryParams:q}});if(error)lgSt(error.message)};
 $('btnEye').onclick=()=>{const i=$('lgPass'),show=i.type==='password';i.type=show?'text':'password';const b=$('btnEye');b.setAttribute('aria-pressed',String(show));b.setAttribute('aria-label',show?'Masquer le mot de passe':'Afficher le mot de passe');b.title=b.getAttribute('aria-label');$('eyeSlash').toggleAttribute('hidden',!show);i.focus()};
-$('btnLogin').onclick=async()=>{const {error}=await sb.auth.signInWithPassword({email:$('lgEmail').value.trim(),password:$('lgPass').value});if(error)lgSt(error.message==='Invalid login credentials'?'Adresse ou mot de passe incorrect.':error.message)};
-$('btnSignup').onclick=async()=>{const email=$('lgEmail').value.trim(),password=$('lgPass').value;if(password.length<8)return lgSt('Choisissez un mot de passe d\'au moins 8 caractères.');
-  const code=signupCode();const {data,error}=await sb.auth.signUp({email,password,options:{emailRedirectTo:redirect(),data:code?{signup_code:code}:undefined}});if(error)return lgSt(error.message);lgSt(data.session?'Compte créé.':'Compte créé : confirmez votre adresse avec le lien reçu par courriel, puis connectez-vous.')};
-$('btnMagic').onclick=async()=>{const email=$('lgEmail').value.trim();if(!email)return lgSt('Indiquez votre adresse.');const code=signupCode();const {error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:redirect(),shouldCreateUser:!!code,data:code?{signup_code:code}:undefined}});lgSt(error?error.message:'Lien envoyé : consultez votre messagerie.')};
-$('btnForgot').onclick=async()=>{const email=$('lgEmail').value.trim();if(!email)return lgSt('Indiquez votre adresse.');const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:redirect()});lgSt(error?error.message:'Courriel de réinitialisation envoyé.')};
+$('btnLogin').onclick=async()=>{const {error}=await sb.auth.signInWithPassword({email:$('lgEmail').value.trim(),password:$('lgPass').value});if(error)lgSt(error.message==='Invalid login credentials'?'Adresse ou mot de passe incorrect.':/not confirmed/i.test(error.message)?'Adresse pas encore confirmée : cliquez sur le lien du courriel de confirmation (pensez à regarder dans les spams).':error.message,'err')};
+$('btnSignup').onclick=async()=>{const email=$('lgEmail').value.trim(),password=$('lgPass').value;if(!/^\S+@\S+\.\S+$/.test(email))return lgSt('Indiquez une adresse électronique valide.','err');if(password.length<8)return lgSt('Choisissez un mot de passe d\'au moins 8 caractères.','err');
+  const b=$('btnSignup'),t=b.textContent;b.disabled=true;b.textContent='Création…';lgSt('Création du compte en cours…');
+  try{const code=signupCode();const {data,error}=await sb.auth.signUp({email,password,options:{emailRedirectTo:redirect(),data:code?{signup_code:code}:undefined}});
+    if(error)return lgSt(/already registered|already exists/i.test(error.message)?'Un compte existe déjà avec cette adresse : utilisez « Se connecter » ou « Mot de passe oublié ».':error.message,'err');
+    if(data.user&&Array.isArray(data.user.identities)&&!data.user.identities.length)return lgSt('Un compte existe déjà avec cette adresse : utilisez « Se connecter » ou « Mot de passe oublié ».','err');
+    if(data.session)return lgSt('Compte créé.','ok');
+    lgSt('Compte créé. Un courriel de confirmation vient d\'être envoyé à '+email+' : cliquez sur le lien qu\'il contient pour activer votre compte. Il peut mettre quelques minutes à arriver ; pensez à regarder dans vos courriers indésirables (spams).','ok')}
+  finally{b.disabled=false;b.textContent=t}};
+$('btnMagic').onclick=async()=>{const email=$('lgEmail').value.trim();if(!email)return lgSt('Indiquez votre adresse.');const code=signupCode();const {error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:redirect(),shouldCreateUser:!!code,data:code?{signup_code:code}:undefined}});lgSt(error?error.message:'Lien envoyé à '+email+' : ouvrez le courriel et cliquez sur le lien pour vous connecter. Pensez à regarder dans vos courriers indésirables (spams).',error?'err':'ok')};
+$('btnForgot').onclick=async()=>{const email=$('lgEmail').value.trim();if(!email)return lgSt('Indiquez votre adresse.');const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:redirect()});lgSt(error?error.message:'Courriel de réinitialisation envoyé à '+email+'. Pensez à regarder dans vos courriers indésirables (spams).',error?'err':'ok')};
 $('btnNewPass').onclick=async()=>{const {error}=await sb.auth.updateUser({password:$('np1').value});lgSt(error?error.message:'Mot de passe modifié.');if(!error){$('newPass').hidden=true;boot()}};
 $('btnLogout').onclick=async()=>{await sb.auth.signOut();location.hash='';location.reload()};
 
