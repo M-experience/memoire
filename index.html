@@ -120,6 +120,7 @@ body.tabs #vAtelier section.step{min-height:50vh}
 .axsec{display:flex;align-items:baseline;gap:12px;margin:16px 0 4px}.axsec h4{margin:0;font-size:15px}
 button.link{border:0;background:none;min-height:32px;padding:0 4px;color:var(--mute);text-decoration:underline;font-size:14px}
 button.link.danger{color:var(--red);margin-left:auto}
+button.small.danger{color:var(--red);border-color:var(--red)}
 .covbar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:12px 0;font-size:14px}
 .covtrack{position:relative;width:160px;height:8px;border-radius:4px;background:var(--line);overflow:hidden}.covtrack i{position:absolute;left:0;top:0;bottom:0;background:var(--ochre)}.covtrack i.r{background:#2e9b57}
 .weak{color:var(--red)}
@@ -1834,7 +1835,7 @@ ${MATRIX}
 </div>
 <div class="admSec" data-admsec="comptes"><h2>Comptes</h2>
 <div class="scroll"><table class="t"><thead><tr><th>Nom et adresse</th><th>Rôle</th><th>Actif</th><th class="n">Budget IA ($)</th><th class="n">Dépensé</th><th></th></tr></thead><tbody>
-${(ps||[]).map(p=>`<tr><td><b>${esc(p.full_name||'-')}</b><div class="note">${esc(p.email)}</div></td><td><select data-role="${esc(p.id)}" style="width:auto">${['etudiant','enseignant','admin'].map(r=>`<option${p.role===r?' selected':''}>${r}</option>`).join('')}</select></td><td><input type="checkbox" data-act="${esc(p.id)}"${p.active?' checked':''}></td><td class="n"><input type="number" step="0.5" min="0" data-bud="${esc(p.id)}" value="${esc(p.ai_budget_usd)}" style="width:90px"></td><td class="n">${esc(usd(spent[p.id]||0))}</td><td><button class="small" data-save="${esc(p.id)}">Enregistrer</button></td></tr>`).join('')}
+${(ps||[]).map(p=>`<tr><td><b>${esc(p.full_name||'-')}</b><div class="note">${esc(p.email)}</div></td><td><select data-role="${esc(p.id)}" style="width:auto">${['etudiant','enseignant','admin'].map(r=>`<option${p.role===r?' selected':''}>${r}</option>`).join('')}</select></td><td><input type="checkbox" data-act="${esc(p.id)}"${p.active?' checked':''}></td><td class="n"><input type="number" step="0.5" min="0" data-bud="${esc(p.id)}" value="${esc(p.ai_budget_usd)}" style="width:90px"></td><td class="n">${esc(usd(spent[p.id]||0))}</td><td><div class="row" style="gap:6px;flex-wrap:nowrap"><button class="small" data-save="${esc(p.id)}">Enregistrer</button>${p.id===ME.id?'':`<button class="small danger" data-pdel="${esc(p.id)}">Supprimer</button>`}</div></td></tr>`).join('')}
 </tbody></table></div></div><p class="status" id="aSt"></p>`;
   admShow();
   const st=m=>{$('aSt').textContent=m};
@@ -1873,6 +1874,9 @@ ${(ps||[]).map(p=>`<tr><td><b>${esc(p.full_name||'-')}</b><div class="note">${es
   $('iAdd').onclick=async()=>{const e=$('iEmail').value.trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))return st('Adresse invalide.');const {error}=await sb.from('invitations').upsert({email:e,role:$('iRole').value,invited_by:ME.id});if(error)return st(error.message);viewAdmin()};
   el.querySelectorAll('[data-unsup]').forEach(b=>b.onclick=async()=>{const [s,t]=b.dataset.unsup.split('|');await sb.from('supervisions').delete().eq('student_id',s).eq('teacher_id',t);viewAdmin()});
   el.querySelectorAll('[data-uninv]').forEach(b=>b.onclick=async()=>{await sb.from('invitations').delete().eq('email',b.dataset.uninv);viewAdmin()});
+  el.querySelectorAll('[data-pdel]').forEach(b=>b.onclick=async()=>{const p=byId[b.dataset.pdel];if(!p)return;
+    if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='Confirmer la suppression';st('Supprimer '+who(p)+' efface définitivement son compte'+(p.role==='etudiant'?', son mémoire, ses références, ses notes et sa consommation IA':', ses commentaires et sa consommation IA')+'. Cliquez à nouveau sur « Confirmer la suppression » pour continuer.');return}
+    b.disabled=true;const {error}=await sb.rpc('admin_delete_user',{p_id:p.id});if(error){b.disabled=false;return st('Erreur : '+error.message)}await viewAdmin();st('Compte de '+who(p)+' supprimé.')});
   el.querySelectorAll('[data-save]').forEach(b=>b.onclick=async()=>{const id=b.dataset.save;
     const q=s=>el.querySelector(`[${s}="${CSS.escape(id)}"]`);
     const {error}=await sb.from('profiles').update({role:q('data-role').value,active:q('data-act').checked,ai_budget_usd:+q('data-bud').value||0}).eq('id',id);
