@@ -97,6 +97,7 @@ body.tabs #vAtelier section.step{min-height:50vh}
 .pwwrap{position:relative}.pwwrap input{padding-right:48px}.pweye{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:none;min-height:36px;padding:0 10px;color:var(--mute);cursor:pointer}.pweye:hover{color:var(--ink)}
 .lgsteps{display:grid;gap:10px;margin-top:14px}.lgstep{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.lgstep .note{margin:0;flex:1;min-width:180px}.lgstep button{flex:none}
 .lgmsg{margin:14px 0 0;padding:10px 14px;border-radius:8px;background:var(--bg);border:1.5px solid var(--line);font-size:15px}.lgmsg.ok{border-color:#2e7d4f;background:#eaf6ee;color:#14462a}.lgmsg.err{border-color:var(--red);background:#fdeeee;color:#7a1f1f}
+.rfnokw{margin-top:12px;padding:12px 14px;border-radius:8px;border:1.5px dashed #c9a227;background:#fffaf0;font-size:16px;line-height:1.5}.rfnokw button{margin-left:6px}
 .signupbox{border-color:var(--ink);background:var(--paper);margin-bottom:16px}
 .trialBar{background:#fff4d6;color:#4a3b00;padding:8px 24px;font-size:14px;border-bottom:1px solid #e9d9a6}
 .secnav button.locked{opacity:.42;cursor:not-allowed;border-style:dashed}
@@ -278,6 +279,7 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <details class="reform" id="rfBox" open><summary>✎ Retravailler la problématique avec Claude</summary>
 <p class="note" style="margin-top:6px">Claude propose trois variantes à comparer avec votre version. Rien n'est remplacé sans votre accord ; la variante adoptée est enregistrée dans l'historique des versions.</p>
 <div class="row"><button class="small" data-rf="general">Plus générale</button><button class="small" data-rf="specifique">Plus spécifique</button><span class="rfor">Orienter vers <select id="rfTarget"></select> <button class="small" data-rf="orienter">Proposer</button></span><span class="status" id="stRf"></span></div>
+<div class="rfnokw" id="rfNoKw" hidden><b>Pour orienter la problématique vers un concept, générez d'abord les mots-clés.</b> Cliquez sur « Proposer des mots-clés » dans la rubrique Mots-clés : vous pourrez ensuite choisir ici un concept vers lequel orienter la problématique. <button class="small" id="rfGoKw">Aller aux mots-clés</button></div>
 <div id="rfOut"></div></details>
 <div class="row" style="margin-top:16px"><button id="btnEx">Remplir avec un exemple</button><button id="btnVersion">Enregistrer cette version</button><button class="link" id="btnRestart">Repartir sur une nouvelle problématique…</button><span class="status" id="stV"></span></div>
 <div class="box" id="restartBox" hidden><b>Repartir sur une nouvelle problématique</b><p class="note">Tout votre espace actuel est mis de côté : titre, problématique, mots-clés, corpus et notes de lecture, méthode et plan. Vous repartez d'une page vierge. Vous pourrez rouvrir cet espace à tout moment depuis « Suivi et échanges », et vos enseignants le voient.</p>
@@ -1290,6 +1292,7 @@ function fillRfTarget(){const sel=$('rfTarget');if(!sel)return;const cur=sel.val
   const a=(S.axes||[]).filter(x=>x.titre).map(x=>['a:'+x.titre,'Axe : '+(x.titre.length>70?x.titre.slice(0,70)+'…':x.titre)]);
   sel.innerHTML=(k.length||a.length)?(k.length?'<optgroup label="Concepts">'+k.map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join('')+'</optgroup>':'')+(a.length?'<optgroup label="Axes">'+a.map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join('')+'</optgroup>':''):'<option value="">(proposez d\'abord des mots-clés ou des axes)</option>';
   if([...sel.options].some(o=>o.value===cur))sel.value=cur;
+  const none=!k.length&&!a.length;const sp=sel.closest('.rfor');if(sp)sp.hidden=none;if($('rfNoKw'))$('rfNoKw').hidden=!none;
   document.querySelector('[data-rf=orienter]').disabled=!sel.value;
   $("rfBox").hidden=!reformOn();}
 $("rfBox").addEventListener('toggle',fillRfTarget);
@@ -1874,6 +1877,7 @@ function show(id){document.querySelectorAll('.view').forEach(v=>v.hidden=v.id!==
 const lgSt=(m,k)=>{const e=$('lgSt');e.textContent=m;e.className='lgmsg'+(k?' '+k:'');e.hidden=!m;if(m)e.scrollIntoView({block:'nearest',behavior:'smooth'})};
 const redirect=()=>location.origin+location.pathname;
 $('btnGoogle').onclick=async()=>{const q=signupCode()?{prompt:'select_account'}:{hd:'ecole-edm.fr',prompt:'select_account'};const {error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:redirect(),queryParams:q}});if(error)lgSt(error.message)};
+$('rfGoKw').onclick=()=>goSec('s2');
 $('btnEye').onclick=()=>{const i=$('lgPass'),show=i.type==='password';i.type=show?'text':'password';const b=$('btnEye');b.setAttribute('aria-pressed',String(show));b.setAttribute('aria-label',show?'Masquer le mot de passe':'Afficher le mot de passe');b.title=b.getAttribute('aria-label');$('eyeSlash').toggleAttribute('hidden',!show);i.focus()};
 $('btnLogin').onclick=async()=>{const {error}=await sb.auth.signInWithPassword({email:$('lgEmail').value.trim(),password:$('lgPass').value});if(error)lgSt(error.message==='Invalid login credentials'?'Adresse ou mot de passe incorrect.':/not confirmed/i.test(error.message)?'Adresse pas encore confirmée : cliquez sur le lien du courriel de confirmation (pensez à regarder dans les spams).':error.message,'err')};
 $('btnSignup').onclick=async()=>{const email=$('lgEmail').value.trim(),password=$('lgPass').value;if(!/^\S+@\S+\.\S+$/.test(email))return lgSt('Indiquez une adresse électronique valide.','err');if(password.length<8)return lgSt('Choisissez un mot de passe d\'au moins 8 caractères.','err');
