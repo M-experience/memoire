@@ -287,6 +287,7 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <div class="box" id="restartBox" hidden><b>Repartir sur une nouvelle problématique</b><p class="note">Tout votre espace actuel est mis de côté : titre, problématique, mots-clés, corpus et notes de lecture, méthode et plan. Vous repartez d'une page vierge. Vous pourrez rouvrir cet espace à tout moment depuis « Suivi et échanges », et vos enseignants le voient.</p>
 <label for="rsLabel">Nom de l'espace mis de côté (facultatif)</label><input type="text" id="rsLabel" maxlength="120" placeholder="Par exemple : première piste sur la médiation numérique">
 <label class="check"><input type="checkbox" id="rsKeep" checked> Garder dans le nouvel espace les références lues ou retenues, avec leurs notes de lecture</label>
+<label class="check"><input type="checkbox" id="rsDel"> Supprimer définitivement l'espace actuel au lieu de le mettre de côté (il ne pourra pas être rouvert)</label>
 <div class="row" style="margin-top:10px"><button class="main" id="rsGo">Mettre de côté et repartir</button><button id="rsCancel">Annuler</button><span class="status" id="stRs"></span></div></div>
 
 <details class="settings" id="settings">
@@ -1342,15 +1343,17 @@ async function snapshot(label){await flush();const [{data:m},{data:refs}]=await 
   const {error}=await sb.from('memoire_archives').insert({memoire_id:MEM.id,label:label||'',title:m.title||'',problematique:m.problematique||'',workspace:m.workspace||{},plan_draft:m.plan_draft||'',refs:refs||[]});return error}
 async function putRefs(list){for(let i=0;i<list.length;i+=300){const {error}=await sb.from('refs').insert(list.slice(i,i+300));if(error)return error}return null}
 $('btnRestart').onclick=()=>{$('restartBox').hidden=!$('restartBox').hidden;$('stRs').textContent=''};
-$('rsCancel').onclick=()=>{$('restartBox').hidden=true};
+$('rsCancel').onclick=()=>{$('restartBox').hidden=true;$('rsGo').dataset.armed='';$('rsGo').textContent='Mettre de côté et repartir'};
+$('rsDel').onchange=()=>{const g=$('rsGo');g.dataset.armed='';g.textContent=$('rsDel').checked?'Supprimer et repartir':'Mettre de côté et repartir'};
 $('rsGo').onclick=async()=>{if(!MEM)return;const b=$('rsGo');b.disabled=true;$('stRs').textContent='Mise de côté…';
-  try{await saveVersion('');const err=await snapshot($('rsLabel').value.trim());if(err)throw err;
+  const del=$('rsDel').checked;if(del&&b.dataset.armed!=='1'){b.dataset.armed='1';b.disabled=false;b.textContent='Confirmer la suppression définitive';$('stRs').textContent='L\'espace actuel sera effacé sans archive (l\'historique des versions de la problématique est conservé). Cliquez à nouveau pour confirmer.';return}
+  try{await saveVersion('');if(!del){const err=await snapshot($('rsLabel').value.trim());if(err)throw err}
     let q=sb.from('refs').delete().eq('memoire_id',MEM.id);if($('rsKeep').checked)q=q.not('student_status','in','(lu,retenu)');const {error:e2}=await q;if(e2)throw e2;
     if($('rsKeep').checked){const {error:e3}=await sb.from('refs').update({ai_axe:'',axis_ids:[]}).eq('memoire_id',MEM.id);if(e3)console.warn(e3)}
     const ws={};['mode','modelBig','modelSmall','mailto','yearFrom','perQuery'].forEach(k=>ws[k]=$(k).value);if(MEM.workspace&&MEM.workspace.sandboxName)ws.sandboxName=MEM.workspace.sandboxName;
     const {error:e4}=await sb.from('memoires').update({title:'',problematique:'',workspace:ws,plan_draft:''}).eq('id',MEM.id);if(e4)throw e4;
-    logAct('restart',{label:$('rsLabel').value.trim()});$('rsLabel').value='';$('restartBox').hidden=true;await loadAtelier(SANDBOX);goSec('s1');$('stV').textContent='Nouvel espace prêt. L\'ancien est dans « Suivi et échanges », rubrique « Espaces mis de côté ».';$('title').focus()}
-  catch(e){$('stRs').textContent='Erreur : '+(e.message||e)}finally{b.disabled=false}};
+    logAct('restart',{label:$('rsLabel').value.trim(),supprime:del});$('rsLabel').value='';$('rsDel').checked=false;$('restartBox').hidden=true;await loadAtelier(SANDBOX);goSec('s1');$('stV').textContent=del?'Nouvel espace prêt. L\'ancien a été supprimé.':'Nouvel espace prêt. L\'ancien est dans « Suivi et échanges », rubrique « Espaces mis de côté ».';$('title').focus()}
+  catch(e){$('stRs').textContent='Erreur : '+(e.message||e)}finally{b.disabled=false;b.dataset.armed='';b.textContent='Mettre de côté et repartir'}};
 document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-aropen]');if(!b||!MEM)return;
   if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='Confirmer : rouvrir (l\'espace actuel sera mis de côté)';return}
   b.disabled=true;b.textContent='Ouverture…';
