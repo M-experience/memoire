@@ -878,6 +878,9 @@ $('btnSearch').addEventListener('click',async()=>{
   await sb.from('searches').insert({memoire_id:MEM.id,queries:{fr:qFr,en:qEn,authors:auth},counts,total:items.length,relevant});
   logAct('search',{total:items.length,relevant});
   render();saveAll();b.disabled=false;
+  // tri des références lancé automatiquement après la recherche
+  if(items.length&&aiOn()&&!(typeof BUDGET_HIT!=='undefined'&&BUDGET_HIT)&&S.items.some(x=>!S.ev[x.id]||S.ev[x.id].auto)){
+    $('st2').textContent+='\nLe tri des références par Claude démarre automatiquement.';if(TABS)goSec('s3');else $('s3').scrollIntoView({behavior:'smooth',block:'start'});$('btnEval').click()}
 });
 
 /* ---------- étape 3 : évaluation ---------- */
