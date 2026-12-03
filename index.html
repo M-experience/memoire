@@ -261,7 +261,7 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 
 <div class="wrap view" id="vAtelier" hidden>
 <header>
-<div class="sbxBar" id="sbxBar" hidden><div><b>Espace d'essai</b> pour <span id="sbxName"></span>. Vous pouvez tout tester ici : rien n'est écrit dans l'espace de l'étudiant, qui garde seulement son titre et sa problématique.</div><div class="row" style="margin:8px 0 0"><button class="small main" id="sbxSave">Sauvegarder l'essai et quitter</button><button class="small" id="sbxPurge">Purger l'essai</button><button class="small" id="sbxQuit">Quitter (reprendre plus tard)</button></div></div>
+<div class="sbxBar" id="sbxBar" hidden><div><b>Espace d'essai</b> pour <span id="sbxName"></span>. L'essai part d'une copie de son travail (mots-clés, références et notes, méthode, plan) : vous pouvez tout tester ici, rien n'est écrit dans l'espace réel de l'étudiant.</div><div class="row" style="margin:8px 0 0"><button class="small main" id="sbxSave">Sauvegarder l'essai et quitter</button><button class="small" id="sbxPurge">Purger l'essai</button><button class="small" id="sbxQuit">Quitter (reprendre plus tard)</button></div></div>
 <h1><span id="atTitle">Mon mémoire</span> <span class="yr" id="memYear"></span></h1>
 <p class="suiveur" id="atSuiveur" hidden></p>
 <p>Partez d'un titre et d'une problématique. Memoire propose des mots-clés et des requêtes, interroge HAL, Cairn, OpenEdition et la littérature anglophone (OpenAlex), puis indique pour chaque référence si elle mérite d'être lue. Tout est enregistré et visible par vos enseignants.</p>
@@ -1433,10 +1433,10 @@ function alertBox(m){setSaved('Erreur : '+m)}
 /* ---------- ouverture de l'atelier ---------- */
 async function sandboxStart(email){
   // titre et problématique de départ : mémoire réel de l'étudiant s'il est lisible, sinon tableau de suivi
-  let t='',p='',name=email;
-  try{const {data:pr}=await sb.from('profiles').select('id,full_name').eq('email',email).maybeSingle();if(pr){name=pr.full_name||email;const {data:mm}=await sb.from('memoires').select('title,problematique').eq('student_id',pr.id).is('sandbox_for',null).eq('year',acadYear()).maybeSingle();if(mm){t=mm.title||'';p=mm.problematique||''}}}catch(e){}
+  let t='',p='',name=email,src=null;
+  try{const {data:pr}=await sb.from('profiles').select('id,full_name').eq('email',email).maybeSingle();if(pr){name=pr.full_name||email;const {data:mm}=await sb.from('memoires').select('id,title,problematique,workspace,plan_draft').eq('student_id',pr.id).is('sandbox_for',null).eq('year',acadYear()).maybeSingle();if(mm){t=mm.title||'';p=mm.problematique||'';src=mm}}}catch(e){}
   if(!t&&!p){try{const {data:ri}=await sb.rpc('roster_info');const r=(ri||[]).find(x=>x.email===email);if(r){name=r.full_name||name;t=String(r.sujet||'').split('\n')[0].replace(/^peut[ -]?[eê]tre\s*:\s*/i,'').trim().slice(0,300);p=String(r.problematique||'').trim()}}catch(e){}}
-  return {t,p,name};
+  return {t,p,name,src};
 }
 let LAP=null;
 async function loadAtelier(sbx){const k=sbx||'own';if(LAP&&LAP.k===k)return LAP.p;const p=loadAtelier0(sbx);LAP={k,p};try{return await p}finally{if(LAP&&LAP.p===p)LAP=null}}
@@ -1445,7 +1445,9 @@ async function loadAtelier0(sbx){
   const y=acadYear();SANDBOX=sbx||null;
   let m,error;
   if(sbx){({data:m,error}=await sb.from('memoires').select('*').eq('student_id',ME.id).eq('sandbox_for',sbx).eq('archived',false).order('updated_at',{ascending:false}).limit(1).maybeSingle());
-    if(!m&&!error){const st=await sandboxStart(sbx);const r=await sb.from('memoires').insert({student_id:ME.id,year:y,sandbox_for:sbx,title:st.t,problematique:st.p,workspace:{sandboxName:st.name}}).select().single();m=r.data;error=r.error;
+    if(!m&&!error){const st=await sandboxStart(sbx);const r=await sb.from('memoires').insert({student_id:ME.id,year:y,sandbox_for:sbx,title:st.t,problematique:st.p,workspace:Object.assign({},(st.src&&st.src.workspace)||{},{sandboxName:st.name}),plan_draft:(st.src&&st.src.plan_draft)||''}).select().single();m=r.data;error=r.error;
+      // l'essai reprend tout le travail de l'étudiant : références, statuts, notes
+      if(m&&!error&&st.src){try{const {data:rr}=await sb.from('refs').select('*').eq('memoire_id',st.src.id);const L=(rr||[]).map(x=>{const c=Object.assign({},x);delete c.id;delete c.created_at;delete c.updated_at;c.memoire_id=m.id;return c});for(let i=0;i<L.length;i+=300){const {error:e3}=await sb.from('refs').insert(L.slice(i,i+300));if(e3){console.warn(e3);break}}}catch(e){console.warn(e)}}
       if(dupErr(error)){({data:m,error}=await sb.from('memoires').select('*').eq('student_id',ME.id).eq('sandbox_for',sbx).eq('archived',false).order('updated_at',{ascending:false}).limit(1).maybeSingle())}}}
   else ({data:m,error}=await sb.from('memoires').select('*').eq('student_id',ME.id).eq('year',y).is('sandbox_for',null).maybeSingle());
   if(!sbx&&!m&&!error){let t0='',p0='';try{const {data:st}=await sb.rpc('my_roster_start');const r0=(st||[])[0]||{};t0=String(r0.sujet||'').split('\n')[0].replace(/^peut[ -]?[eê]tre\s*:\s*/i,'').trim().slice(0,300);p0=String(r0.problematique||'').trim().slice(0,4000)}catch(e){}
