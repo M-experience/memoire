@@ -1951,8 +1951,12 @@ let booted=false;
 async function boot(){
   const {data:{session}}=await sb.auth.getSession();
   if(!session){$('topNav').hidden=true;show('vLogin');syncSignupBox();return}
-  const {data:p,error}=await sb.from('profiles').select('*').eq('id',session.user.id).maybeSingle();
-  if(error||!p){show('vPending');$('pendEmail').textContent=session.user.email;$('topNav').hidden=false;return}
+  // lecture du profil, avec nouvelles tentatives (réveil de l'ordinateur, réseau instable, jeton expiré)
+  let p=null,error=null;
+  for(let i=0;i<4;i++){const r=await sb.from('profiles').select('*').eq('id',session.user.id).maybeSingle();p=r.data;error=r.error;
+    if(!error)break;if(/jwt|token|401/i.test(error.message||'')){try{await sb.auth.refreshSession()}catch(e){}}await new Promise(ok=>setTimeout(ok,700*(i+1)))}
+  if(error){show('vPending');$('topNav').hidden=false;$('pendMsg').innerHTML='Impossible de joindre le serveur pour le moment ('+esc(error.message||'erreur réseau')+'). Vérifiez votre connexion puis <button class="small" onclick="location.reload()">Réessayer</button>';return}
+  if(!p){show('vPending');$('pendEmail').textContent=session.user.email;$('topNav').hidden=false;return}
   let me=p;
   if(!accOk(me)&&(signupCode()||(session.user.user_metadata||{}).signup_code)){const r=await sb.rpc('claim_signup',{p_code:signupCode()||null});const res=r.data;
     if(res==='ok'){try{localStorage.removeItem('memSignup')}catch(e){}const {data:p2}=await sb.from('profiles').select('*').eq('id',session.user.id).maybeSingle();if(p2)me=p2;sb.functions.invoke('notify',{body:{}}).catch(()=>{})}
