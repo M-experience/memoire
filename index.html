@@ -450,7 +450,7 @@ const yearStartISO=()=>new Date(Date.UTC(acadYear(),8,1)).toISOString();
 /* ---------- sauvegarde dans la base (différée) ---------- */
 let saveT=null;
 function setSaved(t){$('saveState').textContent=t}
-function saveAll(){if(!MEM)return;clearTimeout(saveT);setSaved('Enregistrement…');saveT=setTimeout(flush,700)}
+function saveAll(){if(!MEM){if(ME&&!LAP){setSaved('Non enregistré : mémoire non chargé, rechargez la page');const st=$('st1');if(st&&!st.querySelector('.err'))st.innerHTML='<span class="err">Votre mémoire n\'est pas chargé : ce que vous saisissez n\'est pas enregistré. Copiez votre texte, puis rechargez la page.</span>'}return}clearTimeout(saveT);setSaved('Enregistrement…');saveT=setTimeout(flush,700)}
 async function flush(){
   clearTimeout(saveT);if(!MEM)return;const ws={};WSK.forEach(k=>ws[k]=$(k).value);if(MEM.workspace&&MEM.workspace.sandboxName)ws.sandboxName=MEM.workspace.sandboxName;
   Object.assign(ws,{demarche:S.demarche||'enquete',mplan:S.mplan?JSON.parse(JSON.stringify(S.mplan,(k,v)=>k==='_wait'?undefined:v)):null,pmConsignes:$('pmConsignes').value,pmEda:$('pmEda').value,meth:S.meth?JSON.parse(JSON.stringify(S.meth,(k,v)=>k==='_wait'?undefined:v)):null,clips:S.clips||[],kwFr:S.kwFr,kwEn:S.kwEn,angles:S.angles,sugAuthors:S.sugAuthors||[],axes:(S.axes||[]).map(({_busy,_err,...a})=>a)});
@@ -1435,14 +1435,19 @@ async function sandboxStart(email){
   if(!t&&!p){try{const {data:ri}=await sb.rpc('roster_info');const r=(ri||[]).find(x=>x.email===email);if(r){name=r.full_name||name;t=String(r.sujet||'').split('\n')[0].replace(/^peut[ -]?[eê]tre\s*:\s*/i,'').trim().slice(0,300);p=String(r.problematique||'').trim()}}catch(e){}}
   return {t,p,name};
 }
-async function loadAtelier(sbx){
+let LAP=null;
+async function loadAtelier(sbx){const k=sbx||'own';if(LAP&&LAP.k===k)return LAP.p;const p=loadAtelier0(sbx);LAP={k,p};try{return await p}finally{if(LAP&&LAP.p===p)LAP=null}}
+const dupErr=e=>!!e&&(e.code==='23505'||/duplicate|unique/i.test(e.message||''));
+async function loadAtelier0(sbx){
   const y=acadYear();SANDBOX=sbx||null;
   let m,error;
   if(sbx){({data:m,error}=await sb.from('memoires').select('*').eq('student_id',ME.id).eq('sandbox_for',sbx).eq('archived',false).order('updated_at',{ascending:false}).limit(1).maybeSingle());
-    if(!m&&!error){const st=await sandboxStart(sbx);const r=await sb.from('memoires').insert({student_id:ME.id,year:y,sandbox_for:sbx,title:st.t,problematique:st.p,workspace:{sandboxName:st.name}}).select().single();m=r.data;error=r.error}}
+    if(!m&&!error){const st=await sandboxStart(sbx);const r=await sb.from('memoires').insert({student_id:ME.id,year:y,sandbox_for:sbx,title:st.t,problematique:st.p,workspace:{sandboxName:st.name}}).select().single();m=r.data;error=r.error;
+      if(dupErr(error)){({data:m,error}=await sb.from('memoires').select('*').eq('student_id',ME.id).eq('sandbox_for',sbx).eq('archived',false).order('updated_at',{ascending:false}).limit(1).maybeSingle())}}}
   else ({data:m,error}=await sb.from('memoires').select('*').eq('student_id',ME.id).eq('year',y).is('sandbox_for',null).maybeSingle());
   if(!sbx&&!m&&!error){let t0='',p0='';try{const {data:st}=await sb.rpc('my_roster_start');const r0=(st||[])[0]||{};t0=String(r0.sujet||'').split('\n')[0].replace(/^peut[ -]?[eê]tre\s*:\s*/i,'').trim().slice(0,300);p0=String(r0.problematique||'').trim().slice(0,4000)}catch(e){}
-    const r=await sb.from('memoires').insert({student_id:ME.id,year:y,title:t0,problematique:p0}).select().single();m=r.data;error=r.error}
+    const r=await sb.from('memoires').insert({student_id:ME.id,year:y,title:t0,problematique:p0}).select().single();m=r.data;error=r.error;
+    if(dupErr(error)){({data:m,error}=await sb.from('memoires').select('*').eq('student_id',ME.id).eq('year',y).is('sandbox_for',null).maybeSingle())}}
   if(error){$('st1').innerHTML='<span class="err">Impossible d\'ouvrir votre mémoire : '+esc(error.message)+'. Rechargez la page ; si le problème persiste, utilisez « Une remarque ? ».</span>';try{syncSettings();syncMode();renderMeth();renderPlanM();updAxBtn()}catch(e){}return}
   MEM=m;MEMKEY=sbx?'sbx:'+sbx:'own';$('memYear').textContent=y+'-'+(y+1);
   $('title').value=m.title||'';$('prob').value=m.problematique||'';
@@ -1919,8 +1924,8 @@ const redirect=()=>location.origin+location.pathname;
 $('btnGoogle').onclick=async()=>{const q=signupCode()?{prompt:'select_account'}:{hd:'ecole-edm.fr',prompt:'select_account'};const {error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:redirect(),queryParams:q}});if(error)lgSt(error.message)};
 $('rfGoKw').onclick=()=>goSec('s2');
 $('btnEye').onclick=()=>{const i=$('lgPass'),show=i.type==='password';i.type=show?'text':'password';const b=$('btnEye');b.setAttribute('aria-pressed',String(show));b.setAttribute('aria-label',show?'Masquer le mot de passe':'Afficher le mot de passe');b.title=b.getAttribute('aria-label');$('eyeSlash').toggleAttribute('hidden',!show);i.focus()};
-$('btnLogin').onclick=async()=>{const {error}=await sb.auth.signInWithPassword({email:$('lgEmail').value.trim(),password:$('lgPass').value});if(error)lgSt(error.message==='Invalid login credentials'?'Adresse ou mot de passe incorrect.':/not confirmed/i.test(error.message)?'Adresse pas encore confirmée : cliquez sur le lien du courriel de confirmation (pensez à regarder dans les spams).':error.message,'err')};
-$('btnSignup').onclick=async()=>{const email=$('lgEmail').value.trim(),password=$('lgPass').value;if(!/^\S+@\S+\.\S+$/.test(email))return lgSt('Indiquez une adresse électronique valide.','err');if(password.length<8)return lgSt('Choisissez un mot de passe d\'au moins 8 caractères.','err');
+$('btnLogin').onclick=async()=>{if(/@ecole-edm\.fr$/i.test($('lgEmail').value.trim()))return lgSt('Pour une adresse @ecole-edm.fr, utilisez le bouton « Se connecter avec Google (EDM) » à gauche, sans mot de passe.','err');const {error}=await sb.auth.signInWithPassword({email:$('lgEmail').value.trim(),password:$('lgPass').value});if(error)lgSt(error.message==='Invalid login credentials'?'Adresse ou mot de passe incorrect.':/not confirmed/i.test(error.message)?'Adresse pas encore confirmée : cliquez sur le lien du courriel de confirmation (pensez à regarder dans les spams).':error.message,'err')};
+$('btnSignup').onclick=async()=>{if(/@ecole-edm\.fr$/i.test($('lgEmail').value.trim()))return lgSt('Pour une adresse @ecole-edm.fr, utilisez le bouton « Se connecter avec Google (EDM) » à gauche, sans mot de passe.','err');const email=$('lgEmail').value.trim(),password=$('lgPass').value;if(!/^\S+@\S+\.\S+$/.test(email))return lgSt('Indiquez une adresse électronique valide.','err');if(password.length<8)return lgSt('Choisissez un mot de passe d\'au moins 8 caractères.','err');
   const b=$('btnSignup'),t=b.textContent;b.disabled=true;b.textContent='Création…';lgSt('Création du compte en cours…');
   try{const code=signupCode();const {data,error}=await sb.auth.signUp({email,password,options:{emailRedirectTo:redirect(),data:code?{signup_code:code}:undefined}});
     if(error)return lgSt(/already registered|already exists/i.test(error.message)?'Un compte existe déjà avec cette adresse : utilisez « Se connecter » ou « Mot de passe oublié ».':error.message,'err');
@@ -1928,7 +1933,7 @@ $('btnSignup').onclick=async()=>{const email=$('lgEmail').value.trim(),password=
     if(data.session)return lgSt('Compte créé.','ok');
     lgSt('Compte créé. Un courriel de confirmation vient d\'être envoyé à '+email+' : cliquez sur le lien qu\'il contient pour activer votre compte. Il peut mettre quelques minutes à arriver ; pensez à regarder dans vos courriers indésirables (spams).','ok')}
   finally{b.disabled=false;b.textContent=t}};
-$('btnMagic').onclick=async()=>{const email=$('lgEmail').value.trim();if(!email)return lgSt('Indiquez votre adresse.');const code=signupCode();const {error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:redirect(),shouldCreateUser:!!code,data:code?{signup_code:code}:undefined}});lgSt(error?error.message:'Lien envoyé à '+email+' : ouvrez le courriel et cliquez sur le lien pour vous connecter. Pensez à regarder dans vos courriers indésirables (spams).',error?'err':'ok')};
+$('btnMagic').onclick=async()=>{if(/@ecole-edm\.fr$/i.test($('lgEmail').value.trim()))return lgSt('Pour une adresse @ecole-edm.fr, utilisez le bouton « Se connecter avec Google (EDM) » à gauche, sans mot de passe.','err');const email=$('lgEmail').value.trim();if(!email)return lgSt('Indiquez votre adresse.');const code=signupCode();const {error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:redirect(),shouldCreateUser:!!code,data:code?{signup_code:code}:undefined}});lgSt(error?error.message:'Lien envoyé à '+email+' : ouvrez le courriel et cliquez sur le lien pour vous connecter. Pensez à regarder dans vos courriers indésirables (spams).',error?'err':'ok')};
 $('btnForgot').onclick=async()=>{const email=$('lgEmail').value.trim();if(!email)return lgSt('Indiquez votre adresse.');const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:redirect()});lgSt(error?error.message:'Courriel de réinitialisation envoyé à '+email+'. Pensez à regarder dans vos courriers indésirables (spams).',error?'err':'ok')};
 $('btnNewPass').onclick=async()=>{const {error}=await sb.auth.updateUser({password:$('np1').value});lgSt(error?error.message:'Mot de passe modifié.');if(!error){$('newPass').hidden=true;boot()}};
 $('btnLogout').onclick=async()=>{await sb.auth.signOut();location.hash='';location.reload()};
@@ -1968,7 +1973,9 @@ function syncHelp(){const a=$('lnkHelp');if(a&&ME)a.href='aide.html#'+({etudiant
 function syncPreview(){syncHelp();const adm=ME&&(ME.role==='admin'||(ME.role==='enseignant'&&!!SANDBOX));$('btnPreview').hidden=!adm||PREVIEW;$('previewBar').hidden=!adm||!PREVIEW}
 $('btnPreview').onclick=()=>setPreview(true);$('btnPreviewOff').onclick=()=>setPreview(false);
 let booted=false;
-async function boot(){
+let BOOTP=null;
+function boot(){if(BOOTP)return BOOTP;BOOTP=boot0().finally(()=>{BOOTP=null});return BOOTP}
+async function boot0(){
   const {data:{session}}=await sb.auth.getSession();
   if(!session){$('topNav').hidden=true;show('vLogin');syncSignupBox();return}
   // lecture du profil, avec nouvelles tentatives (réveil de l'ordinateur, réseau instable, jeton expiré)
