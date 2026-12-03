@@ -285,7 +285,7 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <div class="rfnokw" id="rfNoKw" hidden><b>Pour orienter la problématique vers un concept, générez d'abord les mots-clés.</b> Cliquez sur « Proposer des mots-clés » dans la rubrique Mots-clés : vous pourrez ensuite choisir ici un concept vers lequel orienter la problématique. <button class="small" id="rfGoKw">Aller aux mots-clés</button></div>
 <div id="rfOut"></div></details>
 <div class="row" style="margin-top:16px"><button id="btnEx">Remplir avec un exemple</button><button id="btnVersion">Enregistrer cette version</button><button class="link" id="btnRestart">Repartir sur une nouvelle problématique…</button><span class="status" id="stV"></span></div>
-<div class="box" id="restartBox" hidden><b>Repartir sur une nouvelle problématique</b><p class="note">Tout votre espace actuel est mis de côté : titre, problématique, mots-clés, corpus et notes de lecture, méthode, plan, ainsi que les échanges avec vos enseignants (commentaires et jalons validés). Vous repartez d'une page vierge. Vous pourrez rouvrir cet espace à tout moment depuis « Suivi et échanges », et vos enseignants le voient.</p>
+<div class="box" id="restartBox" hidden><b>Repartir sur une nouvelle problématique</b><p class="note">Tout votre espace actuel est mis de côté : titre, problématique, mots-clés, corpus et notes de lecture, méthode, plan, ainsi que les versions de la problématique et les échanges avec vos enseignants (commentaires et jalons validés). Vous repartez d'une page vierge. Vous pourrez rouvrir cet espace à tout moment depuis « Suivi et échanges », et vos enseignants le voient.</p>
 <label for="rsLabel">Nom de l'espace mis de côté (facultatif)</label><input type="text" id="rsLabel" maxlength="120" placeholder="Par exemple : première piste sur la médiation numérique">
 <label class="check"><input type="checkbox" id="rsKeep" checked> Garder dans le nouvel espace les références lues ou retenues, avec leurs notes de lecture</label>
 <label class="check"><input type="checkbox" id="rsDel"> Supprimer définitivement l'espace actuel au lieu de le mettre de côté (il ne pourra pas être rouvert)</label>
@@ -413,7 +413,7 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <p class="lead" id="teachersLine"></p>
 <p class="note" id="s4Sbx" hidden style="background:var(--bg);border:1.5px dashed var(--line);border-radius:8px;padding:8px 12px">Dans un essai, les étapes et les messages restent dans l'essai : ils ne sont envoyés ni à l'étudiant ni à ses enseignants.</p>
 <div class="grid2">
-<div><h3>Versions de la problématique</h3><p class="note s4help">Historique de vos titres et problématiques : chaque « Enregistrer cette version » et chaque reformulation adoptée y figure, avec votre justification. Vos enseignants le consultent dans votre suivi. « Reprendre cette version » remet une ancienne formulation dans la rubrique Sujet.</p><div id="versions" class="hist"></div><h3 style="margin-top:18px">Espaces mis de côté</h3><p class="note s4help">Les espaces que vous avez mis de côté en repartant sur une nouvelle problématique. « Rouvrir » met votre espace actuel de côté à son tour, puis rétablit celui-ci tel qu'il était.</p><div id="archives" class="hist"></div></div>
+<div><h3>Versions de la problématique</h3><p class="note s4help">Historique de vos titres et problématiques : chaque « Enregistrer cette version » et chaque reformulation adoptée y figure, avec votre justification. Vos enseignants le consultent dans votre suivi. « Reprendre cette version » remet une ancienne formulation dans la rubrique Sujet. Les versions d'un espace mis de côté restent avec lui.</p><div id="versions" class="hist"></div><h3 style="margin-top:18px">Espaces mis de côté</h3><p class="note s4help">Les espaces que vous avez mis de côté en repartant sur une nouvelle problématique. « Rouvrir » met votre espace actuel de côté à son tour, puis rétablit celui-ci tel qu'il était.</p><div id="archives" class="hist"></div></div>
 <div><h3>Jalons</h3><p class="note s4help">Les trois étapes du mémoire. Elles sont validées par votre enseignant depuis votre suivi ; une étape validée apparaît cochée, avec la date et le nom de l'enseignant.</p><div id="miles"></div><h3 style="margin-top:18px">Commentaires</h3><p class="note s4help">Écrivez ici à vos enseignants (question, point d'étape, demande de rendez-vous) ; leurs réponses s'affichent au-dessus du champ.</p><div id="comments"></div>
 <label for="cmtBody">Écrire à vos enseignants</label><textarea id="cmtBody" rows="3"></textarea><div class="row" style="margin-top:8px"><button class="small" id="btnCmt">Envoyer</button></div></div>
 </div>
@@ -1373,7 +1373,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.c
   catch(e2){b.disabled=false;b.dataset.armed='';b.textContent='Erreur : '+(e2.message||e2)+' - réessayer'}});
 async function saveVersion(note){
   if(!MEM)return;const t=$('title').value.trim(),p=$('prob').value.trim();if(!t&&!p)return;
-  const {data:last}=await sb.from('problem_versions').select('title,problematique').eq('memoire_id',MEM.id).order('created_at',{ascending:false}).limit(1);
+  const {data:last}=await sb.from('problem_versions').select('title,problematique').eq('memoire_id',MEM.id).is('archive_id',null).order('created_at',{ascending:false}).limit(1);
   if(last&&last[0]&&last[0].title===t&&last[0].problematique===p)return false;
   await sb.from('problem_versions').insert({memoire_id:MEM.id,title:t,problematique:p,note:note||''});logAct('version',{});flush();loadHistory();return true;
 }
@@ -1387,7 +1387,7 @@ var PVS=[],ARCH=[];
 async function loadHistory(){
   if(!MEM)return;loadArchives();
   const [{data:vs},{data:cs},{data:ms},{data:sup}]=await Promise.all([
-    sb.from('problem_versions').select('*').eq('memoire_id',MEM.id).order('created_at',{ascending:false}).limit(50),
+    sb.from('problem_versions').select('*').eq('memoire_id',MEM.id).is('archive_id',null).order('created_at',{ascending:false}).limit(50),
     sb.from('comments').select('*').eq('memoire_id',MEM.id).is('archive_id',null).order('created_at',{ascending:true}).limit(300),
     sb.from('milestones').select('*').eq('memoire_id',MEM.id),
     sb.from('supervisions').select('teacher_id').eq('student_id',ME.id)]);
@@ -1722,7 +1722,7 @@ async function viewFollow(mid){
   const el=$('vTeacher');el.innerHTML='<p class="status">Chargement…</p>';
   const [{data:m},{data:vs},{data:rs},{data:cs},{data:ms},{data:acts},{data:arch},{data:archc}]=await Promise.all([
     sb.from('memoires').select('*').eq('id',mid).maybeSingle(),
-    sb.from('problem_versions').select('*').eq('memoire_id',mid).order('created_at',{ascending:false}),
+    sb.from('problem_versions').select('*').eq('memoire_id',mid).is('archive_id',null).order('created_at',{ascending:false}),
     sb.from('refs').select('id,title,authors,year,venue,url,ai_verdict,ai_score,ai_apport,ai_auto,student_status,student_note,sources,axis_ids').eq('memoire_id',mid).order('ai_score',{ascending:false,nullsFirst:false}).limit(1000),
     sb.from('comments').select('*').eq('memoire_id',mid).is('archive_id',null).order('created_at'),
     sb.from('milestones').select('*').eq('memoire_id',mid),

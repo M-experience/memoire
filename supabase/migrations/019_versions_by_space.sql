@@ -1,0 +1,3 @@
+-- Les versions de la problématique suivent aussi l'espace : problem_versions.archive_id,
+-- exchanges_archive / exchanges_restore étendues, vue memoire_overview filtrée,
+-- rattrapage des versions antérieures aux espaces déjà mis de côté. (appliquée le 3 décembre 2026)
