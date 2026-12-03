@@ -1411,7 +1411,8 @@ async function loadHistory(){
     sb.from('milestones').select('*').eq('memoire_id',MEM.id),
     sb.from('supervisions').select('teacher_id').eq('student_id',ME.id)]);
   const names=await loadNames([...(cs||[]).map(c=>c.author_id),...(sup||[]).map(s=>s.teacher_id),...(ms||[]).map(m=>m.validated_by)]);
-  const t=(sup||[]).map(s=>who(names[s.teacher_id]));
+  let t=(sup||[]).map(s=>who(names[s.teacher_id]));
+  if(!SANDBOX){try{const {data:td}=await sb.rpc('student_teachers',{p_student:ME.id});if(td&&td.length)t=[...new Set(td.map(x=>x.full_name||x.email))]}catch(e){}}
   if(SANDBOX){let tt=[];try{const {data:pr}=await sb.from('profiles').select('id').eq('email',SANDBOX).maybeSingle();
       if(pr){const {data:sp}=await sb.from('supervisions').select('teacher_id').eq('student_id',pr.id);const nn=await loadNames((sp||[]).map(x=>x.teacher_id));tt=(sp||[]).map(x=>who(nn[x.teacher_id]))}
       const {data:pp}=await sb.from('pending_supervisions').select('teacher_email').eq('student_email',SANDBOX);

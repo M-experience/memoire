@@ -7,3 +7,6 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke execute on function public.student_teachers(uuid) from public, anon;
 grant execute on function public.student_teachers(uuid) to authenticated;
+
+-- 022 : la fonction inclut aussi les attributions en attente (enseignant pas encore connecté),
+-- avec le nom tiré du profil ou du tableau de suivi.
