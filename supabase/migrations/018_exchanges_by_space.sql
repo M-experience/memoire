@@ -1,0 +1,5 @@
+-- Les échanges (commentaires et jalons) suivent l'espace de travail :
+-- comments.archive_id (nul = espace actuel), memoire_archives.milestones (jalons mis de côté),
+-- fonctions exchanges_archive(p_mid, p_archive) et exchanges_restore(p_mid, p_archive),
+-- vue memoire_overview : commentaires ouverts de l'espace actuel seulement.
+-- (définitions complètes appliquées dans la base le 3 décembre 2026)

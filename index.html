@@ -97,6 +97,7 @@ body.tabs #vAtelier section.step{min-height:50vh}
 .pwwrap{position:relative}.pwwrap input{padding-right:48px}.pweye{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:none;min-height:36px;padding:0 10px;color:var(--mute);cursor:pointer}.pweye:hover{color:var(--ink)}
 .lgsteps{display:grid;gap:10px;margin-top:14px}.lgstep{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.lgstep .note{margin:0;flex:1;min-width:180px}.lgstep button{flex:none}
 .lgmsg{margin:14px 0 0;padding:10px 14px;border-radius:8px;background:var(--bg);border:1.5px solid var(--line);font-size:15px}.lgmsg.ok{border-color:#2e7d4f;background:#eaf6ee;color:#14462a}.lgmsg.err{border-color:var(--red);background:#fdeeee;color:#7a1f1f}
+.archex{margin-top:6px}.archex .cmt{border-left:3px solid var(--line);padding:4px 10px;margin:6px 0}
 .refcopy{margin-top:6px}
 .rfnokw{margin-top:12px;padding:12px 14px;border-radius:8px;border:1.5px dashed #c9a227;background:#fffaf0;font-size:16px;line-height:1.5}.rfnokw button{margin-left:6px}
 .signupbox{border-color:var(--ink);background:var(--paper);margin-bottom:16px}
@@ -284,7 +285,7 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <div class="rfnokw" id="rfNoKw" hidden><b>Pour orienter la problématique vers un concept, générez d'abord les mots-clés.</b> Cliquez sur « Proposer des mots-clés » dans la rubrique Mots-clés : vous pourrez ensuite choisir ici un concept vers lequel orienter la problématique. <button class="small" id="rfGoKw">Aller aux mots-clés</button></div>
 <div id="rfOut"></div></details>
 <div class="row" style="margin-top:16px"><button id="btnEx">Remplir avec un exemple</button><button id="btnVersion">Enregistrer cette version</button><button class="link" id="btnRestart">Repartir sur une nouvelle problématique…</button><span class="status" id="stV"></span></div>
-<div class="box" id="restartBox" hidden><b>Repartir sur une nouvelle problématique</b><p class="note">Tout votre espace actuel est mis de côté : titre, problématique, mots-clés, corpus et notes de lecture, méthode et plan. Vous repartez d'une page vierge. Vous pourrez rouvrir cet espace à tout moment depuis « Suivi et échanges », et vos enseignants le voient.</p>
+<div class="box" id="restartBox" hidden><b>Repartir sur une nouvelle problématique</b><p class="note">Tout votre espace actuel est mis de côté : titre, problématique, mots-clés, corpus et notes de lecture, méthode, plan, ainsi que les échanges avec vos enseignants (commentaires et jalons validés). Vous repartez d'une page vierge. Vous pourrez rouvrir cet espace à tout moment depuis « Suivi et échanges », et vos enseignants le voient.</p>
 <label for="rsLabel">Nom de l'espace mis de côté (facultatif)</label><input type="text" id="rsLabel" maxlength="120" placeholder="Par exemple : première piste sur la médiation numérique">
 <label class="check"><input type="checkbox" id="rsKeep" checked> Garder dans le nouvel espace les références lues ou retenues, avec leurs notes de lecture</label>
 <label class="check"><input type="checkbox" id="rsDel"> Supprimer définitivement l'espace actuel au lieu de le mettre de côté (il ne pourra pas être rouvert)</label>
@@ -1337,17 +1338,20 @@ document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.c
   await saveVersion('');$('title').value=v.title||'';$('prob').value=v.problematique||'';['title','prob'].forEach(k=>growBig($(k)));await flush();
   await saveVersion('Reprise de la version du '+fmtD(v.created_at));goSec('s1');$('stV').textContent='Version du '+fmtD(v.created_at)+' reprise. La formulation précédente reste dans l\'historique.'});
 /* ---------- espaces mis de côté ---------- */
-async function loadArchives(){if(!MEM)return;const {data}=await sb.from('memoire_archives').select('id,label,title,problematique,refs,created_at').eq('memoire_id',MEM.id).order('created_at',{ascending:false});ARCH=data||[];
-  const el=$('archives');if(!el)return;el.innerHTML=ARCH.length?ARCH.map(a=>{const r=a.refs||[];const kept=r.filter(x=>x.student_status==='retenu'||x.student_status==='lu').length;return `<div class="v"><b>${esc(fmtD(a.created_at))}</b>${a.label?' · '+esc(a.label):''}<div><b style="color:var(--ink)">${esc(a.title||'(sans titre)')}</b></div><div>${esc((a.problematique||'').slice(0,400))}</div><div class="note" style="margin:4px 0 0">${r.length} référence(s), dont ${kept} lue(s) ou retenue(s)</div><div><button class="small arbtn" data-aropen="${esc(a.id)}">Rouvrir cet espace</button></div></div>`}).join(''):'<p class="note">Aucun espace mis de côté.</p>'}
+async function loadArchives(){if(!MEM)return;const [{data},{data:ac}]=await Promise.all([sb.from('memoire_archives').select('id,label,title,problematique,refs,milestones,created_at').eq('memoire_id',MEM.id).order('created_at',{ascending:false}),sb.from('comments').select('archive_id,body,created_at,profiles(full_name,role)').eq('memoire_id',MEM.id).not('archive_id','is',null).order('created_at')]);ARCH=data||[];const AC=ac||[];
+  const el=$('archives');if(!el)return;el.innerHTML=ARCH.length?ARCH.map(a=>{const r=a.refs||[];const kept=r.filter(x=>x.student_status==='retenu'||x.student_status==='lu').length;return `<div class="v"><b>${esc(fmtD(a.created_at))}</b>${a.label?' · '+esc(a.label):''}<div><b style="color:var(--ink)">${esc(a.title||'(sans titre)')}</b></div><div>${esc((a.problematique||'').slice(0,400))}</div><div class="note" style="margin:4px 0 0">${r.length} référence(s), dont ${kept} lue(s) ou retenue(s)${(a.milestones||[]).length?' · jalons validés : '+(a.milestones||[]).map(x=>esc(MSL[x.kind]||x.kind)).join(', '):''}</div>${archEx(AC.filter(c=>c.archive_id===a.id))}<div><button class="small arbtn" data-aropen="${esc(a.id)}">Rouvrir cet espace</button></div></div>`}).join(''):'<p class="note">Aucun espace mis de côté.</p>'}
+const MSL={problematique:'problématique',corpus:'corpus de lecture',plan:'plan'};
+const archEx=L=>L.length?`<details class="archex"><summary>Échanges de cet espace (${L.length})</summary>${L.map(c=>`<div class="cmt"><b>${esc((c.profiles&&c.profiles.full_name)||'')}</b> <span class="note">${esc(fmtD(c.created_at))}</span><div style="white-space:pre-wrap">${esc(c.body)}</div></div>`).join('')}</details>`:'';
 async function snapshot(label){await flush();const [{data:m},{data:refs}]=await Promise.all([sb.from('memoires').select('title,problematique,workspace,plan_draft').eq('id',MEM.id).single(),sb.from('refs').select('*').eq('memoire_id',MEM.id)]);
-  const {error}=await sb.from('memoire_archives').insert({memoire_id:MEM.id,label:label||'',title:m.title||'',problematique:m.problematique||'',workspace:m.workspace||{},plan_draft:m.plan_draft||'',refs:refs||[]});return error}
+  const {data:ar,error}=await sb.from('memoire_archives').insert({memoire_id:MEM.id,label:label||'',title:m.title||'',problematique:m.problematique||'',workspace:m.workspace||{},plan_draft:m.plan_draft||'',refs:refs||[]}).select('id').single();if(error)return error;
+  const {error:e2}=await sb.rpc('exchanges_archive',{p_mid:MEM.id,p_archive:ar.id});return e2}
 async function putRefs(list){for(let i=0;i<list.length;i+=300){const {error}=await sb.from('refs').insert(list.slice(i,i+300));if(error)return error}return null}
 $('btnRestart').onclick=()=>{$('restartBox').hidden=!$('restartBox').hidden;$('stRs').textContent=''};
 $('rsCancel').onclick=()=>{$('restartBox').hidden=true;$('rsGo').dataset.armed='';$('rsGo').textContent='Mettre de côté et repartir'};
 $('rsDel').onchange=()=>{const g=$('rsGo');g.dataset.armed='';g.textContent=$('rsDel').checked?'Supprimer et repartir':'Mettre de côté et repartir'};
 $('rsGo').onclick=async()=>{if(!MEM)return;const b=$('rsGo');b.disabled=true;$('stRs').textContent='Mise de côté…';
   const del=$('rsDel').checked;if(del&&b.dataset.armed!=='1'){b.dataset.armed='1';b.disabled=false;b.textContent='Confirmer la suppression définitive';$('stRs').textContent='L\'espace actuel sera effacé sans archive (l\'historique des versions de la problématique est conservé). Cliquez à nouveau pour confirmer.';return}
-  try{await saveVersion('');if(!del){const err=await snapshot($('rsLabel').value.trim());if(err)throw err}
+  try{await saveVersion('');if(!del){const err=await snapshot($('rsLabel').value.trim());if(err)throw err}else{const {error:ex}=await sb.rpc('exchanges_archive',{p_mid:MEM.id,p_archive:null});if(ex)throw ex}
     let q=sb.from('refs').delete().eq('memoire_id',MEM.id);if($('rsKeep').checked)q=q.not('student_status','in','(lu,retenu)');const {error:e2}=await q;if(e2)throw e2;
     if($('rsKeep').checked){const {error:e3}=await sb.from('refs').update({ai_axe:'',axis_ids:[]}).eq('memoire_id',MEM.id);if(e3)console.warn(e3)}
     const ws={};['mode','modelBig','modelSmall','mailto','yearFrom','perQuery'].forEach(k=>ws[k]=$(k).value);if(MEM.workspace&&MEM.workspace.sandboxName)ws.sandboxName=MEM.workspace.sandboxName;
@@ -1363,6 +1367,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.c
     const e3=await putRefs((a.refs||[]).map(r=>Object.assign({},r,{memoire_id:MEM.id})));if(e3)throw e3;
     const ws=Object.assign({},a.workspace||{});if(MEM.workspace&&MEM.workspace.sandboxName)ws.sandboxName=MEM.workspace.sandboxName;
     const {error:e4}=await sb.from('memoires').update({title:a.title,problematique:a.problematique,workspace:ws,plan_draft:a.plan_draft||''}).eq('id',MEM.id);if(e4)throw e4;
+    const {error:e5}=await sb.rpc('exchanges_restore',{p_mid:MEM.id,p_archive:a.id});if(e5)throw e5;
     await sb.from('memoire_archives').delete().eq('id',a.id);logAct('reopen',{label:a.label||''});
     await loadAtelier(SANDBOX);goSec('s1');$('stV').textContent='Espace rouvert. L\'espace que vous quittez est dans « Espaces mis de côté ».'}
   catch(e2){b.disabled=false;b.dataset.armed='';b.textContent='Erreur : '+(e2.message||e2)+' - réessayer'}});
@@ -1383,7 +1388,7 @@ async function loadHistory(){
   if(!MEM)return;loadArchives();
   const [{data:vs},{data:cs},{data:ms},{data:sup}]=await Promise.all([
     sb.from('problem_versions').select('*').eq('memoire_id',MEM.id).order('created_at',{ascending:false}).limit(50),
-    sb.from('comments').select('*').eq('memoire_id',MEM.id).order('created_at',{ascending:true}).limit(300),
+    sb.from('comments').select('*').eq('memoire_id',MEM.id).is('archive_id',null).order('created_at',{ascending:true}).limit(300),
     sb.from('milestones').select('*').eq('memoire_id',MEM.id),
     sb.from('supervisions').select('teacher_id').eq('student_id',ME.id)]);
   const names=await loadNames([...(cs||[]).map(c=>c.author_id),...(sup||[]).map(s=>s.teacher_id),...(ms||[]).map(m=>m.validated_by)]);
@@ -1715,14 +1720,15 @@ ${(pendS||[]).map(p=>`<tr><td><b>${esc(p.full_name||p.email)}</b>${clsOf(p.email
 }
 async function viewFollow(mid){
   const el=$('vTeacher');el.innerHTML='<p class="status">Chargement…</p>';
-  const [{data:m},{data:vs},{data:rs},{data:cs},{data:ms},{data:acts},{data:arch}]=await Promise.all([
+  const [{data:m},{data:vs},{data:rs},{data:cs},{data:ms},{data:acts},{data:arch},{data:archc}]=await Promise.all([
     sb.from('memoires').select('*').eq('id',mid).maybeSingle(),
     sb.from('problem_versions').select('*').eq('memoire_id',mid).order('created_at',{ascending:false}),
     sb.from('refs').select('id,title,authors,year,venue,url,ai_verdict,ai_score,ai_apport,ai_auto,student_status,student_note,sources,axis_ids').eq('memoire_id',mid).order('ai_score',{ascending:false,nullsFirst:false}).limit(1000),
-    sb.from('comments').select('*').eq('memoire_id',mid).order('created_at'),
+    sb.from('comments').select('*').eq('memoire_id',mid).is('archive_id',null).order('created_at'),
     sb.from('milestones').select('*').eq('memoire_id',mid),
     sb.from('activity').select('kind,created_at,detail').eq('memoire_id',mid).order('created_at',{ascending:false}).limit(15),
-    sb.from('memoire_archives').select('label,title,problematique,refs,created_at').eq('memoire_id',mid).order('created_at',{ascending:false})]);
+    sb.from('memoire_archives').select('id,label,title,problematique,refs,milestones,created_at').eq('memoire_id',mid).order('created_at',{ascending:false}),
+    sb.from('comments').select('archive_id,body,created_at,profiles(full_name,role)').eq('memoire_id',mid).not('archive_id','is',null).order('created_at')]);
   if(!m){el.innerHTML='<p class="err">Mémoire introuvable ou non accessible.</p>';return}
   let cad=null;try{const {data:sp}=await sb.from('profiles').select('email').eq('id',m.student_id).maybeSingle();const {data:ri}=await sb.rpc('roster_info');cad=(ri||[]).find(r=>sp&&r.email===String(sp.email).toLowerCase())||null}catch(e){}
   const CADL={concepts:'Concepts et auteurs clés',terrain:'Terrain',donnees:'Données et mode de collecte',methode:'Méthode d\'analyse'};
@@ -1741,7 +1747,7 @@ ${tSee('jalons')?`<h2 style="margin-top:24px">Jalons</h2><div>${Object.entries(M
 <div class="grid2" style="margin-top:24px">
 <div><h2>Commentaires</h2><div id="fCmts"></div><label for="fBody">Votre commentaire</label><textarea id="fBody" rows="4"></textarea>
 <div class="row" style="margin-top:8px"><select id="fTarget" style="width:auto"><option value="memoire">Sur le mémoire</option><option value="version">Sur la problématique</option><option value="plan">Sur le plan</option></select><button class="main small" id="fSend">Envoyer</button></div></div>
-<div>${tSee('versions')?`<h2>Versions de la problématique</h2><div class="hist">${(vs||[]).map(v=>`<div class="v"><b>${esc(fmtD(v.created_at))}</b><div><b style="color:var(--ink)">${esc(v.title)}</b></div><div>${esc(v.problematique)}</div>${v.note?`<div class="note" style="margin:4px 0 0">${esc(v.note)}</div>`:''}</div>`).join('')||'<p class="note">Aucune version.</p>'}</div>${(arch||[]).length?`<h2 style="margin-top:18px">Espaces mis de côté</h2><div class="hist">${arch.map(a=>{const r=a.refs||[];const lus=r.filter(x=>x.student_status==='retenu'||x.student_status==='lu');return `<details class="v"><summary><b>${esc(fmtD(a.created_at))}</b>${a.label?' · '+esc(a.label):''} · ${esc(a.title||'(sans titre)')}</summary><div>${esc(a.problematique||'')}</div><div class="note" style="margin:4px 0 0">${r.length} référence(s), dont ${lus.length} lue(s) ou retenue(s)${lus.length?' : '+lus.slice(0,8).map(x=>esc((x.authors||[])[0]||'')+' '+(x.year||'')+', '+esc(String(x.title||'').slice(0,80))).join(' ; '):''}</div></details>`}).join('')}</div>`:''}`:''}
+<div>${tSee('versions')?`<h2>Versions de la problématique</h2><div class="hist">${(vs||[]).map(v=>`<div class="v"><b>${esc(fmtD(v.created_at))}</b><div><b style="color:var(--ink)">${esc(v.title)}</b></div><div>${esc(v.problematique)}</div>${v.note?`<div class="note" style="margin:4px 0 0">${esc(v.note)}</div>`:''}</div>`).join('')||'<p class="note">Aucune version.</p>'}</div>${(arch||[]).length?`<h2 style="margin-top:18px">Espaces mis de côté</h2><div class="hist">${arch.map(a=>{const r=a.refs||[];const lus=r.filter(x=>x.student_status==='retenu'||x.student_status==='lu');return `<details class="v"><summary><b>${esc(fmtD(a.created_at))}</b>${a.label?' · '+esc(a.label):''} · ${esc(a.title||'(sans titre)')}</summary><div>${esc(a.problematique||'')}</div><div class="note" style="margin:4px 0 0">${r.length} référence(s), dont ${lus.length} lue(s) ou retenue(s)${lus.length?' : '+lus.slice(0,8).map(x=>esc((x.authors||[])[0]||'')+' '+(x.year||'')+', '+esc(String(x.title||'').slice(0,80))).join(' ; '):''}${(a.milestones||[]).length?' · jalons validés : '+(a.milestones||[]).map(x=>esc(MSL[x.kind]||x.kind)).join(', '):''}</div>${archEx((archc||[]).filter(c=>c.archive_id===a.id))}</details>`}).join('')}</div>`:''}`:''}
 ${tSee('activite')?`<h2 style="margin-top:20px">Activité récente</h2><div class="hist">${(acts||[]).map(a=>`<div class="v"><b>${esc(fmtD(a.created_at))}</b> ${esc(actLine(a))}</div>`).join('')||'<p class="note">Aucune activité.</p>'}</div></div>`:''}
 </div>
 ${tSee('corpus')?`<h2 style="margin-top:24px">Corpus (${(rs||[]).length} références)</h2>
