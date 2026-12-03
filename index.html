@@ -263,6 +263,7 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <header>
 <div class="sbxBar" id="sbxBar" hidden><div><b>Espace d'essai</b> pour <span id="sbxName"></span>. Vous pouvez tout tester ici : rien n'est écrit dans l'espace de l'étudiant, qui garde seulement son titre et sa problématique.</div><div class="row" style="margin:8px 0 0"><button class="small main" id="sbxSave">Sauvegarder l'essai et quitter</button><button class="small" id="sbxPurge">Purger l'essai</button><button class="small" id="sbxQuit">Quitter (reprendre plus tard)</button></div></div>
 <h1><span id="atTitle">Mon mémoire</span> <span class="yr" id="memYear"></span></h1>
+<p class="suiveur" id="atSuiveur" hidden></p>
 <p>Partez d'un titre et d'une problématique. Memoire propose des mots-clés et des requêtes, interroge HAL, Cairn, OpenEdition et la littérature anglophone (OpenAlex), puis indique pour chaque référence si elle mérite d'être lue. Tout est enregistré et visible par vos enseignants.</p>
 <div class="row" id="nameRow" hidden style="margin-top:12px"><label for="myName" style="margin:0">Votre nom</label><input type="text" id="myName" style="max-width:280px"><button class="small" id="btnName">Enregistrer</button></div>
 </header>
@@ -1418,6 +1419,7 @@ async function loadHistory(){
         em.forEach(e=>{const n=((pf||[]).find(x=>x.email===e)||(rr||[]).find(x=>x.email===e)||{}).full_name||e;if(!tt.includes(n))tt.push(n)})}}catch(e){}
     $('teachersLine').textContent=tt.length?'Dans son espace réel, cet étudiant est suivi par : '+tt.join(', ')+'.':'Aucun enseignant n\'est encore attribué à cet étudiant (ou vous n\'avez pas accès à cette information).';}
   else $('teachersLine').textContent=t.length?'Suivi par : '+t.join(', ')+'.':'Aucun enseignant ne vous est encore attribué : l\'administrateur s\'en charge.';
+  {const a=$('atSuiveur');const isStu=ME&&ME.role==='etudiant';a.hidden=!(isStu||SANDBOX);if(!a.hidden)a.innerHTML=SANDBOX?esc($('teachersLine').textContent):(t.length?'Suivi par : '+t.map(x=>'<b>'+esc(x)+'</b>').join(', '):'<span class="note">Aucun enseignant attribué pour l\'instant : l\'administrateur s\'en charge.</span>')}
   PVS=vs||[];
   $('versions').innerHTML=(vs||[]).length?vs.map((v,i)=>`<div class="v"><b>${esc(fmtD(v.created_at))}</b><div><b style="color:var(--ink)">${esc(v.title)}</b></div><div>${esc(v.problematique)}</div>${i>0||v.title!==$('title').value.trim()||v.problematique!==$('prob').value.trim()?`<div><button class="link pvuse" data-pvuse="${i}">Reprendre cette version</button></div>`:''}${v.note?`<div class="note" style="margin:4px 0 0">${esc(v.note)}</div>`:''}</div>`).join(''):'<p class="note">Aucune version enregistrée. Une version est créée à chaque « Proposer des mots-clés » ou avec « Enregistrer cette version ».</p>';
   const done=Object.fromEntries((ms||[]).map(m=>[m.kind,m]));
