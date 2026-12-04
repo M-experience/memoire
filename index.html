@@ -323,7 +323,7 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <p class="lead">Claude part du titre et de la problématique ci-dessus pour proposer des concepts en français et en anglais, des requêtes et des auteurs. Relancez après avoir retravaillé la problématique.</p>
 <div class="grid2">
 <div><label for="yearFrom">Publications depuis</label><input type="number" id="yearFrom" value="2000" min="1950" max="2030"></div>
-<div><label for="perQuery">Résultats par requête et par source</label><input type="number" id="perQuery" value="8" min="3" max="25"></div>
+<div><label for="perQuery">Résultats par requête et par source</label><input type="number" id="perQuery" value="15" min="3" max="25"></div>
 </div>
 <div class="row" style="margin-top:16px"><button class="main" id="btnKw">Proposer des mots-clés</button><button id="btnReset">Effacer concepts et requêtes</button><span class="status" id="st1"></span></div>
 <div class="sub off" id="s2body">
@@ -349,7 +349,7 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <label class="check"><input type="checkbox" id="srcOa" checked> OpenAlex (anglophone)</label>
 <label class="check"><input type="checkbox" id="halShs" checked> HAL limité aux SHS</label>
 </div>
-<div class="row" style="margin-top:16px"><button class="main" id="btnSearch">Chercher les sources</button></div>
+<div class="row" style="margin-top:16px"><button class="main" id="btnSearch">Chercher les sources</button><button id="btnSearchProb" title="Recherche en langage courant à partir du titre et de la problématique, sans équation : les bases classent elles-mêmes les textes par pertinence">Chercher à partir de ma problématique</button><span class="status" id="stProb"></span></div>
 <div class="bar"><i id="bar2"></i></div>
 <div class="status" id="st2"></div>
 </div>
@@ -368,6 +368,7 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <h2>Tri au regard de la problématique</h2>
 <p class="lead">Claude lit le résumé de chaque référence et dit s'il faut la lire. Les références sans résumé sont jugées sur le titre, avec prudence.</p>
 <div class="row"><label for="nEval" style="margin:0">Nombre de références à évaluer</label><input type="number" id="nEval" value="40" min="5" max="200" style="width:110px"><button class="main" id="btnEval">Évaluer</button><button id="btnPlan">Proposer un plan d'état de l'art</button></div>
+<div class="row" style="margin-top:8px"><button id="btnSnow" title="Ajoute les textes cités par vos références retenues et ceux qui les citent (OpenAlex), puis les fait trier par Claude">Élargir à partir de mes références retenues</button><span class="status" id="stSnow"></span></div>
 <div class="bar"><i id="bar3"></i></div>
 <div class="status" id="st3"></div>
 <div class="tally" id="tally"></div>
@@ -678,7 +679,7 @@ Problématique : ${prob}
 Réponds selon ce modèle (le format JSON est imposé) :
 {"reformulation":"la problématique reformulée en une phrase plus opératoire",
 "concepts":[{"fr":"concept en français","en":"terme anglais","poids":1}],
-"requetes_fr":["4 à 6 requêtes combinant 2 ou 3 concepts, expressions entre guillemets, opérateurs AND / OR en majuscules ; chaque requête contient au moins un concept essentiel"],
+"requetes_fr":["4 à 6 requêtes courtes combinant chacune 2 concepts (3 au plus), expressions brèves entre guillemets, opérateurs AND / OR en majuscules ; préférer OR entre synonymes ; chaque requête contient au moins un concept essentiel"],
 "requetes_en":["4 à 6 requêtes équivalentes en anglais, même syntaxe"],
 "auteurs":[{"nom":"Prénom Nom","pourquoi":"apport en quelques mots"}],
 "angles":["3 à 5 axes possibles pour organiser l'état de l'art"]}
@@ -767,7 +768,7 @@ $('btnRq').addEventListener('click',()=>{qEdited=false;autoQueries();saveAll()})
 $('btnEx').addEventListener('click',()=>{$('title').value='Les outils collaboratifs numériques dans le travail hybride';$('prob').value='Comment les équipes projet réorganisent-elles leurs formes de coordination et de coopération lorsque les outils collaboratifs numériques deviennent le lieu principal du travail ?';['title','prob'].forEach(k=>growBig($(k)));saveAll()});
 
 /* ---------- étape 2 : sources ---------- */
-const R={noYear:false,noShs:false};const yr=()=>R.noYear?1900:(+$('yearFrom').value||1900);
+const R={noYear:false,noShs:false,rows:0};const yr=()=>R.noYear?1900:(+$('yearFrom').value||1900);
 const lines=id=>$(id).value.split('\n').map(x=>x.trim()).filter(Boolean);
 const plainQ=q=>q.replace(/\b(AND|OR|NOT)\b/g,' ').replace(/["()]/g,' ').replace(/\s+/g,' ').trim();
 const stripTags=s=>String(s||'').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').replace(/^\s*(Résumé|Abstract)\s*/i,'').trim();
@@ -779,19 +780,19 @@ function invAbs(ix){if(!ix)return '';const w=[];for(const [k,v] of Object.entrie
 async function halSearch(q,extraFq){
   const fq=['docType_s:(ART OR COMM OR COUV OR OUV OR DOUV OR THESE)','producedDateY_i:['+yr()+' TO *]'];
   if($('halShs').checked&&!R.noShs)fq.push('level0_domain_s:shs');if(extraFq)fq.push(extraFq);
-  const u='https://api.archives-ouvertes.fr/search/?wt=json&rows='+(+$('perQuery').value||8)+'&q='+encodeURIComponent(q)+fq.map(f=>'&fq='+encodeURIComponent(f)).join('')+'&fl=halId_s,title_s,abstract_s,authFullName_s,producedDateY_i,uri_s,journalTitle_s,bookTitle_s,conferenceTitle_s,docType_s,doiId_s';
+  const u='https://api.archives-ouvertes.fr/search/?wt=json&rows='+(R.rows||+$('perQuery').value||15)+'&q='+encodeURIComponent(q)+fq.map(f=>'&fq='+encodeURIComponent(f)).join('')+'&fl=halId_s,title_s,abstract_s,authFullName_s,producedDateY_i,uri_s,journalTitle_s,bookTitle_s,conferenceTitle_s,docType_s,doiId_s';
   const d=await getJSON(u);
   return (d.response.docs||[]).map(x=>({src:'HAL',title:(x.title_s||[])[0],authors:(x.authFullName_s||[]).slice(0,6),year:x.producedDateY_i,venue:x.journalTitle_s||x.bookTitle_s||x.conferenceTitle_s||({THESE:'Thèse',OUV:'Ouvrage',COMM:'Communication'}[x.docType_s]||''),abstract:(x.abstract_s||[]).join(' '),url:x.uri_s,doi:(x.doiId_s||'').toLowerCase()}));
 }
 async function crossref(q,prefix,label){
-  const u='https://api.crossref.org/works?rows='+(+$('perQuery').value||8)+'&query.bibliographic='+encodeURIComponent(plainQ(q))+'&filter=prefix:'+prefix+',from-pub-date:'+yr()+'&select=DOI,title,author,abstract,container-title,issued,URL'+mail();
+  const u='https://api.crossref.org/works?rows='+(R.rows||+$('perQuery').value||15)+'&query.bibliographic='+encodeURIComponent(plainQ(q))+'&filter=prefix:'+prefix+',from-pub-date:'+yr()+'&select=DOI,title,author,abstract,container-title,issued,URL'+mail();
   const d=await getJSON(u);
   return (d.message.items||[]).filter(x=>x.title&&x.title[0]).map(x=>({src:label,title:stripTags(x.title[0]),authors:(x.author||[]).slice(0,6).map(a=>[a.given,a.family].filter(Boolean).join(' ')),year:((x.issued||{})['date-parts']||[[null]])[0][0],venue:(x['container-title']||[])[0]||'',abstract:stripTags(x.abstract),url:'https://doi.org/'+x.DOI,doi:x.DOI.toLowerCase()}));
 }
 const OA_SEL='&select=id,doi,title,publication_year,primary_location,abstract_inverted_index,authorships,cited_by_count';
 function oaMap(x){const doi=(x.doi||'').replace('https://doi.org/','').toLowerCase();const src=(x.primary_location||{}).source||{};return {src:'OpenAlex',title:x.title,authors:(x.authorships||[]).slice(0,6).map(a=>a.author.display_name),year:x.publication_year,venue:src.display_name||'',abstract:invAbs(x.abstract_inverted_index),url:doi?'https://doi.org/'+doi:x.id,doi,cited:x.cited_by_count}}
 async function openalex(q,authorId){
-  const base='https://api.openalex.org/works?per-page='+(+$('perQuery').value||8)+'&search='+encodeURIComponent(q)+OA_SEL+mail();
+  const base='https://api.openalex.org/works?per-page='+(R.rows||+$('perQuery').value||15)+'&search='+encodeURIComponent(q)+OA_SEL+mail();
   const f=['type:article|book-chapter|book','publication_year:>'+(yr()-1)];
   if(authorId)f.push('author.id:'+authorId);
   try{const d=await getJSON(base+'&filter='+f.concat(authorId?[]:['primary_topic.field.id:33|32|12|17|14']).join(','));return d.results.map(oaMap)}
@@ -829,6 +830,44 @@ async function runJobs(qFr,qEn,auth,kwOr,found,errs,counts,label,stId,barId){stI
   await Promise.all([run(),run(),run()]);
   return total;
 }
+// ajoute des références trouvées autrement (problématique, boule de neige), puis lance le tri
+async function addFound(found,stEl,label){
+  const have=new Set((S.items||[]).flatMap(x=>[x.doi&&x.doi.toLowerCase(),normT(x.title)]).filter(Boolean));
+  let items=dedupe(found).filter(x=>x.title&&!have.has((x.doi||'').toLowerCase())&&!have.has(normT(x.title)));
+  if(!items.length){stEl.textContent='Aucune nouvelle référence : celles trouvées sont déjà dans votre corpus.';return 0}
+  stEl.textContent='Récupération des résumés…';await enrichAbstracts(items);
+  items.forEach(it=>{it.pre=kwScore(it)+(it.hits||1)+(it.snow||0)});items.sort((a,b)=>b.pre-a.pre);items=items.slice(0,60);
+  stEl.textContent='Enregistrement…';await persistRefs(items);render();saveAll();logAct('search',{total:items.length,mode:label});
+  stEl.textContent=items.length+' nouvelle(s) référence(s) ajoutée(s) ('+label+').';
+  if(aiOn()&&!(typeof BUDGET_HIT!=='undefined'&&BUDGET_HIT)){stEl.textContent+=' Le tri par Claude démarre.';if(TABS)goSec('s3');$('btnEval').click()}
+  return items.length}
+const STOPP=new Set('les des une dans pour avec sans sur sous par entre leur leurs ces cette comment quelle quelles quels quel dont elle elles ils sont être avoir plus moins aussi ainsi alors mais donc comme quoi est que qui aux du de la le et en au ou se sa son ses nos vos notre votre faire peut peuvent mesure façon manière partir cadre cas lors afin'.split(' '));
+const sigWords=t=>[...new Set(nrm(t).replace(/[^a-z0-9àâäéèêëîïôöùûüç' -]/g,' ').split(/[\s'-]+/).filter(w=>w.length>3&&!STOPP.has(w)))];
+$('btnSearchProb').addEventListener('click',async()=>{const b=$('btnSearchProb'),st=$('stProb');const txt=($('title').value+' '+$('prob').value).replace(/\s+/g,' ').trim();
+  if(txt.length<20){st.textContent='Écrivez d\'abord votre titre et votre problématique (rubrique Sujet).';return}
+  b.disabled=true;R.rows=25;const found=[],errs=[];const short=txt.slice(0,280);const words=sigWords(txt).slice(0,14);
+  const en=(S.kwEn||[]).filter(k=>k.on).sort((a,c)=>(c.w||1)-(a.w||1)).map(k=>'"'+k.t.replace(/"/g,'')+'"').slice(0,6).join(' OR ');
+  const jobs=[];if($('srcHal').checked&&words.length)jobs.push(['HAL',()=>halSearch(words.join(' OR '))]);
+  const ctext=words.slice(0,10).join(' ');if(ctext){if($('srcCairn').checked)jobs.push(['Cairn',()=>crossref(ctext,'10.3917','Cairn')]);if($('srcOe').checked)jobs.push(['OpenEdition',()=>crossref(ctext,'10.4000','OpenEdition')])}
+  const frq=(S.kwFr||[]).filter(k=>k.on).sort((a,c)=>(c.w||1)-(a.w||1)).map(k=>'"'+k.t.replace(/"/g,'')+'"').slice(0,6).join(' OR ');
+  if($('srcOa').checked){if(frq)jobs.push(['OpenAlex',()=>openalex(frq)]);else if(words.length)jobs.push(['OpenAlex',()=>openalex(words.slice(0,8).join(' '))]);if(en)jobs.push(['OpenAlex',()=>openalex(en)])}
+  let done=0;st.textContent='Recherche en langage courant dans les bases…';
+  await Promise.all(jobs.map(async([src,fn])=>{try{const r=await fn();r.forEach(x=>{x.via='problématique'});found.push(...r)}catch(e){errs.push(src)}done++;st.textContent='Recherche à partir de la problématique… '+done+'/'+jobs.length}));
+  R.rows=0;try{await addFound(found,st,'recherche à partir de la problématique')}catch(e){st.textContent='Erreur : '+(e.message||e)}
+  if(errs.length)st.textContent+=' Sans réponse : '+[...new Set(errs)].join(', ')+'.';b.disabled=false});
+// boule de neige : textes cités par les références retenues et textes qui les citent (OpenAlex)
+async function oaWorkOf(x){try{if(x.doi){const d=await getJSON('https://api.openalex.org/works/doi:'+encodeURIComponent(x.doi)+'?select=id,referenced_works'+mail());return d}
+  const d=await getJSON('https://api.openalex.org/works?per-page=1&search='+encodeURIComponent(String(x.title).slice(0,200))+'&select=id,title,referenced_works'+mail());const w=(d.results||[])[0];return w&&normT(w.title).slice(0,40)===normT(x.title).slice(0,40)?w:null}catch(e){return null}}
+$('btnSnow').addEventListener('click',async()=>{const b=$('btnSnow'),st=$('stSnow');
+  let base=(S.items||[]).filter(x=>x.status==='retenu');if(base.length<2)base=base.concat((S.items||[]).filter(x=>x.status==='lu'));base=base.slice(0,12);
+  if(!base.length){st.textContent='Marquez d\'abord quelques références « ✓ Retenu » (ou « Lu ») : l\'élargissement part d\'elles.';return}
+  b.disabled=true;const tally=new Map(),citing=[];let k=0;
+  for(const x of base){k++;st.textContent='Exploration des citations… '+k+'/'+base.length;const w=await oaWorkOf(x);if(!w)continue;const wid=String(w.id).split('/').pop();
+    (w.referenced_works||[]).forEach(r=>{const id=String(r).split('/').pop();tally.set(id,(tally.get(id)||0)+1)});
+    try{const d=await getJSON('https://api.openalex.org/works?per-page=12&sort=cited_by_count:desc&filter=cites:'+wid+OA_SEL+mail());(d.results||[]).forEach(r=>{const m=oaMap(r);m.via='cite « '+String(x.title).slice(0,60)+' »';m.snow=2;citing.push(m)})}catch(e){}}
+  const ids=[...tally.entries()].sort((a,c)=>c[1]-a[1]).slice(0,50).map(e=>e[0]);const cited=[];
+  for(let i=0;i<ids.length;i+=50){try{const d=await getJSON('https://api.openalex.org/works?per-page=50&filter=openalex_id:'+ids.slice(i,i+50).join('|')+OA_SEL+mail());(d.results||[]).forEach(r=>{const m=oaMap(r);const n=tally.get(String(r.id).split('/').pop())||1;m.via=n>1?'cité par '+n+' de vos références':'cité par une de vos références';m.snow=n*3;cited.push(m)})}catch(e){}}
+  try{await addFound(cited.concat(citing),st,'élargissement par les citations')}catch(e){st.textContent='Erreur : '+(e.message||e)}b.disabled=false});
 function dedupe(found){
   const map=new Map();
   for(const it of found){if(!it.title)continue;const key=it.doi||normT(it.title);const k2=normT(it.title);let ex=map.get(key)||[...map.values()].find(v=>normT(v.title)===k2);
@@ -1479,7 +1518,7 @@ async function loadAtelier0(sbx){
   if(error){$('st1').innerHTML='<span class="err">Impossible d\'ouvrir votre mémoire : '+esc(error.message)+'. Rechargez la page ; si le problème persiste, utilisez « Une remarque ? ».</span>';try{syncSettings();syncMode();renderMeth();renderPlanM();updAxBtn()}catch(e){}return}
   MEM=m;MEMKEY=sbx?'sbx:'+sbx:'own';$('memYear').textContent=y+'-'+(y+1);
   $('title').value=m.title||'';$('prob').value=m.problematique||'';
-  const ws=m.workspace||{};WSK.forEach(k=>{$(k).value=(ws[k]!=null&&ws[k]!=='')?ws[k]:(WSDEF[k]||'')});
+  const ws=m.workspace||{};WSK.forEach(k=>{$(k).value=(ws[k]!=null&&ws[k]!=='')?ws[k]:(WSDEF[k]||'')});if($('perQuery').value==='8')$('perQuery').value='15';
   syncSandbox(ws.sandboxName||sbx);RF=null;renderRf();['st1','st2','stRf','stV'].forEach(k=>{if($(k))$(k).textContent=''});
   if(!$('mode').value)$('mode').value='claude';
   S.kwFr=ws.kwFr||[];S.kwEn=ws.kwEn||[];S.angles=ws.angles||[];S.sugAuthors=ws.sugAuthors||[];S.axes=ws.axes||[];S.clips=ws.clips||[];S.meth=ws.meth||null;S.mplan=ws.mplan||null;S.demarche=ws.demarche||'enquete';syncDem();$('pmConsignes').value=ws.pmConsignes||'';$('pmEda').value=ws.pmEda||'mixte';if(S.meth&&S.meth.params){const q=S.meth.params;$('mDuree').value=q.duree||'3 à 4 mois';$('mHeures').value=q.heures||'4 à 6 h';$('mTerrain').value=q.terrain||$('mTerrain').options[0].value;$('mContr').value=q.contr||''}else{$('mContr').value=''}S.plan=m.plan_draft||'';
