@@ -76,7 +76,7 @@ details.settings summary{cursor:pointer;font-weight:500}
 .card .head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:start}
 .stamp{font:650 13px "Public Sans",sans-serif;border:2.5px solid currentColor;border-radius:4px;padding:5px 9px;transform:rotate(-4deg);white-space:nowrap;text-align:center;line-height:1.15}
 .stamp span{display:block;font-size:20px;font-family:Literata,serif}
-.lire .stamp{color:var(--red)}.survoler .stamp{color:var(--ochre)}.ecarter .stamp{color:var(--grey)}.attente .stamp{color:var(--line)}
+.lire .stamp{color:var(--red)}.survoler .stamp{color:var(--ochre)}.ecarter .stamp{color:var(--grey)}.attente .stamp{color:var(--grey)}
 .card.lire{border-color:color-mix(in srgb,var(--red) 45%,var(--line))}
 .card.ecarter{opacity:.72}
 .card p{margin:10px 0 0;max-width:72ch}
@@ -105,7 +105,7 @@ tr.promoHd td{background:var(--paper);font-family:Literata,Georgia,serif;font-we
 .archex{margin-top:6px}.archex .cmt{border-left:3px solid var(--line);padding:4px 10px;margin:6px 0}
 .stbtns{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.stbtns .note{margin:0 4px 0 0}.stb{min-height:32px;padding:0 12px;border:1.5px solid var(--line);border-radius:999px;background:var(--bg);font-size:14px;cursor:pointer}.stb:hover{border-color:var(--ink)}.stb.on{color:#fff;border-color:transparent}.stb.st-a_trier.on{background:#6b7280}.stb.st-a_lire.on{background:#1F4E6B}.stb.st-lu{}.stb.st-lu.on{background:#2e6f9e}.stb.st-retenu.on{background:#2e7d4f;font-weight:600}.stb.st-ecarte.on{background:#9b2c2c}
 .planfold>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:12px}.planfold>summary::-webkit-details-marker{display:none}.planfold>summary h2::before{content:'▸ ';font-size:.8em}.planfold[open]>summary h2::before{content:'▾ '}.planfold>summary h2{margin:0}
-.tag.orig{font-weight:600;border:0;color:#fff}.tag.orig-kw{background:#1F4E6B}.tag.orig-prob{background:#7a3e9d}.tag.orig-cit{background:#b26b00}
+:root{--okw:#0b7bd8;--oprob:#d6249a;--ocit:#e57a00}.tag.orig{font-weight:650;border:0;color:#fff}.tag.orig-kw,.origband.orig-kw{background:var(--okw)}.tag.orig-prob,.origband.orig-prob{background:var(--oprob)}.tag.orig-cit,.origband.orig-cit{background:var(--ocit)}.origband{display:inline-block;color:#fff;font:650 11px "Public Sans",sans-serif;letter-spacing:.03em;text-transform:uppercase;padding:2px 8px;border-radius:3px;margin:0 0 8px}.o-kw .stamp{background:color-mix(in srgb,var(--okw) 13%,#fff)}.o-prob .stamp{background:color-mix(in srgb,var(--oprob) 13%,#fff)}.o-cit .stamp{background:color-mix(in srgb,var(--ocit) 14%,#fff)}#btnSearch{background:var(--okw);border-color:var(--okw);color:#fff}#btnSearchProb{background:var(--oprob);border-color:var(--oprob);color:#fff}#btnSnow{background:var(--ocit);border-color:var(--ocit);color:#fff}#btnSearch:disabled,#btnSearchProb:disabled,#btnSnow:disabled{opacity:.7}
 .cardshd{margin:24px 0 4px;font-size:20px}
 .cardsep{margin:22px 0 6px;font-size:18px;border-bottom:1.5px solid var(--line);padding-bottom:6px}.stampcap{display:block;font-size:10px;font-weight:500;letter-spacing:.02em;opacity:.8;text-transform:none}
 .refcopy{margin-top:6px}
@@ -114,7 +114,7 @@ tr.promoHd td{background:var(--paper);font-family:Literata,Georgia,serif;font-we
 .trialBar{background:#fff4d6;color:#4a3b00;padding:8px 24px;font-size:14px;border-bottom:1px solid #e9d9a6}
 .secnav button.locked{opacity:.42;cursor:not-allowed;border-style:dashed}
 #lockTip{position:fixed;z-index:50;background:var(--ink);color:var(--bg);padding:6px 10px;border-radius:6px;font-size:13px;pointer-events:none;white-space:nowrap}
-.secnav button{flex:none;min-height:44px;font-size:14px;line-height:1.2;border-color:var(--line);white-space:nowrap;padding:4px 10px;text-align:center}.secnav button.viewmode{white-space:normal;max-width:96px}.secnav button.on{border-color:var(--ink);background:var(--paper)}
+.secnav button{flex:none;min-height:44px;font-size:14px;line-height:1.2;border-color:var(--line);white-space:nowrap;padding:4px 10px;text-align:center}.secnav button.viewmode{white-space:normal;max-width:96px}.secnav button[data-go=s1]{background:light-dark(#eef4fc,#1a2230);border-color:light-dark(#c9dbf2,#2c3b52)}.secnav button[data-go=s2]{background:light-dark(#eef8f0,#18261c);border-color:light-dark(#c6e4cc,#2b4532)}.secnav button[data-go=sAx]{background:light-dark(#f4f0fb,#221d2e);border-color:light-dark(#dacff0,#3c3352)}.secnav button[data-go=s3]{background:light-dark(#fdf2ea,#2b2019);border-color:light-dark(#f2d5bf,#4d3a2c)}.secnav button[data-go=sMeth]{background:light-dark(#eff7f8,#172628);border-color:light-dark(#c3e0e4,#2a4549)}.secnav button[data-go=sPlanM]{background:light-dark(#f7f3ea,#262219);border-color:light-dark(#e3d6b8,#4a4130)}.secnav button[data-go=s4]{background:light-dark(#eef4f6,#1b2427);border-color:light-dark(#cbdde3,#304146)}.secnav button[data-go=sClip]{background:light-dark(#fcf0f5,#2a1d24);border-color:light-dark(#efcfdd,#4a3340)}.secnav button.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
 .axes{display:grid;gap:16px;margin-top:16px}
 .axis{border:1.5px solid var(--line);border-radius:10px;background:var(--bg)}
 .axis[open]{border-color:var(--ink)}
@@ -1030,7 +1030,7 @@ function render(){
   const isEv=x=>!!(ev[x.id]&&ev[x.id].verdict);list=[...list.filter(isEv),...list.filter(x=>!isEv(x))];const nEv=list.filter(isEv).length,nNon=list.length-nEv;
   $('cards').innerHTML=list.slice(0,300).map((x,ix)=>{const e=ev[x.id]||{};const v=e.verdict||'attente';const u=safeUrl(x.url);
     const sep=ix===0&&nEv?`<h3 class="cardsep">Évaluées par Claude (${nEv})</h3>`:ix===nEv&&nNon?`<h3 class="cardsep">Non évaluées (${nNon})<span class="note"> - cliquez sur « Évaluer » pour les faire trier par Claude</span></h3>`:'';
-    return `${sep}<article class="card ${v}"><div class="head"><div><h3>${u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(x.title)}</a>`:esc(x.title)}</h3>
+    const og=origOf(x);return `${sep}<article class="card ${v} o-${og}"><span class="origband orig-${og}">${ORL[og]}</span><div class="head"><div><h3>${u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(x.title)}</a>`:esc(x.title)}</h3>
 <p class="meta">${esc(x.authors.join(', ')||'Auteur inconnu')} · ${esc(x.year||'s.d.')}${x.venue?' · '+esc(x.venue):''}${x.cited?' · cité '+esc(x.cited)+' fois':''}</p></div>
 <div class="stamp" title="Avis de Claude"><small class="stampcap">Avis de Claude</small>${VL[v][0]}${e.score!=null&&v!=='attente'?`<span>${esc(e.score)}</span>`:''}</div></div>
 ${e.resume?`<p><span class="k">Résumé.</span> ${esc(e.resume)}</p>`:''}${e.apport?`<p><span class="k">Pour votre problématique.</span> ${esc(e.apport)}</p>`:''}${e.axe?`<p class="note">Axe : ${esc(e.axe)}</p>`:''}
