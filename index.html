@@ -104,6 +104,7 @@ tr.promoHd td{background:var(--paper);font-family:Literata,Georgia,serif;font-we
 .suiveur{font-size:18px;margin:-6px 0 16px}
 .archex{margin-top:6px}.archex .cmt{border-left:3px solid var(--line);padding:4px 10px;margin:6px 0}
 .stbtns{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.stbtns .note{margin:0 4px 0 0}.stb{min-height:32px;padding:0 12px;border:1.5px solid var(--line);border-radius:999px;background:var(--bg);font-size:14px;cursor:pointer}.stb:hover{border-color:var(--ink)}.stb.on{color:#fff;border-color:transparent}.stb.st-a_trier.on{background:#6b7280}.stb.st-a_lire.on{background:#1F4E6B}.stb.st-lu{}.stb.st-lu.on{background:#2e6f9e}.stb.st-retenu.on{background:#2e7d4f;font-weight:600}.stb.st-ecarte.on{background:#9b2c2c}
+.cardshd{margin:24px 0 4px;font-size:20px}
 .cardsep{margin:22px 0 6px;font-size:18px;border-bottom:1.5px solid var(--line);padding-bottom:6px}.stampcap{display:block;font-size:10px;font-weight:500;letter-spacing:.02em;opacity:.8;text-transform:none}
 .refcopy{margin-top:6px}
 .rfnokw{margin-top:12px;padding:12px 14px;border-radius:8px;border:1.5px dashed #c9a227;background:#fffaf0;font-size:16px;line-height:1.5}.rfnokw button{margin-left:6px}
@@ -373,14 +374,15 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <div class="status" id="st3"></div>
 <div class="tally" id="tally"></div>
 <div class="box" id="cleanBar" hidden></div>
-<div class="filters">
+<div id="plan"></div>
+<h3 class="cardshd">Références</h3>
+<div class="filters" title="Filtrer et trier la liste des références ci-dessous">
 <select id="fVerdict" aria-label="Filtrer par avis"><option value="">Tous les avis</option><option value="lire">À lire</option><option value="survoler">À survoler</option><option value="ecarter">À écarter</option><option value="attente">Non évalués</option></select>
 <select id="fSrc" aria-label="Filtrer par source"><option value="">Toutes les sources</option><option>HAL</option><option>Cairn</option><option>OpenEdition</option><option>OpenAlex</option></select>
 <select id="fSort" aria-label="Trier"><option value="score">Par pertinence</option><option value="year">Par année</option><option value="cited">Par citations</option></select>
 <button class="small" id="btnCopy">Copier la bibliographie</button>
 <button class="small" id="btnMd">Télécharger la synthèse (.md)</button>
 </div>
-<div id="plan"></div>
 <div class="cards" id="cards"></div>
 </section>
 
