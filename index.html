@@ -701,7 +701,7 @@ Pour les auteurs, cite 5 à 10 chercheurs réels et reconnus sur ces questions, 
   b.disabled=false;
 });
 
-function renderKw(){
+function renderKw(){setTimeout(()=>{try{fillRfTarget()}catch(e){}},0);
   for(const [lst,el] of [[S.kwFr,'kwFr'],[S.kwEn,'kwEn']]){
     $(el).innerHTML=lst.map((k,i)=>`<span class="chip ${k.on?'on':''} w${k.w||1}" data-l="${el}" data-i="${i}" role="button" tabindex="0" aria-pressed="${k.on}"><button class="w" data-w="1" aria-label="Importance : ${['normal','important','essentiel'][(k.w||1)-1]}" title="Changer l'importance">${['☆','★','★★'][(k.w||1)-1]}</button>${esc(k.t)}<button class="x" data-del="1" aria-label="Retirer">×</button></span>`).join('')||'<span class="note">Aucun concept.</span>';
   }
@@ -1312,6 +1312,7 @@ const tSee=k=>(k!=='axes'||fichesOn())&&(!asTeacher()||SET['ens_'+k]!==false);
 const justifReq=()=>SET.reformulation_justif_obligatoire===true;
 function fillRfTarget(){const sel=$('rfTarget');if(!sel)return;const cur=sel.value;
   const k=(S.kwFr||[]).filter(x=>x.on).sort((a,b)=>(b.w||1)-(a.w||1)).map(x=>['k:'+x.t,(x.w===3?'★★ ':x.w===2?'★ ':'')+x.t]);
+  {const en=new Set((S.kwFr||[]).map(x=>nrm(x.en||'')));const fr=new Set((S.kwFr||[]).map(x=>nrm(x.t)));(S.kwEn||[]).filter(x=>x.on&&!en.has(nrm(x.t))&&!fr.has(nrm(x.t))).forEach(x=>k.push(['k:'+x.t,(x.w===3?'★★ ':x.w===2?'★ ':'')+x.t+' (EN)']))}
   const a=(S.axes||[]).filter(x=>x.titre).map(x=>['a:'+x.titre,'Axe : '+(x.titre.length>70?x.titre.slice(0,70)+'…':x.titre)]);
   sel.innerHTML=(k.length||a.length)?(k.length?'<optgroup label="Concepts">'+k.map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join('')+'</optgroup>':'')+(a.length?'<optgroup label="Axes">'+a.map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join('')+'</optgroup>':''):'<option value="">(proposez d\'abord des mots-clés ou des axes)</option>';
   if([...sel.options].some(o=>o.value===cur))sel.value=cur;
