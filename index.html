@@ -105,6 +105,7 @@ tr.promoHd td{background:var(--paper);font-family:Literata,Georgia,serif;font-we
 .archex{margin-top:6px}.archex .cmt{border-left:3px solid var(--line);padding:4px 10px;margin:6px 0}
 .stbtns{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.stbtns .note{margin:0 4px 0 0}.stb{min-height:32px;padding:0 12px;border:1.5px solid var(--line);border-radius:999px;background:var(--bg);font-size:14px;cursor:pointer}.stb:hover{border-color:var(--ink)}.stb.on{color:#fff;border-color:transparent}.stb.st-a_trier.on{background:#6b7280}.stb.st-a_lire.on{background:#1F4E6B}.stb.st-lu{}.stb.st-lu.on{background:#2e6f9e}.stb.st-retenu.on{background:#2e7d4f;font-weight:600}.stb.st-ecarte.on{background:#9b2c2c}
 .planfold>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:12px}.planfold>summary::-webkit-details-marker{display:none}.planfold>summary h2::before{content:'▸ ';font-size:.8em}.planfold[open]>summary h2::before{content:'▾ '}.planfold>summary h2{margin:0}
+.tag.orig{font-weight:600;border:0;color:#fff}.tag.orig-kw{background:#1F4E6B}.tag.orig-prob{background:#7a3e9d}.tag.orig-cit{background:#b26b00}
 .cardshd{margin:24px 0 4px;font-size:20px}
 .cardsep{margin:22px 0 6px;font-size:18px;border-bottom:1.5px solid var(--line);padding-bottom:6px}.stampcap{display:block;font-size:10px;font-weight:500;letter-spacing:.02em;opacity:.8;text-transform:none}
 .refcopy{margin-top:6px}
@@ -379,8 +380,9 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <div id="plan"></div>
 <h3 class="cardshd">Références</h3>
 <div class="filters" title="Filtrer et trier la liste des références ci-dessous">
-<select id="fVerdict" aria-label="Filtrer par avis"><option value="">Tous les avis</option><option value="lire">À lire</option><option value="survoler">À survoler</option><option value="ecarter">À écarter</option><option value="attente">Non évalués</option></select>
+<select id="fVerdict" aria-label="Filtrer par avis"><option value="">Tous les avis</option><option value="lire">À examiner en priorité</option><option value="survoler">À survoler</option><option value="ecarter">À écarter</option><option value="attente">Non évalués</option></select>
 <select id="fSrc" aria-label="Filtrer par source"><option value="">Toutes les sources</option><option>HAL</option><option>Cairn</option><option>OpenEdition</option><option>OpenAlex</option></select>
+<select id="fOrig" aria-label="Filtrer par origine"><option value="">Toutes les origines</option><option value="kw">Trouvées par les mots-clés</option><option value="prob">Trouvées par la problématique</option><option value="cit">Trouvées par les citations</option></select>
 <select id="fSort" aria-label="Trier"><option value="score">Par pertinence</option><option value="year">Par année</option><option value="cited">Par citations</option></select>
 <button class="small" id="btnCopy">Copier la bibliographie</button>
 <button class="small" id="btnMd">Télécharger la synthèse (.md)</button>
@@ -465,7 +467,7 @@ function setSaved(t){$('saveState').textContent=t}
 function saveAll(){if(!MEM){if(ME&&!LAP){setSaved('Non enregistré : mémoire non chargé, rechargez la page');const st=$('st1');if(st&&!st.querySelector('.err'))st.innerHTML='<span class="err">Votre mémoire n\'est pas chargé : ce que vous saisissez n\'est pas enregistré. Copiez votre texte, puis rechargez la page.</span>'}return}clearTimeout(saveT);setSaved('Enregistrement…');saveT=setTimeout(flush,700)}
 async function flush(){
   clearTimeout(saveT);if(!MEM)return;const ws={};WSK.forEach(k=>ws[k]=$(k).value);if(MEM.workspace&&MEM.workspace.sandboxName)ws.sandboxName=MEM.workspace.sandboxName;
-  Object.assign(ws,{demarche:S.demarche||'enquete',mplan:S.mplan?JSON.parse(JSON.stringify(S.mplan,(k,v)=>k==='_wait'?undefined:v)):null,pmConsignes:$('pmConsignes').value,pmEda:$('pmEda').value,meth:S.meth?JSON.parse(JSON.stringify(S.meth,(k,v)=>k==='_wait'?undefined:v)):null,clips:S.clips||[],kwFr:S.kwFr,kwEn:S.kwEn,angles:S.angles,sugAuthors:S.sugAuthors||[],axes:(S.axes||[]).map(({_busy,_err,...a})=>a)});
+  Object.assign(ws,{demarche:S.demarche||'enquete',mplan:S.mplan?JSON.parse(JSON.stringify(S.mplan,(k,v)=>k==='_wait'?undefined:v)):null,pmConsignes:$('pmConsignes').value,pmEda:$('pmEda').value,meth:S.meth?JSON.parse(JSON.stringify(S.meth,(k,v)=>k==='_wait'?undefined:v)):null,clips:S.clips||[],rejected:S.rejected||[],kwFr:S.kwFr,kwEn:S.kwEn,angles:S.angles,sugAuthors:S.sugAuthors||[],axes:(S.axes||[]).map(({_busy,_err,...a})=>a)});
   const {error}=await sb.from('memoires').update({title:$('title').value,problematique:$('prob').value,workspace:ws,plan_draft:S.plan||''}).eq('id',MEM.id);
   setSaved(error?'Erreur d\'enregistrement : '+error.message:'Enregistré');
 }
@@ -973,6 +975,8 @@ ${JSON.stringify(refs)}`;
   if(fail)m+=' '+fail+' n\'ont pas pu l\'être'+(lastE?' ('+lastE+')':'')+' : relancez « Évaluer » pour réessayer.';
   else if(S.items.length>n)m+=' Relancez « Évaluer » pour traiter les suivantes.';
   $('st3').textContent=m;logAct('evaluation',{evaluated:n});
+  // les références jugées « à écarter » sont supprimées et ne seront plus proposées (sauf si l'étudiant les a gardées ou annotées)
+  {const L=S.items.filter(x=>S.ev[x.id]&&!S.ev[x.id].auto&&S.ev[x.id].verdict==='ecarter'&&!keepRef(x));if(L.length){rejectRefs(L);const ids=L.map(x=>x.id);for(let i=0;i<ids.length;i+=100){await sb.from('refs').delete().in('id',ids.slice(i,i+100))}const gone=new Set(ids);S.items=S.items.filter(x=>!gone.has(x.id));ids.forEach(id=>delete S.ev[id]);render();try{renderAxes()}catch(e){}$('st3').textContent=m+' '+L.length+' référence(s) jugée(s) hors sujet ont été retirées et ne seront plus proposées.'}}
   saveAll();b.disabled=false;
 });
 
@@ -1008,7 +1012,9 @@ function impLine(){const f=w=>S.kwFr.filter(k=>k.on&&k.w===w).map(k=>k.t+(k.en?'
 function md(t){return fr(t).split('\n').map(l=>{l=l.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');if(/^#{1,4}\s/.test(l))return '<h3>'+l.replace(/^#+\s/,'')+'</h3>';if(/^\s*[-*]\s/.test(l))return '<li>'+l.replace(/^\s*[-*]\s/,'')+'</li>';return l.trim()?'<p>'+l+'</p>':''}).join('').replace(/(<li>.*?<\/li>)+/g,m=>'<ul>'+m+'</ul>')}
 
 /* ---------- rendu ---------- */
-const VL={lire:['À lire',''],survoler:['À survoler',''],ecarter:['À écarter',''],attente:['Non évalué','']};
+const ORL={kw:'Trouvé par les mots-clés',prob:'Trouvé par le texte de la problématique',cit:'Trouvé par les citations'};
+const origOf=x=>{const v=String(x.via||'');return v==='problématique'?'prob':/^(cité par|cite )/.test(v)?'cit':'kw'};
+const VL={lire:['À examiner en priorité',''],survoler:['À survoler',''],ecarter:['À écarter',''],attente:['Non évalué','']};
 const STL={a_trier:'Mon évaluation : à trier',a_lire:'À lire',lu:'Lu',retenu:'Retenu',ecarte:'Écarté'};
 const STB={a_trier:'À trier',a_lire:'À lire',lu:'Lu',retenu:'✓ Retenu',ecarte:'Écarté'};
 function render(){
@@ -1016,8 +1022,8 @@ function render(){
   const c={lire:0,survoler:0,ecarter:0,attente:0};its.forEach(x=>c[(ev[x.id]||{}).verdict||'attente']++);
   $('tally').innerHTML=Object.keys(c).map(k=>`<span><b>${c[k]}</b>${VL[k][0].toLowerCase()}</span>`).join('');
   renderClean(c);
-  const fv=$('fVerdict').value,fs=$('fSrc').value,so=$('fSort').value;
-  let list=its.filter(x=>(!fv||((ev[x.id]||{}).verdict||'attente')===fv)&&(!fs||x.srcs.includes(fs)));
+  const fv=$('fVerdict').value,fs=$('fSrc').value,so=$('fSort').value,fo=$('fOrig').value;
+  let list=its.filter(x=>(!fv||((ev[x.id]||{}).verdict||'attente')===fv)&&(!fs||x.srcs.includes(fs))&&(!fo||origOf(x)===fo));
   const sc=x=>ev[x.id]?(ev[x.id].score||0)+1000:x.pre;
   list.sort(so==='year'?(a,b)=>(b.year||0)-(a.year||0):so==='cited'?(a,b)=>(b.cited||0)-(a.cited||0):(a,b)=>sc(b)-sc(a));
   // deux catégories : références évaluées par Claude d'abord, puis non évaluées, séparées par un intertitre
@@ -1028,7 +1034,7 @@ function render(){
 <p class="meta">${esc(x.authors.join(', ')||'Auteur inconnu')} · ${esc(x.year||'s.d.')}${x.venue?' · '+esc(x.venue):''}${x.cited?' · cité '+esc(x.cited)+' fois':''}</p></div>
 <div class="stamp" title="Avis de Claude"><small class="stampcap">Avis de Claude</small>${VL[v][0]}${e.score!=null&&v!=='attente'?`<span>${esc(e.score)}</span>`:''}</div></div>
 ${e.resume?`<p><span class="k">Résumé.</span> ${esc(e.resume)}</p>`:''}${e.apport?`<p><span class="k">Pour votre problématique.</span> ${esc(e.apport)}</p>`:''}${e.axe?`<p class="note">Axe : ${esc(e.axe)}</p>`:''}
-<div class="src">${x.srcs.map(s=>`<span class="tag">${esc(s)}</span>`).join('')}${x.abstract?'':'<span class="tag">sans résumé</span>'}<span class="tag">trouvé via : ${esc(String(x.via).slice(0,60))}</span></div>
+<div class="src">${x.srcs.map(s=>`<span class="tag">${esc(s)}</span>`).join('')}${x.abstract?'':'<span class="tag">sans résumé</span>'}${(o=>`<span class="tag orig orig-${o}" title="${esc(String(x.via||'').slice(0,200))}">${ORL[o]}</span>`)(origOf(x))}${origOf(x)==="kw"&&x.via?`<span class="tag">requête : ${esc(String(x.via).slice(0,60))}</span>`:origOf(x)==="cit"?`<span class="tag">${esc(String(x.via).slice(0,70))}</span>`:''}</div>
 ${x.abstract?`<details><summary>Résumé d'origine</summary><p>${esc(x.abstract)}</p></details>`:''}
 <div class="row stat"><div class="stbtns" role="group" aria-label="Mon évaluation"><span class="note">Mon évaluation :</span>${Object.entries(STB).map(([k,l])=>`<button type="button" class="stb st-${k}${(x.status||'a_trier')===k?' on':''}" data-stb="${esc(x.id)}" data-v="${k}" aria-pressed="${(x.status||'a_trier')===k}">${l}</button>`).join('')}</div><span class="note" style="margin:0">${x.note?'Note enregistrée':'Ajoutez une note de lecture ci-dessous'}</span></div><textarea class="rnote" data-nt="${esc(x.id)}" rows="2" maxlength="4000" placeholder="Note de lecture : idées clés, citation et page, lien avec votre problématique, ce que vous en retenez…">${esc(x.note||'')}</textarea><div class="row refcopy"><button class="small" data-refcopy="${esc(x.id)}" title="Copier la référence complète et votre note de lecture ; une copie est rangée dans le presse-papiers de Memoire">Copier la référence et la note</button></div></article>`}).join('')||'<p class="note">Aucune référence pour ces filtres.</p>';
   {let op=true;try{op=localStorage.getItem('memPlanOpen')!=='0'}catch(e){}
@@ -1037,7 +1043,7 @@ ${x.abstract?`<details><summary>Résumé d'origine</summary><p>${esc(x.abstract)
   if(S.plan)$('btnCopyPlan').addEventListener('click',e=>e.preventDefault());
   if(S.plan)$('btnCopyPlan').onclick=e=>copyAndKeep(e.target,'plan','Plan d\'état de l\'art'+($('title').value.trim()?' : '+$('title').value.trim():'')+' ('+nowD()+')',S.plan,$('title').value.trim()?'':'');
 }
-['fVerdict','fSrc','fSort'].forEach(k=>$(k).addEventListener('change',render));
+['fVerdict','fSrc','fSort','fOrig'].forEach(k=>$(k).addEventListener('change',render));
 
 /* ---------- nettoyage du corpus ---------- */
 const keepRef=x=>['a_lire','lu','retenu'].includes(x.status)||!!(x.note&&x.note.trim());
@@ -1052,7 +1058,7 @@ function renderClean(c){
 <p class="note" style="margin:6px 0 0">Les références que vous avez marquées « à lire », « lu » ou « retenu », ou annotées, ne sont jamais retirées. La suppression est définitive ; une référence supprimée peut seulement revenir si une nouvelle recherche la retrouve.</p>`;
   el.querySelectorAll('[data-clean]').forEach(bt=>bt.onclick=async()=>{
     const kind=bt.dataset.clean;
-    const L=(kind==='non'?nonEv:ecart).filter(x=>!keepRef(x));const ids=L.map(x=>x.id);bt.disabled=true;$('stClean').textContent='Suppression de '+ids.length+' référence(s)…';let n=0;
+    const L=(kind==='non'?nonEv:ecart).filter(x=>!keepRef(x));const ids=L.map(x=>x.id);if(kind==='ecart')rejectRefs(L);bt.disabled=true;$('stClean').textContent='Suppression de '+ids.length+' référence(s)…';let n=0;
     for(let i=0;i<ids.length;i+=100){const {data:del,error}=await sb.from('refs').delete().in('id',ids.slice(i,i+100)).select('id');if(error){$('stClean').innerHTML='<span class="err">'+esc(error.message)+'</span>';bt.disabled=false;return}n+=(del||[]).length}
 
     const gone=new Set(ids);S.items=S.items.filter(x=>!gone.has(x.id));ids.forEach(id=>delete S.ev[id]);
@@ -1092,9 +1098,11 @@ async function loadRefs(){
   const all=[];for(let from=0;;from+=1000){const {data,error}=await sb.from('refs').select('*').eq('memoire_id',MEM.id).order('pre_score',{ascending:false}).range(from,from+999);if(error)throw error;all.push(...data);if(data.length<1000)break}
   S.items=all.map(rowToItem);S.ev={};for(const r of all){const e=rowToEv(r);if(e)S.ev[r.id]=e}
 }
+const rejKeys=()=>new Set(S.rejected||[]);
+function rejectRefs(L){const r=rejKeys();L.forEach(x=>{if(x.doi)r.add(String(x.doi).toLowerCase());r.add(normT(x.title).slice(0,200))});S.rejected=[...r].slice(-3000);saveAll()}
 async function persistRefs(items){
-  const seen=new Set(),rows=[];
-  for(const it of items){const key=(it.doi||normT(it.title)).slice(0,300);if(!key||seen.has(key))continue;seen.add(key);
+  const seen=new Set(),rows=[];const REJ=rejKeys();
+  for(const it of items){const key=(it.doi||normT(it.title)).slice(0,300);if(!key||seen.has(key))continue;seen.add(key);if((it.doi&&REJ.has(String(it.doi).toLowerCase()))||REJ.has(normT(it.title).slice(0,200)))continue;
     rows.push({memoire_id:MEM.id,key,doi:it.doi||'',title:String(it.title).slice(0,1000),authors:(it.authors||[]).slice(0,12),year:Number.isFinite(+it.year)&&it.year?+it.year:null,venue:String(it.venue||'').slice(0,300),abstract:String(it.abstract||'').slice(0,8000),url:safeUrl(it.url)||'',sources:it.srcs||[],via:String(it.via||'').slice(0,200),cited:Number.isFinite(+it.cited)?+it.cited:null,pre_score:it.pre||0})}
   for(let i=0;i<rows.length;i+=200){const {error}=await sb.from('refs').upsert(rows.slice(i,i+200),{onConflict:'memoire_id,key'});if(error)throw error}
   await loadRefs();
@@ -1528,7 +1536,7 @@ async function loadAtelier0(sbx){
   const ws=m.workspace||{};WSK.forEach(k=>{$(k).value=(ws[k]!=null&&ws[k]!=='')?ws[k]:(WSDEF[k]||'')});if($('perQuery').value==='8')$('perQuery').value='15';
   syncSandbox(ws.sandboxName||sbx);RF=null;renderRf();['st1','st2','stRf','stV'].forEach(k=>{if($(k))$(k).textContent=''});
   if(!$('mode').value)$('mode').value='claude';
-  S.kwFr=ws.kwFr||[];S.kwEn=ws.kwEn||[];S.angles=ws.angles||[];S.sugAuthors=ws.sugAuthors||[];S.axes=ws.axes||[];S.clips=ws.clips||[];S.meth=ws.meth||null;S.mplan=ws.mplan||null;S.demarche=ws.demarche||'enquete';syncDem();$('pmConsignes').value=ws.pmConsignes||'';$('pmEda').value=ws.pmEda||'mixte';if(S.meth&&S.meth.params){const q=S.meth.params;$('mDuree').value=q.duree||'3 à 4 mois';$('mHeures').value=q.heures||'4 à 6 h';$('mTerrain').value=q.terrain||$('mTerrain').options[0].value;$('mContr').value=q.contr||''}else{$('mContr').value=''}S.plan=m.plan_draft||'';
+  S.rejected=ws.rejected||[];S.kwFr=ws.kwFr||[];S.kwEn=ws.kwEn||[];S.angles=ws.angles||[];S.sugAuthors=ws.sugAuthors||[];S.axes=ws.axes||[];S.clips=ws.clips||[];S.meth=ws.meth||null;S.mplan=ws.mplan||null;S.demarche=ws.demarche||'enquete';syncDem();$('pmConsignes').value=ws.pmConsignes||'';$('pmEda').value=ws.pmEda||'mixte';if(S.meth&&S.meth.params){const q=S.meth.params;$('mDuree').value=q.duree||'3 à 4 mois';$('mHeures').value=q.heures||'4 à 6 h';$('mTerrain').value=q.terrain||$('mTerrain').options[0].value;$('mContr').value=q.contr||''}else{$('mContr').value=''}S.plan=m.plan_draft||'';
   qEdited=!!(ws.qFr||ws.qEn);
   $('nameRow').hidden=!!ME.full_name||!!sbx||ME.role!=='etudiant';
   await loadRefs();
