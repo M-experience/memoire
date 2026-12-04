@@ -114,7 +114,7 @@ tr.promoHd td{background:var(--paper);font-family:Literata,Georgia,serif;font-we
 .trialBar{background:#fff4d6;color:#4a3b00;padding:8px 24px;font-size:14px;border-bottom:1px solid #e9d9a6}
 .secnav button.locked{opacity:.42;cursor:not-allowed;border-style:dashed}
 #lockTip{position:fixed;z-index:50;background:var(--ink);color:var(--bg);padding:6px 10px;border-radius:6px;font-size:13px;pointer-events:none;white-space:nowrap}
-.secnav button{flex:none;min-height:44px;font-size:14px;line-height:1.2;border-color:var(--line);white-space:normal;max-width:190px;padding:4px 12px;text-align:center}.secnav button.on{border-color:var(--ink);background:var(--paper)}
+.secnav button{flex:none;min-height:44px;font-size:14px;line-height:1.2;border-color:var(--line);white-space:nowrap;padding:4px 10px;text-align:center}.secnav button.viewmode{white-space:normal;max-width:96px}.secnav button.on{border-color:var(--ink);background:var(--paper)}
 .axes{display:grid;gap:16px;margin-top:16px}
 .axis{border:1.5px solid var(--line);border-radius:10px;background:var(--bg)}
 .axis[open]{border-color:var(--ink)}
@@ -282,7 +282,7 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <div class="box" id="costPanel" hidden></div>
 <div class="budgetBar" id="budgetBar" hidden></div>
 <div class="box" id="envWarn" hidden style="border:2px solid var(--red);margin-top:20px"></div>
-<nav class="secnav" id="secNav" aria-label="Rubriques"><button class="viewmode" id="btnViewMode" title="Changer d'affichage : une rubrique à la fois ou page continue">▤ Page continue</button><button data-go="s1">Reformulation du sujet</button><button data-go="s2">Mots-clés et recherche de références</button><button data-go="sAx">Axes</button><button data-go="s3">Références classées</button><button data-go="sMeth">Choix de la méthode de recueil de données</button><button data-go="sPlanM">Plan du mémoire</button><button data-go="s4">Suivi et échanges</button><button data-go="sClip">Presse-papiers <span id="clipN" class="note"></span></button></nav>
+<nav class="secnav" id="secNav" aria-label="Rubriques"><button class="viewmode" id="btnViewMode" title="Changer d'affichage : une rubrique à la fois ou page continue">▤ Page continue</button><button data-go="s1">Reformulation<br>du sujet</button><button data-go="s2">Mots-clés et recherche<br>de références</button><button data-go="sAx">Axes de<br>l'état de l'art</button><button data-go="s3">Références<br>classées</button><button data-go="sMeth">Choix de la méthode<br>de recueil de données</button><button data-go="sPlanM">Plan<br>du mémoire</button><button data-go="s4">Suivi<br>et échanges</button><button data-go="sClip">Presse-<br>papiers <span id="clipN" class="note"></span></button></nav>
 <section class="step" id="s1">
 <div class="num">1</div>
 <h2>Votre sujet</h2>
