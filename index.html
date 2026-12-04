@@ -353,7 +353,7 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <label class="check"><input type="checkbox" id="srcOa" checked> OpenAlex (anglophone)</label>
 <label class="check"><input type="checkbox" id="halShs" checked> HAL limité aux SHS</label>
 </div>
-<div class="row" style="margin-top:16px"><button class="main" id="btnSearch">Chercher des références à partir des mots-clés</button><button id="btnSearchProb" title="Recherche en langage courant à partir du titre et de la problématique, sans équation : les bases classent elles-mêmes les textes par pertinence">Chercher des références à partir du texte de ma problématique</button><span class="status" id="stProb"></span></div>
+<div class="row" style="margin-top:16px"><button class="main" id="btnSearch">Chercher des références à partir des mots-clés</button><button id="btnSnow" title="Ajoute les textes cités par vos références retenues et ceux qui les citent (OpenAlex), puis les fait trier par Claude">Élargir à partir de mes références retenues</button><button id="btnSearchProb" title="Recherche en langage courant à partir du titre et de la problématique, sans équation : les bases classent elles-mêmes les textes par pertinence">Chercher des références à partir du texte de ma problématique</button><span class="status" id="stProb"></span><span class="status" id="stSnow"></span></div>
 <div class="bar"><i id="bar2"></i></div>
 <div class="status" id="st2"></div>
 </div>
@@ -372,7 +372,6 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <h2>Tri au regard de la problématique</h2>
 <p class="lead">Claude lit le résumé de chaque référence et dit s'il faut la lire. Les références sans résumé sont jugées sur le titre, avec prudence.</p>
 <div class="row"><input type="hidden" id="nEval" value="300"><button class="main" id="btnEval">Évaluer</button><button id="btnPlan">Proposer un plan d'état de l'art</button></div>
-<div class="row" style="margin-top:8px"><button id="btnSnow" title="Ajoute les textes cités par vos références retenues et ceux qui les citent (OpenAlex), puis les fait trier par Claude">Élargir à partir de mes références retenues</button><span class="status" id="stSnow"></span></div>
 <div class="bar"><i id="bar3"></i></div>
 <div class="status" id="st3"></div>
 <div class="tally" id="tally"></div>
