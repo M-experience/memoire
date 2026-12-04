@@ -77,6 +77,10 @@ Deno.serve(async (req) => {
   }
   // recherche sur le web (revues professionnelles, sites) : outil web_search côté serveur Anthropic
   const web = body.web === "pro" || body.web === "web" ? body.web : null;
+  if (web && prof.role !== "admin") {
+    const { data: st } = await admin.from("app_settings").select("value").eq("key", "recherche_web").maybeSingle();
+    if (st?.value !== true) return json(403, { error: { message: "La recherche web est désactivée par l'administrateur." } });
+  }
   if (web) {
     delete payload.output_config;
     payload.tools = [{ type: "web_search_20250305", name: "web_search", max_uses: 4,

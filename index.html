@@ -2006,6 +2006,7 @@ ${nOver?`<div class="row" style="margin:8px 0"><span>Recharger tous les budgets 
 <label class="check"><input type="checkbox" id="setJustif"${SET.reformulation_justif_obligatoire===true?' checked':''}> Phrase de justification obligatoire quand un étudiant adopte une reformulation</label>
 <label class="check"><input type="checkbox" id="setPlanM"${SET.planmem_etudiants!==false?' checked':''}> Onglet « Plan du mémoire » (options de plan, export Word ou Google Docs), accessible aux étudiants</label>
 <label class="check"><input type="checkbox" id="setMeth"${SET.methode_etudiants!==false?' checked':''}> Onglet « Méthode » (dispositifs de recueil des données), accessible aux étudiants</label>
+<label class="check"><input type="checkbox" id="setWeb"${SET.recherche_web===true?' checked':''}> Recherche dans les revues professionnelles et sur les sites web (Claude avec recherche web, environ 5 centimes par recherche), accessible aux étudiants et aux enseignants</label>
 <label class="check"><input type="checkbox" id="setReglages"${SET.reglages_claude_etudiants===true?' checked':''}> Réglages de l'assistant Claude (mode, modèles) visibles par les étudiants</label>
 <p class="note" style="margin-top:0">Réglages masqués : les étudiants utilisent les réglages par défaut (Sonnet pour les mots-clés et le plan, Haiku pour le tri). La justification, facultative ou obligatoire, est visible par les enseignants dans l'historique des versions.</p>
 <h3 style="margin-top:20px">Ce que voient les enseignants</h3>
@@ -2063,6 +2064,7 @@ ${(ps||[]).map(p=>`<tr><td><b>${esc(p.full_name||'-')}</b><div class="note">${es
   el.querySelectorAll('[data-ens]').forEach(cb=>{const k='ens_'+cb.dataset.ens;cb.id='set_'+k;setBox(cb.id,k,'Réglage enregistré : visible par les enseignants.','Réglage enregistré : masqué pour les enseignants.')});
   $('btnContact').onclick=async()=>{const v=$('setContact').value.trim();const {error}=await sb.from('app_settings').upsert({key:'contact_admin',value:v,updated_at:new Date().toISOString()});if(error){st(error.message);return}SET.contact_admin=v;st('Adresse de contact enregistrée.')};
   setBox('setPlanM','planmem_etudiants','Onglet Plan du mémoire activé pour les étudiants.','Onglet Plan du mémoire masqué pour les étudiants.');
+  setBox('setWeb','recherche_web','Recherche web activée pour les étudiants et les enseignants.','Recherche web désactivée pour les étudiants et les enseignants.');$('setWeb').addEventListener('change',()=>setTimeout(applyWeb,300));
   setBox('setMeth','methode_etudiants','Onglet Méthode activé pour les étudiants.','Onglet Méthode masqué pour les étudiants.');
   setBox('setReglages','reglages_claude_etudiants','Réglages Claude visibles par les étudiants.','Réglages Claude masqués pour les étudiants.');
   setBox('setReform','reformulation_etudiants','Reformulation activée pour les étudiants.','Reformulation masquée pour les étudiants.');
@@ -2118,6 +2120,7 @@ async function route(){
 }
 window.addEventListener('hashchange',route);
 const SET={fiches_axes_etudiants:false};
+function applyWeb(){const r=$('btnPro')&&$('btnPro').parentElement;if(!r)return;const adm=!!ME&&role()==='admin';const on=SET.recherche_web===true;r.style.display=(on||adm)?'':'none';let n=$('webOffNote');if(adm&&!on){if(!n){n=document.createElement('p');n.id='webOffNote';n.className='note';n.style.margin='4px 0 0';r.after(n)}n.textContent='Recherche web désactivée pour les étudiants et les enseignants (réglage dans Administration) ; vous seul la voyez.';n.hidden=false}else if(n)n.hidden=true}
 async function loadSettings(){try{const {data}=await sb.from('app_settings').select('key,value');(data||[]).forEach(r=>SET[r.key]=r.value)}catch(e){}await loadClosed()}
 // modules fermés par les enseignants : pour un étudiant, l'union de ceux de ses enseignants ; pour un enseignant (aperçu étudiant), les siens
 var CLOSED=new Set();
@@ -2154,7 +2157,7 @@ async function boot0(){
     if(res==='ok'){try{localStorage.removeItem('memSignup')}catch(e){}const {data:p2}=await sb.from('profiles').select('*').eq('id',session.user.id).maybeSingle();if(p2)me=p2;sb.functions.invoke('notify',{body:{}}).catch(()=>{})}
     else if(res==='rejete'||res==='expire'){try{localStorage.removeItem('memSignup')}catch(e){}}
     me._claim=res}
-  ME=me;await loadSettings();syncPreview();$('topNav').hidden=false;$('meName').textContent=me.full_name||me.email;
+  ME=me;await loadSettings();applyWeb();syncPreview();$('topNav').hidden=false;$('meName').textContent=me.full_name||me.email;
   if(!accOk(me)){$('navLinks').innerHTML='';show('vPending');$('pendEmail').textContent=me.email;
     const ca=SET.contact_admin||'contact@ecole-edm.fr';
     if(me.signup_status==='rejete')$('pendMsg').innerHTML='Votre inscription ('+esc(me.email)+') n\'a pas été retenue. Pour toute question, écrivez à '+esc(ca)+'.';
