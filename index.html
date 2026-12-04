@@ -1029,7 +1029,7 @@ function render(){
   const isEv=x=>!!(ev[x.id]&&ev[x.id].verdict);list=[...list.filter(isEv),...list.filter(x=>!isEv(x))];const nEv=list.filter(isEv).length,nNon=list.length-nEv;
   $('cards').innerHTML=list.slice(0,300).map((x,ix)=>{const e=ev[x.id]||{};const v=e.verdict||'attente';const u=safeUrl(x.url);
     const sep=ix===0&&nEv?`<h3 class="cardsep">Évaluées par Claude (${nEv})</h3>`:ix===nEv&&nNon?`<h3 class="cardsep">Non évaluées (${nNon})<span class="note"> - cliquez sur « Évaluer » pour les faire trier par Claude</span></h3>`:'';
-    const og=origOf(x);return `${sep}<article class="card ${v} o-${og}"><span class="origband orig-${og}">${ORL[og]}</span><div class="head"><div><h3>${u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(x.title)}</a>`:esc(x.title)}</h3>
+    const og=origOf(x);return `${sep}<article class="card ${v} o-${og}"><div class="head"><div><h3>${u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(x.title)}</a>`:esc(x.title)}</h3>
 <p class="meta">${esc(x.authors.join(', ')||'Auteur inconnu')} · ${esc(x.year||'s.d.')}${x.venue?' · '+esc(x.venue):''}${x.cited?' · cité '+esc(x.cited)+' fois':''}</p></div>
 <div class="stamp" title="Avis de Claude"><small class="stampcap">Avis de Claude</small>${VL[v][0]}${e.score!=null&&v!=='attente'?`<span>${esc(e.score)}</span>`:''}</div></div>
 ${e.resume?`<p><span class="k">Résumé.</span> ${esc(e.resume)}</p>`:''}${e.apport?`<p><span class="k">Pour votre problématique.</span> ${esc(e.apport)}</p>`:''}${e.axe?`<p class="note">Axe : ${esc(e.axe)}</p>`:''}
