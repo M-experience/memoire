@@ -104,6 +104,7 @@ tr.promoHd td{background:var(--paper);font-family:Literata,Georgia,serif;font-we
 .suiveur{font-size:18px;margin:-6px 0 16px}
 .archex{margin-top:6px}.archex .cmt{border-left:3px solid var(--line);padding:4px 10px;margin:6px 0}
 .stbtns{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.stbtns .note{margin:0 4px 0 0}.stb{min-height:32px;padding:0 12px;border:1.5px solid var(--line);border-radius:999px;background:var(--bg);font-size:14px;cursor:pointer}.stb:hover{border-color:var(--ink)}.stb.on{color:#fff;border-color:transparent}.stb.st-a_trier.on{background:#6b7280}.stb.st-a_lire.on{background:#1F4E6B}.stb.st-lu{}.stb.st-lu.on{background:#2e6f9e}.stb.st-retenu.on{background:#2e7d4f;font-weight:600}.stb.st-ecarte.on{background:#9b2c2c}
+.planfold>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:12px}.planfold>summary::-webkit-details-marker{display:none}.planfold>summary h2::before{content:'▸ ';font-size:.8em}.planfold[open]>summary h2::before{content:'▾ '}.planfold>summary h2{margin:0}
 .cardshd{margin:24px 0 4px;font-size:20px}
 .cardsep{margin:22px 0 6px;font-size:18px;border-bottom:1.5px solid var(--line);padding-bottom:6px}.stampcap{display:block;font-size:10px;font-weight:500;letter-spacing:.02em;opacity:.8;text-transform:none}
 .refcopy{margin-top:6px}
@@ -1029,7 +1030,10 @@ ${e.resume?`<p><span class="k">Résumé.</span> ${esc(e.resume)}</p>`:''}${e.app
 <div class="src">${x.srcs.map(s=>`<span class="tag">${esc(s)}</span>`).join('')}${x.abstract?'':'<span class="tag">sans résumé</span>'}<span class="tag">trouvé via : ${esc(String(x.via).slice(0,60))}</span></div>
 ${x.abstract?`<details><summary>Résumé d'origine</summary><p>${esc(x.abstract)}</p></details>`:''}
 <div class="row stat"><div class="stbtns" role="group" aria-label="Mon évaluation"><span class="note">Mon évaluation :</span>${Object.entries(STB).map(([k,l])=>`<button type="button" class="stb st-${k}${(x.status||'a_trier')===k?' on':''}" data-stb="${esc(x.id)}" data-v="${k}" aria-pressed="${(x.status||'a_trier')===k}">${l}</button>`).join('')}</div><span class="note" style="margin:0">${x.note?'Note enregistrée':'Ajoutez une note de lecture ci-dessous'}</span></div><textarea class="rnote" data-nt="${esc(x.id)}" rows="2" maxlength="4000" placeholder="Note de lecture : idées clés, citation et page, lien avec votre problématique, ce que vous en retenez…">${esc(x.note||'')}</textarea><div class="row refcopy"><button class="small" data-refcopy="${esc(x.id)}" title="Copier la référence complète et votre note de lecture ; une copie est rangée dans le presse-papiers de Memoire">Copier la référence et la note</button></div></article>`}).join('')||'<p class="note">Aucune référence pour ces filtres.</p>';
-  $('plan').innerHTML=S.plan?'<div class="plan"><div class="planhd"><h2>Esquisse de plan</h2><button class="small" id="btnCopyPlan" title="Copier le plan, titres et mise en forme compris, pour le coller dans un traitement de texte">Copier le plan</button></div>'+md(S.plan)+'</div>':'';
+  {let op=true;try{op=localStorage.getItem('memPlanOpen')!=='0'}catch(e){}
+  $('plan').innerHTML=S.plan?'<details class="plan planfold"'+(op?' open':'')+'><summary class="planhd"><h2>Esquisse de plan</h2><button class="small" id="btnCopyPlan" title="Copier le plan, titres et mise en forme compris, pour le coller dans un traitement de texte">Copier le plan</button></summary>'+md(S.plan)+'</details>':'';
+  const dd=$('plan').querySelector('details');if(dd)dd.addEventListener('toggle',()=>{try{localStorage.setItem('memPlanOpen',dd.open?'1':'0')}catch(e){}})}
+  if(S.plan)$('btnCopyPlan').addEventListener('click',e=>e.preventDefault());
   if(S.plan)$('btnCopyPlan').onclick=e=>copyAndKeep(e.target,'plan','Plan d\'état de l\'art'+($('title').value.trim()?' : '+$('title').value.trim():'')+' ('+nowD()+')',S.plan,$('title').value.trim()?'':'');
 }
 ['fVerdict','fSrc','fSort'].forEach(k=>$(k).addEventListener('change',render));
