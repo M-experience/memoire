@@ -2120,7 +2120,7 @@ async function route(){
 }
 window.addEventListener('hashchange',route);
 const SET={fiches_axes_etudiants:false};
-function applyWeb(){const r=$('btnPro')&&$('btnPro').parentElement;if(!r)return;const adm=!!ME&&role()==='admin';const on=SET.recherche_web===true;r.style.display=(on||adm)?'':'none';let n=$('webOffNote');if(adm&&!on){if(!n){n=document.createElement('p');n.id='webOffNote';n.className='note';n.style.margin='4px 0 0';r.after(n)}n.textContent='Recherche web désactivée pour les étudiants et les enseignants (réglage dans Administration) ; vous seul la voyez.';n.hidden=false}else if(n)n.hidden=true}
+function applyWeb(){const r=$('btnPro')&&$('btnPro').parentElement;if(!r)return;r.style.display=SET.recherche_web===true?'':'none';const n=$('webOffNote');if(n)n.remove()}
 async function loadSettings(){try{const {data}=await sb.from('app_settings').select('key,value');(data||[]).forEach(r=>SET[r.key]=r.value)}catch(e){}await loadClosed()}
 // modules fermés par les enseignants : pour un étudiant, l'union de ceux de ses enseignants ; pour un enseignant (aperçu étudiant), les siens
 var CLOSED=new Set();
