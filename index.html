@@ -1020,7 +1020,7 @@ const STB={a_trier:'À trier',a_lire:'À lire',lu:'Lu',retenu:'✓ Retenu',ecart
 function render(){
   const ev=S.ev,its=S.items;
   const c={lire:0,survoler:0,ecarter:0,attente:0};its.forEach(x=>c[(ev[x.id]||{}).verdict||'attente']++);
-  $('tally').innerHTML=Object.keys(c).map(k=>`<span><b>${c[k]}</b>${VL[k][0].toLowerCase()}</span>`).join('');
+  $('tally').innerHTML=Object.keys(c).filter(k=>k==='lire'||k==='survoler'||c[k]>0).map(k=>`<span><b>${c[k]}</b>${VL[k][0].toLowerCase()}</span>`).join('');
   renderClean(c);
   const fv=$('fVerdict').value,fs=$('fSrc').value,so=$('fSort').value,fo=$('fOrig').value;
   let list=its.filter(x=>(!fv||((ev[x.id]||{}).verdict||'attente')===fv)&&(!fs||x.srcs.includes(fs))&&(!fo||origOf(x)===fo));
