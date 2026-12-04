@@ -8,7 +8,7 @@ const PRICE: Record<string, [number, number]> = {
   "claude-sonnet-5-5": [2, 10],
   "claude-opus-5-5": [4, 20],
 };
-const TASKS = new Set(["kw", "tr", "ev", "plan", "reform", "methode", "planmem", "axes"]);
+const TASKS = new Set(["kw", "tr", "ev", "plan", "reform", "methode", "planmem", "axes", "web"]);
 const MAX_TOKENS = 6000;
 
 const cors = {
@@ -75,18 +75,31 @@ Deno.serve(async (req) => {
   if (schema && typeof schema === "object" && JSON.stringify(schema).length < 20000) {
     payload.output_config = { format: { type: "json_schema", schema } };
   }
-  const r = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
-    body: JSON.stringify(payload),
-  });
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok) return json(r.status, { error: { message: data?.error?.message || `Erreur Anthropic ${r.status}` } });
-
-  const us = data.usage || {};
-  const i = (us.input_tokens || 0) + (us.cache_creation_input_tokens || 0) + (us.cache_read_input_tokens || 0);
-  const o = us.output_tokens || 0;
-  const c = cost(model, i, o);
+  // recherche sur le web (revues professionnelles, sites) : outil web_search côté serveur Anthropic
+  const web = body.web === "pro" || body.web === "web" ? body.web : null;
+  if (web) {
+    delete payload.output_config;
+    payload.tools = [{ type: "web_search_20250305", name: "web_search", max_uses: 5,
+      blocked_domains: ["hal.science", "cairn.info", "openedition.org", "openalex.org", "scholar.google.com", "researchgate.net", "academia.edu"] }];
+  }
+  let data: any = {}, i = 0, o = 0, searches = 0;
+  for (let turn = 0; turn < 3; turn++) {
+    const r = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
+      body: JSON.stringify(payload),
+    });
+    data = await r.json().catch(() => ({}));
+    if (!r.ok) return json(r.status, { error: { message: data?.error?.message || `Erreur Anthropic ${r.status}` } });
+    const us = data.usage || {};
+    i += (us.input_tokens || 0) + (us.cache_creation_input_tokens || 0) + (us.cache_read_input_tokens || 0);
+    o += us.output_tokens || 0;
+    searches += us.server_tool_use?.web_search_requests || 0;
+    // recherche longue : l'API rend la main (pause_turn) ; on relance avec la réponse partielle
+    if (data.stop_reason !== "pause_turn") break;
+    payload.messages = [...messages, { role: "assistant", content: data.content }];
+  }
+  const c = cost(model, i, o) + searches * 0.01;
   await admin.from("ai_usage").insert({ user_id: uid, memoire_id, task, model, input_tokens: i, output_tokens: o, cost_usd: c });
 
   return json(200, {
