@@ -1736,6 +1736,8 @@ async function viewTeacher(arg){
   else if(!adm){const {data}=await sb.rpc('my_pending_students');pendS=data||[]}
   const heading=adm?(viewAs?'Vue enseignant : '+tProf.name:'Tous les étudiants'):'Mes étudiants';
   let info={};try{const {data:ri}=await sb.rpc('roster_info');(ri||[]).forEach(r=>info[lc(r.email)]=r)}catch(e){}
+  // administrateur : ajouter les étudiants du tableau de suivi qui ne se sont pas encore connectés
+  if(adm&&!viewAs){const known=new Set([...(sup||[]).map(p=>lc(p.email)),...(ov||[]).map(r=>lc(r.email))]);pendS=Object.values(info).filter(r=>!known.has(lc(r.email))).sort((a,b)=>String(a.full_name).localeCompare(String(b.full_name),'fr'))}
   const emailOf={};Object.entries(names).forEach(([id,p])=>emailOf[id]=lc(p.email));rows.forEach(r=>emailOf[r.student_id]=lc(r.email));
   const clsOf=e=>{const i=info[lc(e)];return i&&i.classe?'<span class="note"> · '+esc(i.classe)+'</span>':''};
   const sujOf=(e,fallback)=>{const i=info[lc(e)];return i&&(i.sujet||i.motif)?`${i.sujet?esc(i.sujet.split('\n')[0]):'<span class="note">Sujet non renseigné</span>'}${i.problematique?'<div class="note" style="color:var(--ink)">'+esc(i.problematique.length>220?i.problematique.slice(0,220)+'…':i.problematique)+'</div>':''}${i.motif?'<div class="note">'+esc(i.motif)+'</div>':''}`:fallback};
