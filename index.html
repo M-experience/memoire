@@ -113,7 +113,7 @@ tr.promoHd td{background:var(--paper);font-family:Literata,Georgia,serif;font-we
 .trialBar{background:#fff4d6;color:#4a3b00;padding:8px 24px;font-size:14px;border-bottom:1px solid #e9d9a6}
 .secnav button.locked{opacity:.42;cursor:not-allowed;border-style:dashed}
 #lockTip{position:fixed;z-index:50;background:var(--ink);color:var(--bg);padding:6px 10px;border-radius:6px;font-size:13px;pointer-events:none;white-space:nowrap}
-.secnav button{flex:none;min-height:36px;font-size:14px;border-color:var(--line)}.secnav button.on{border-color:var(--ink);background:var(--paper)}
+.secnav button{flex:none;min-height:44px;font-size:14px;line-height:1.2;border-color:var(--line);white-space:normal;max-width:190px;padding:4px 12px;text-align:center}.secnav button.on{border-color:var(--ink);background:var(--paper)}
 .axes{display:grid;gap:16px;margin-top:16px}
 .axis{border:1.5px solid var(--line);border-radius:10px;background:var(--bg)}
 .axis[open]{border-color:var(--ink)}
@@ -281,7 +281,7 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <div class="box" id="costPanel" hidden></div>
 <div class="budgetBar" id="budgetBar" hidden></div>
 <div class="box" id="envWarn" hidden style="border:2px solid var(--red);margin-top:20px"></div>
-<nav class="secnav" id="secNav" aria-label="Rubriques"><button class="viewmode" id="btnViewMode" title="Changer d'affichage : une rubrique à la fois ou page continue">▤ Page continue</button><button data-go="s1">Sujet</button><button data-go="s2">Mots-clés</button><button data-go="sAx">Axes</button><button data-go="s3">Tri des références</button><button data-go="sMeth">Méthode</button><button data-go="sPlanM">Plan du mémoire</button><button data-go="s4">Suivi et échanges</button><button data-go="sClip">Presse-papiers <span id="clipN" class="note"></span></button></nav>
+<nav class="secnav" id="secNav" aria-label="Rubriques"><button class="viewmode" id="btnViewMode" title="Changer d'affichage : une rubrique à la fois ou page continue">▤ Page continue</button><button data-go="s1">Reformulation du sujet</button><button data-go="s2">Mots-clés et recherche de références</button><button data-go="sAx">Axes</button><button data-go="s3">Références classées</button><button data-go="sMeth">Choix de la méthode de recueil de données</button><button data-go="sPlanM">Plan du mémoire</button><button data-go="s4">Suivi et échanges</button><button data-go="sClip">Presse-papiers <span id="clipN" class="note"></span></button></nav>
 <section class="step" id="s1">
 <div class="num">1</div>
 <h2>Votre sujet</h2>
@@ -293,7 +293,7 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <details class="reform" id="rfBox" open><summary>✎ Retravailler la problématique avec Claude</summary>
 <p class="note" style="margin-top:6px">Claude propose trois variantes à comparer avec votre version. Rien n'est remplacé sans votre accord ; la variante adoptée est enregistrée dans l'historique des versions.</p>
 <div class="row"><button class="small" data-rf="general">Plus générale</button><button class="small" data-rf="specifique">Plus spécifique</button><span class="rfor">Orienter vers <select id="rfTarget"></select> <button class="small" data-rf="orienter">Proposer</button></span><span class="status" id="stRf"></span></div>
-<div class="rfnokw" id="rfNoKw" hidden><b>Pour orienter la problématique vers un concept, générez d'abord les mots-clés.</b> Cliquez sur « Proposer des mots-clés » dans la rubrique Mots-clés : vous pourrez ensuite choisir ici un concept vers lequel orienter la problématique. <button class="small" id="rfGoKw">Aller aux mots-clés</button></div>
+<div class="rfnokw" id="rfNoKw" hidden><b>Pour orienter la problématique vers un concept, générez d'abord les mots-clés.</b> Cliquez sur « Proposer des mots-clés » dans la rubrique « Mots-clés et recherche de références » : vous pourrez ensuite choisir ici un concept vers lequel orienter la problématique. <button class="small" id="rfGoKw">Aller aux mots-clés</button></div>
 <div class="rfinit" id="rfInit" hidden></div>
 <div id="rfOut"></div></details>
 <div class="row" style="margin-top:16px"><button id="btnEx">Remplir avec un exemple</button><button id="btnVersion">Enregistrer cette version</button><button class="link" id="btnRestart">Repartir sur une nouvelle problématique…</button><span class="status" id="stV"></span></div>
@@ -427,7 +427,7 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <p class="lead" id="teachersLine"></p>
 <p class="note" id="s4Sbx" hidden style="background:var(--bg);border:1.5px dashed var(--line);border-radius:8px;padding:8px 12px">Dans un essai, les étapes et les messages restent dans l'essai : ils ne sont envoyés ni à l'étudiant ni à ses enseignants.</p>
 <div class="grid2">
-<div><h3>Versions de la problématique</h3><p class="note s4help">Historique de vos titres et problématiques : chaque « Enregistrer cette version » et chaque reformulation adoptée y figure, avec votre justification. Vos enseignants le consultent dans votre suivi. « Reprendre cette version » remet une ancienne formulation dans la rubrique Sujet. Les versions d'un espace mis de côté restent avec lui.</p><div id="versions" class="hist"></div><h3 style="margin-top:18px">Espaces mis de côté</h3><p class="note s4help">Les espaces que vous avez mis de côté en repartant sur une nouvelle problématique. « Rouvrir » met votre espace actuel de côté à son tour, puis rétablit celui-ci tel qu'il était ; « Supprimer » l'efface définitivement, avec ses échanges.</p><div id="archives" class="hist"></div></div>
+<div><h3>Versions de la problématique</h3><p class="note s4help">Historique de vos titres et problématiques : chaque « Enregistrer cette version » et chaque reformulation adoptée y figure, avec votre justification. Vos enseignants le consultent dans votre suivi. « Reprendre cette version » remet une ancienne formulation dans la rubrique « Reformulation du sujet ». Les versions d'un espace mis de côté restent avec lui.</p><div id="versions" class="hist"></div><h3 style="margin-top:18px">Espaces mis de côté</h3><p class="note s4help">Les espaces que vous avez mis de côté en repartant sur une nouvelle problématique. « Rouvrir » met votre espace actuel de côté à son tour, puis rétablit celui-ci tel qu'il était ; « Supprimer » l'efface définitivement, avec ses échanges.</p><div id="archives" class="hist"></div></div>
 <div><h3>Jalons</h3><p class="note s4help">Les trois étapes du mémoire. Elles sont validées par votre enseignant depuis votre suivi ; une étape validée apparaît cochée, avec la date et le nom de l'enseignant.</p><div id="miles"></div><h3 style="margin-top:18px">Commentaires</h3><p class="note s4help">Écrivez ici à vos enseignants (question, point d'étape, demande de rendez-vous) ; leurs réponses s'affichent au-dessus du champ.</p><div id="comments"></div>
 <label for="cmtBody">Écrire à vos enseignants</label><textarea id="cmtBody" rows="3"></textarea><div class="row" style="margin-top:8px"><button class="small" id="btnCmt">Envoyer</button></div></div>
 </div>
@@ -847,7 +847,7 @@ async function addFound(found,stEl,label){
 const STOPP=new Set('les des une dans pour avec sans sur sous par entre leur leurs ces cette comment quelle quelles quels quel dont elle elles ils sont être avoir plus moins aussi ainsi alors mais donc comme quoi est que qui aux du de la le et en au ou se sa son ses nos vos notre votre faire peut peuvent mesure façon manière partir cadre cas lors afin'.split(' '));
 const sigWords=t=>[...new Set(nrm(t).replace(/[^a-z0-9àâäéèêëîïôöùûüç' -]/g,' ').split(/[\s'-]+/).filter(w=>w.length>3&&!STOPP.has(w)))];
 $('btnSearchProb').addEventListener('click',async()=>{const b=$('btnSearchProb'),st=$('stProb');const txt=($('title').value+' '+$('prob').value).replace(/\s+/g,' ').trim();
-  if(txt.length<20){st.textContent='Écrivez d\'abord votre titre et votre problématique (rubrique Sujet).';return}
+  if(txt.length<20){st.textContent='Écrivez d\'abord votre titre et votre problématique (rubrique « Reformulation du sujet »).';return}
   b.disabled=true;R.rows=25;const found=[],errs=[];const short=txt.slice(0,280);const words=sigWords(txt).slice(0,14);
   const en=(S.kwEn||[]).filter(k=>k.on).sort((a,c)=>(c.w||1)-(a.w||1)).map(k=>'"'+k.t.replace(/"/g,'')+'"').slice(0,6).join(' OR ');
   const jobs=[];if($('srcHal').checked&&words.length)jobs.push(['HAL',()=>halSearch(words.join(' OR '))]);
