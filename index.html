@@ -371,7 +371,7 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <div class="num">4</div>
 <h2>Tri au regard de la problématique</h2>
 <p class="lead">Claude lit le résumé de chaque référence et dit s'il faut la lire. Les références sans résumé sont jugées sur le titre, avec prudence.</p>
-<div class="row"><label for="nEval" style="margin:0">Nombre de références à évaluer</label><input type="number" id="nEval" value="40" min="5" max="200" style="width:110px"><button class="main" id="btnEval">Évaluer</button><button id="btnPlan">Proposer un plan d'état de l'art</button></div>
+<div class="row"><input type="hidden" id="nEval" value="300"><button class="main" id="btnEval">Évaluer</button><button id="btnPlan">Proposer un plan d'état de l'art</button></div>
 <div class="row" style="margin-top:8px"><button id="btnSnow" title="Ajoute les textes cités par vos références retenues et ceux qui les citent (OpenAlex), puis les fait trier par Claude">Élargir à partir de mes références retenues</button><span class="status" id="stSnow"></span></div>
 <div class="bar"><i id="bar3"></i></div>
 <div class="status" id="st3"></div>
@@ -939,7 +939,7 @@ $('btnSearch').addEventListener('click',async()=>{
 $('btnEval').addEventListener('click',async()=>{
   if(!aiOn()){$('st3').textContent='Le mode sans IA classe déjà les références par mots-clés. Choisissez un autre mode dans les réglages (étape 1) pour une évaluation commentée.';return}
   const b=$('btnEval');b.disabled=true;
-  const todo=S.items.filter(x=>!S.ev[x.id]||S.ev[x.id].auto).slice(0,+$('nEval').value||40);
+  const todo=S.items.filter(x=>!S.ev[x.id]||S.ev[x.id].auto).slice(0,300);
   const batches=[];for(let i=0;i<todo.length;i+=8)batches.push(todo.slice(i,i+8));
   let done=0,fail=0;
   let lastE='';
@@ -1048,7 +1048,7 @@ ${x.abstract?`<details><summary>Résumé d'origine</summary><p>${esc(x.abstract)
 /* ---------- nettoyage du corpus ---------- */
 const keepRef=x=>['a_lire','lu','retenu'].includes(x.status)||!!(x.note&&x.note.trim());
 function renderClean(c){
-  const el=$('cleanBar');if(!el||!MEM)return;
+  const el=$('cleanBar');if(el)el.hidden=true;return;
   const nonEv=S.items.filter(x=>!S.ev[x.id]||S.ev[x.id].auto),ecart=S.items.filter(x=>S.ev[x.id]&&!S.ev[x.id].auto&&S.ev[x.id].verdict==='ecarter');
   const delNon=nonEv.filter(x=>!keepRef(x)).length,delEc=ecart.filter(x=>!keepRef(x)).length;
   if(!nonEv.length&&!ecart.length){el.hidden=true;return}
