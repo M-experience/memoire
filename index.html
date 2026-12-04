@@ -104,6 +104,7 @@ tr.promoHd td{background:var(--paper);font-family:Literata,Georgia,serif;font-we
 .suiveur{font-size:18px;margin:-6px 0 16px}
 .archex{margin-top:6px}.archex .cmt{border-left:3px solid var(--line);padding:4px 10px;margin:6px 0}
 .stbtns{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.stbtns .note{margin:0 4px 0 0}.stb{min-height:32px;padding:0 12px;border:1.5px solid var(--line);border-radius:999px;background:var(--bg);font-size:14px;cursor:pointer}.stb:hover{border-color:var(--ink)}.stb.on{color:#fff;border-color:transparent}.stb.st-a_trier.on{background:#6b7280}.stb.st-a_lire.on{background:#1F4E6B}.stb.st-lu{}.stb.st-lu.on{background:#2e6f9e}.stb.st-retenu.on{background:#2e7d4f;font-weight:600}.stb.st-ecarte.on{background:#9b2c2c}
+.cardsep{margin:22px 0 6px;font-size:18px;border-bottom:1.5px solid var(--line);padding-bottom:6px}.stampcap{display:block;font-size:10px;font-weight:500;letter-spacing:.02em;opacity:.8;text-transform:none}
 .refcopy{margin-top:6px}
 .rfnokw{margin-top:12px;padding:12px 14px;border-radius:8px;border:1.5px dashed #c9a227;background:#fffaf0;font-size:16px;line-height:1.5}.rfnokw button{margin-left:6px}
 .signupbox{border-color:var(--ink);background:var(--paper);margin-bottom:16px}
@@ -976,10 +977,13 @@ function render(){
   let list=its.filter(x=>(!fv||((ev[x.id]||{}).verdict||'attente')===fv)&&(!fs||x.srcs.includes(fs)));
   const sc=x=>ev[x.id]?(ev[x.id].score||0)+1000:x.pre;
   list.sort(so==='year'?(a,b)=>(b.year||0)-(a.year||0):so==='cited'?(a,b)=>(b.cited||0)-(a.cited||0):(a,b)=>sc(b)-sc(a));
-  $('cards').innerHTML=list.slice(0,300).map(x=>{const e=ev[x.id]||{};const v=e.verdict||'attente';const u=safeUrl(x.url);
-    return `<article class="card ${v}"><div class="head"><div><h3>${u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(x.title)}</a>`:esc(x.title)}</h3>
+  // deux catégories : références évaluées par Claude d'abord, puis non évaluées, séparées par un intertitre
+  const isEv=x=>!!(ev[x.id]&&ev[x.id].verdict);list=[...list.filter(isEv),...list.filter(x=>!isEv(x))];const nEv=list.filter(isEv).length,nNon=list.length-nEv;
+  $('cards').innerHTML=list.slice(0,300).map((x,ix)=>{const e=ev[x.id]||{};const v=e.verdict||'attente';const u=safeUrl(x.url);
+    const sep=ix===0&&nEv?`<h3 class="cardsep">Évaluées par Claude (${nEv})</h3>`:ix===nEv&&nNon?`<h3 class="cardsep">Non évaluées (${nNon})<span class="note"> - cliquez sur « Évaluer » pour les faire trier par Claude</span></h3>`:'';
+    return `${sep}<article class="card ${v}"><div class="head"><div><h3>${u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(x.title)}</a>`:esc(x.title)}</h3>
 <p class="meta">${esc(x.authors.join(', ')||'Auteur inconnu')} · ${esc(x.year||'s.d.')}${x.venue?' · '+esc(x.venue):''}${x.cited?' · cité '+esc(x.cited)+' fois':''}</p></div>
-<div class="stamp">${VL[v][0]}${e.score!=null&&v!=='attente'?`<span>${esc(e.score)}</span>`:''}</div></div>
+<div class="stamp" title="Avis de Claude"><small class="stampcap">Avis de Claude</small>${VL[v][0]}${e.score!=null&&v!=='attente'?`<span>${esc(e.score)}</span>`:''}</div></div>
 ${e.resume?`<p><span class="k">Résumé.</span> ${esc(e.resume)}</p>`:''}${e.apport?`<p><span class="k">Pour votre problématique.</span> ${esc(e.apport)}</p>`:''}${e.axe?`<p class="note">Axe : ${esc(e.axe)}</p>`:''}
 <div class="src">${x.srcs.map(s=>`<span class="tag">${esc(s)}</span>`).join('')}${x.abstract?'':'<span class="tag">sans résumé</span>'}<span class="tag">trouvé via : ${esc(String(x.via).slice(0,60))}</span></div>
 ${x.abstract?`<details><summary>Résumé d'origine</summary><p>${esc(x.abstract)}</p></details>`:''}
@@ -1854,9 +1858,11 @@ async function viewAdmin(){
   const stuMap=new Map(),teaMap=new Map();
   (ros||[]).filter(r=>r.role!=='admin').forEach(r=>{(r.role==='etudiant'?stuMap:teaMap).set(lc(r.email),{email:lc(r.email),name:r.full_name,promo:r.promotion,acc:!!pByEmail[lc(r.email)]})});
   (ps||[]).filter(p=>p.active&&p.role!=='admin').forEach(p=>{const m=p.role==='etudiant'?stuMap:teaMap;const e=lc(p.email);const o=m.get(e)||{email:e,promo:''};o.name=o.name||p.full_name||e;o.acc=true;m.set(e,o)});
+  (inv||[]).filter(i=>i.role==='enseignant'&&!pByEmail[lc(i.email)]).forEach(i=>{const e=lc(i.email);if(!teaMap.has(e))teaMap.set(e,{email:e,name:e,acc:false,invited:true})});
+  const ayy=v=>String(v).slice(2),AY=acadYear();(ros||[]).forEach(r=>{const o=stuMap.get(lc(r.email));if(o&&r.role==='etudiant')o.promoL=(r.niveau||'M2')+' Info-Com '+ayy(AY)+'-'+ayy(AY+1)});stuMap.forEach(o=>{if(!o.promoL)o.promoL='Autres'});
   const S2=[...stuMap.values()].sort((x,y)=>String(x.name).localeCompare(String(y.name),'fr')),T2=[...teaMap.values()].sort((x,y)=>String(x.name).localeCompare(String(y.name),'fr'));
   const assigned=new Set([...(pend||[]).map(x=>x.student_email+'|'+x.teacher_email),...(sup||[]).map(x=>lc((byId[x.student_id]||{}).email)+'|'+lc((byId[x.teacher_id]||{}).email))]);
-  const MATRIX=S2.length&&T2.length?`<div class="scroll"><table class="t"><thead><tr><th>Étudiant</th>${T2.map(t=>`<th class="n">${esc(t.name||t.email)}</th>`).join('')}</tr></thead><tbody>${S2.map(st=>`<tr><td><b>${esc(st.name||st.email)}</b><div class="note">${esc(st.promo?'M2 '+st.promo+' · ':'')}${st.acc?'connecté':'pas encore connecté'}</div></td>${T2.map(t=>`<td class="n"><input type="checkbox" aria-label="${esc((t.name||t.email)+' suit '+(st.name||st.email))}" data-asg="${esc(st.email+'|'+t.email)}"${assigned.has(st.email+'|'+t.email)?' checked':''}></td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="note">${S2.length} étudiants · ${T2.length} enseignants</p>`:'<p class="note">Aucun étudiant ou enseignant pour l\'instant.</p>';
+  const MATRIX=S2.length&&T2.length?`<div class="promoBar" id="attrPromo"></div><div class="scroll"><table class="t" id="tAttr"><thead><tr><th>Étudiant</th>${T2.map(t=>`<th class="n">${esc(t.name||t.email)}${t.invited?'<div class="note">invité·e</div>':''}</th>`).join('')}</tr></thead><tbody>${S2.map(st=>`<tr data-promo="${esc(st.promoL)}"><td><b>${esc(st.name||st.email)}</b><div class="note">${st.acc?'connecté':'pas encore connecté'}</div></td>${T2.map(t=>`<td class="n"><input type="checkbox" aria-label="${esc((t.name||t.email)+' suit '+(st.name||st.email))}" data-asg="${esc(st.email+'|'+t.email)}"${assigned.has(st.email+'|'+t.email)?' checked':''}></td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="note">${S2.length} étudiants · ${T2.length} enseignants</p>`:'<p class="note">Aucun étudiant ou enseignant pour l\'instant.</p>';
   const consoRows=(ps||[]).filter(p=>p.role==='etudiant').map(p=>{const sp=spent[p.id]||0,lim=+p.ai_budget_usd||0;return {p,sp,lim,pct:lim>0?sp/lim:(sp>0?1:0)}}).sort((a,b)=>b.pct-a.pct||b.sp-a.sp);
   const consoWait=(ros||[]).filter(r=>r.role==='etudiant'&&!pByEmail[lc(r.email)]).sort((a,b)=>String(a.full_name||a.email).localeCompare(String(b.full_name||b.email),'fr'));
   const nOver=consoRows.filter(r=>r.pct>=1).length,nWarn=consoRows.filter(r=>r.pct>=.8&&r.pct<1).length;
@@ -1915,6 +1921,15 @@ ${(ps||[]).map(p=>`<tr><td><b>${esc(p.full_name||'-')}</b><div class="note">${es
   const st=m=>{$('aSt').textContent=m};
   const setBox=(id,key,on,off)=>{$(id).onchange=async e=>{const v=e.target.checked;const {error}=await sb.from('app_settings').upsert({key,value:v,updated_at:new Date().toISOString()});if(error){st(error.message);e.target.checked=!v;return}SET[key]=v;st(v?on:off)}};
   renderFbAdmin();
+  // attributions : regroupement par promotion et sélection (plusieurs possibles)
+  {const tb=el.querySelector('#tAttr tbody');if(tb){const trs=[...tb.querySelectorAll('tr[data-promo]')];const P=[...new Set(trs.map(t=>t.dataset.promo))].sort((a,b)=>a==='Autres'?1:b==='Autres'?-1:b.localeCompare(a,'fr'));
+    let sel=[];try{sel=JSON.parse(localStorage.getItem('memAttrPromos')||'[]').filter(x=>P.includes(x))}catch(e){}if(!sel.length&&P.length>1)sel=[P[0]];
+    const nc=el.querySelectorAll('#tAttr thead th').length;
+    const draw=()=>{const on=k=>!sel.length||sel.includes(k);tb.innerHTML='';P.forEach(k=>{const g=trs.filter(t=>t.dataset.promo===k);const h=document.createElement('tr');h.className='promoHd';h.hidden=!on(k);h.innerHTML=`<td colspan="${nc}">${esc(k)} <span class="note">(${g.length})</span></td>`;tb.appendChild(h);g.forEach(t=>{t.hidden=!on(k);tb.appendChild(t)})});
+      $('attrPromo').innerHTML=`<span class="note">Promotions :</span>${P.map(k=>`<label class="pchip${sel.includes(k)?' on':''}"><input type="checkbox" data-apr="${esc(k)}"${sel.includes(k)?' checked':''}> ${esc(k)} <span class="note">${trs.filter(t=>t.dataset.promo===k).length}</span></label>`).join('')}${P.length>1?'<button class="link" id="aprAll">Toutes</button>':''}`;
+      $('attrPromo').querySelectorAll('[data-apr]').forEach(c=>c.onchange=()=>{const k=c.dataset.apr;sel=c.checked?[...new Set([...sel,k])]:sel.filter(x=>x!==k);try{localStorage.setItem('memAttrPromos',JSON.stringify(sel))}catch(e){}draw()});
+      if($('aprAll'))$('aprAll').onclick=()=>{sel=[];try{localStorage.setItem('memAttrPromos','[]')}catch(e){}draw()}};
+    draw()}}
   $('lkNew').onclick=async()=>{const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';const code=Array.from(crypto.getRandomValues(new Uint8Array(8)),x=>A[x%A.length]).join('');
     const days=+$('lkDays').value||14,max=+$('lkMax').value||null;
     const {error}=await sb.from('signup_links').insert({code,label:$('lkLabel').value.trim(),expires_at:new Date(Date.now()+days*864e5).toISOString(),max_uses:max,trial_days:+$('lkTrial').value||7,trial_budget:+$('lkBud').value||0});
