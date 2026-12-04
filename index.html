@@ -264,7 +264,7 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 
 <div class="wrap view" id="vAtelier" hidden>
 <header>
-<div class="sbxBar" id="sbxBar" hidden><div><b>Espace d'essai</b> pour <span id="sbxName"></span>. L'essai part d'une copie de son travail (mots-clés, références et notes, méthode, plan) : vous pouvez tout tester ici, rien n'est écrit dans l'espace réel de l'étudiant.</div><div class="row" style="margin:8px 0 0"><button class="small main" id="sbxSave">Sauvegarder l'essai et quitter</button><button class="small" id="sbxPurge">Purger l'essai</button><button class="small" id="sbxQuit">Quitter (reprendre plus tard)</button></div></div>
+<div class="sbxBar" id="sbxBar" hidden><div><b>Espace d'essai</b> pour <span id="sbxName"></span>. L'essai part d'une copie de son travail (mots-clés, références et notes, méthode, plan) : vous pouvez tout tester ici, rien n'est écrit dans l'espace réel de l'étudiant.</div><div class="row" style="margin:8px 0 0"><button class="small main" id="sbxSave">Sauvegarder l'essai et quitter</button><button class="small" id="sbxSend" title="Remplace le travail actuel de l'étudiant par cet essai ; son travail actuel est mis de côté et reste récupérable">Transférer dans son compte</button><button class="small" id="sbxPurge">Purger l'essai</button><button class="small" id="sbxQuit">Quitter (reprendre plus tard)</button><span class="status" id="sbxSt"></span></div></div>
 <h1><span id="atTitle">Mon mémoire</span> <span class="yr" id="memYear"></span></h1>
 <p class="suiveur" id="atSuiveur" hidden></p>
 <div class="spacebar" id="spaceBar" hidden></div>
@@ -474,7 +474,7 @@ const growBig=el=>{if(FS||!el.offsetParent)return;el.style.height='auto';el.styl
 $('title').addEventListener('keydown',e=>{if(e.key==='Enter')e.preventDefault()});
 window.addEventListener('resize',()=>['title','prob'].forEach(k=>growBig($(k))));
 ['qFr','qEn'].forEach(k=>$(k).addEventListener('input',()=>{qEdited=true}));
-const ACTL={archive_delete:'Espace mis de côté supprimé',restart:'Nouvelle problématique : espace précédent mis de côté',reopen:'Espace mis de côté rouvert',planmem:'Plan du mémoire',keywords:'Mots-clés proposés',search:'Recherche de sources',evaluation:'Tri des références par Claude',plan:'Plan d\'état de l\'art proposé',version:'Version de la problématique enregistrée',comment:'Commentaire',status:'Statut de lecture modifié',axes:'Axes de l\'état de l\'art',cleanup:'Nettoyage du corpus',reformulation:'Problématique reformulée',methode:'Méthode de recueil',clip:'Ajout au presse-papiers'};
+const ACTL={essai_transfer:'Essai transféré par un enseignant dans le mémoire',archive_delete:'Espace mis de côté supprimé',restart:'Nouvelle problématique : espace précédent mis de côté',reopen:'Espace mis de côté rouvert',planmem:'Plan du mémoire',keywords:'Mots-clés proposés',search:'Recherche de sources',evaluation:'Tri des références par Claude',plan:'Plan d\'état de l\'art proposé',version:'Version de la problématique enregistrée',comment:'Commentaire',status:'Statut de lecture modifié',axes:'Axes de l\'état de l\'art',cleanup:'Nettoyage du corpus',reformulation:'Problématique reformulée',methode:'Méthode de recueil',clip:'Ajout au presse-papiers'};
 const RFL={general:'plus générale',specifique:'plus spécifique',orienter:'orientée'};
 function actLine(a){const d=a.detail||{};const x=[];
   if(d.total!=null)x.push(d.total+' références'+(d.relevant!=null?' dont '+d.relevant+' pertinentes':''));if(d.axe)x.push('axe « '+d.axe+' »');
@@ -1484,6 +1484,10 @@ $('btnName').addEventListener('click',async()=>{const v=$('myName').value.trim()
 
 function syncSandbox(name){const on=!!SANDBOX;syncPreview();setTimeout(applyView,0);$('sbxBar').hidden=!on;if(on)$('sbxName').textContent=name||SANDBOX;$('atTitle').textContent=on?'Essai : '+(name||SANDBOX):'Mon mémoire';
   $('s4Sbx').hidden=!on}
+$('sbxSend').onclick=async()=>{if(!MEM||!SANDBOX)return;const b=$('sbxSend');
+  if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='Confirmer le transfert';$('sbxSt').textContent='Le contenu de cet essai remplacera le travail actuel de l\'étudiant ; son travail actuel sera mis de côté (récupérable par lui dans « Espaces mis de côté »). Ses échanges avec vous restent en place.';return}
+  b.disabled=true;$('sbxSt').textContent='Transfert…';await flush();const {data,error}=await sb.rpc('essai_transfer',{p_sandbox:MEM.id});b.disabled=false;b.dataset.armed='';b.textContent='Transférer dans son compte';
+  $('sbxSt').textContent=error?'Erreur : '+error.message:(data==='ok_archive'?'Essai transféré dans le compte de l\'étudiant ; son travail précédent est dans ses « Espaces mis de côté ». L\'essai reste disponible ici.':'Essai transféré dans le compte de l\'étudiant. L\'essai reste disponible ici.')};
 async function leaveSandbox(){await flush();MEM=null;MEMKEY=null;SANDBOX=null;if(PREVIEW&&ME.role!=='admin'){PREVIEW=false;try{sessionStorage.setItem('memPreview','0')}catch(e){}}syncPreview();location.hash='#etudiants'}
 $('sbxQuit').onclick=leaveSandbox;
 $('sbxSave').onclick=async()=>{if(!MEM)return;await flush();const {error}=await sb.from('memoires').update({archived:true}).eq('id',MEM.id);if(error){setSaved('Erreur : '+error.message);return}leaveSandbox()};
@@ -1793,7 +1797,7 @@ async function viewFollow(mid){
   const groups={retenu:'Retenues',lu:'Lues',a_lire:'À lire',a_trier:'À trier',ecarte:'Écartées'};
   const VLx={lire:'À lire',survoler:'À survoler',ecarter:'À écarter'};
   const chips=(ws.kwFr||[]).filter(k=>k.on).map(k=>`<span class="chip on w${k.w||1}">${['','','★ ','★★ '][k.w||1]}${esc(k.t)}</span>`).join('');
-  const ACT={archive_delete:'Espace mis de côté supprimé',restart:'Nouvelle problématique (espace précédent mis de côté)',reopen:'Espace mis de côté rouvert',search:'Recherche de sources',evaluation:'Tri par l\'IA',plan:'Plan proposé',version:'Nouvelle version de la problématique',comment:'Commentaire',status:'Statut de lecture modifié',axes:'Fiches d\'axes',cleanup:'Nettoyage du corpus'};
+  const ACT={essai_transfer:'Essai d\'un enseignant transféré dans le mémoire',archive_delete:'Espace mis de côté supprimé',restart:'Nouvelle problématique (espace précédent mis de côté)',reopen:'Espace mis de côté rouvert',search:'Recherche de sources',evaluation:'Tri par l\'IA',plan:'Plan proposé',version:'Nouvelle version de la problématique',comment:'Commentaire',status:'Statut de lecture modifié',axes:'Fiches d\'axes',cleanup:'Nettoyage du corpus'};
   el.innerHTML=`<p><a href="#etudiants">← Retour à la liste</a></p>
 <h1>${esc(who(names[m.student_id]))} <span class="yr">${m.year}-${m.year+1}</span></h1>
 <p class="suiveur">Suivi par : ${tch.length?tch.map(t=>'<b>'+esc(t.full_name||t.email)+'</b>').join(', '):'<span class="note">aucun enseignant attribué</span>'}${cad&&cad.motif?' <span class="note">· '+esc(cad.motif)+'</span>':''}</p>

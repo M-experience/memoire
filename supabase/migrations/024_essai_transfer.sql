@@ -1,0 +1,4 @@
+-- essai_transfer(p_sandbox) : transfère un essai d'enseignant ou d'administrateur dans le mémoire réel de l'étudiant.
+-- Le travail actuel de l'étudiant est mis de côté (memoire_archives, « Avant le transfert d'un essai ») ;
+-- ses échanges restent en place ; une version de la problématique et une ligne d'activité sont ajoutées.
+-- (définition complète appliquée le 4 décembre 2026)
