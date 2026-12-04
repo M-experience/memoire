@@ -496,7 +496,7 @@ async function logAct(kind,detail){if(MEM)await sb.from('activity').insert({memo
 /* ---------- suivi des coûts (tarifs API en $ par million de jetons, novembre 2026) ---------- */
 const PRICE={'claude-haiku-5-5':[0.10,0.50],'claude-sonnet-5-5':[2,10],'claude-opus-5-5':[4,20]};
 const MNAME={'claude-haiku-5-5':'Haiku 5.5','claude-sonnet-5-5':'Sonnet 5.5','claude-opus-5-5':'Opus 5.5'};
-const TASKS={kw:'Mots-clés',tr:'Traductions',ev:'Tri des références',plan:'Plan d\'état de l\'art',reform:'Reformulation de la problématique',methode:'Méthode de recueil',planmem:'Plan du mémoire',axes:'Axes et fiches d\'axes',mixte:'Plans et méthode (avant le détail par fonction)'};
+const TASKS={kw:'Mots-clés',tr:'Traductions',ev:'Tri des références',plan:'Plan d\'état de l\'art',reform:'Reformulation de la problématique',methode:'Méthode de recueil',planmem:'Plan du mémoire',axes:'Axes et fiches d\'axes',web:'Recherche web (revues pro, sites)',mixte:'Plans et méthode (avant le détail par fonction)'};
 const usd=x=>{const d=x===0?2:x<0.01?4:x<0.1?3:2;return x.toLocaleString('fr-FR',{minimumFractionDigits:d,maximumFractionDigits:d})+' $'};
 function costOf(m,i,o){const p=PRICE[m]||PRICE['claude-sonnet-5-5'];const big=m==='claude-haiku-5-5'&&i>100000?5:1;return (i*p[0]+o*p[1])*big/1e6}
 async function loadCost(){if(!ME)return;const {data}=await sb.from('ai_usage').select('task,model,input_tokens,output_tokens,cost_usd').eq('user_id',ME.id).gte('created_at',yearStartISO()).limit(5000);
@@ -507,12 +507,12 @@ function renderCost(){const C=S.cost||{};let tot=0;const rows=Object.entries(C).
   const ev=Object.entries(C).filter(([k])=>k.startsWith('ev|'));const refs=ev.reduce((a,[,r])=>a+r.refs,0);
   const ai=refs?ev.reduce((a,[,r])=>a+r.i,0)/refs:900,ao=refs?ev.reduce((a,[,r])=>a+r.o,0)/refs:180;
   const est=m=>usd(costOf(m,ai*40,ao*40));
-  $('costPanel').innerHTML=`<b>Coûts de l'assistant Claude</b> <span class="note">(estimation à partir des jetons facturés, tarifs publics de l'API)</span>
+  $('costPanel').innerHTML=`<button class="small" id="btnCostClose" style="float:right" title="Masquer le tableau des coûts">Masquer ✕</button><b>Coûts de l'assistant Claude</b> <span class="note">(estimation à partir des jetons facturés, tarifs publics de l'API)</span>
   ${rows.length?`<div class="scroll"><table class="cost"><tr><th>Tâche</th><th>Modèle</th><th>Appels</th><th>Jetons entrée</th><th>Jetons sortie</th><th>Coût</th></tr>${rows.join('')}<tr><th>Total</th><th></th><th></th><th></th><th></th><th>${usd(tot)}</th></tr></table></div>`:'<p class="note">Aucun appel à Claude pour l\'instant.</p>'}
   <p class="note">Pour trier 40 références${refs?' (d\'après vos évaluations)':' (estimation)'} : Haiku 5.5 ≈ ${est('claude-haiku-5-5')}, Sonnet 5.5 ≈ ${est('claude-sonnet-5-5')}, Opus 5.5 ≈ ${est('claude-opus-5-5')}.</p>
   <p class="note">Coûts de l'année universitaire en cours. ${BUDGET&&!BUDGET.unlimited?'Budget : '+usd(BUDGET.limit)+' ; pour davantage, demandez à l\'administrateur.':''}</p>`;
 }
-$('btnCost').addEventListener('click',()=>{const p=$('costPanel');p.hidden=!p.hidden;renderCost()});
+$('btnCost').addEventListener('click',()=>{const p=$('costPanel');p.hidden=!p.hidden;renderCost()});$('costPanel').addEventListener('click',e=>{if(e.target.closest('#btnCostClose'))$('costPanel').hidden=true});
 
 async function llm(prompt,model,max=2500,task='kw'){
   // texte libre ; si la réponse est coupée (limite de longueur), on demande la suite, deux fois au plus
