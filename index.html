@@ -356,7 +356,7 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <label class="check"><input type="checkbox" id="srcCairn" checked> Cairn</label>
 <label class="check"><input type="checkbox" id="srcOe" checked> OpenEdition</label>
 <label class="check"><input type="checkbox" id="srcOa" checked> OpenAlex (anglophone)</label>
-<label class="check"><input type="checkbox" id="halShs" checked> HAL limité aux SHS</label>
+<label class="check"><input type="checkbox" id="halShs"> HAL limité aux SHS <span class="note">(décoché : tout HAL)</span></label>
 </div>
 <div class="searchrow" style="margin-top:16px"><button id="btnSearch">Chercher des références à partir des mots-clés</button><button id="btnSearchProb" title="Recherche en langage courant à partir du titre et de la problématique, sans équation : les bases classent elles-mêmes les textes par pertinence">Chercher des références à partir du texte de ma problématique</button><button id="btnSearchBoth" title="Lance la recherche par mots-clés puis la recherche à partir du texte de la problématique, et fait trier l'ensemble par Claude">Chercher des références à partir des mots-clés et du texte de ma problématique</button><button id="btnSnow" title="Ajoute les textes cités par vos références retenues et ceux qui les citent (OpenAlex), puis les fait trier par Claude">Élargir à partir de mes références retenues</button></div><div class="searchrow" style="margin-top:10px"><button id="btnPro" title="Claude cherche sur le web des articles de revues et magazines professionnels de votre secteur (presse spécialisée, revues de praticiens, associations professionnelles)">Chercher dans des revues professionnelles</button><button id="btnWeb" title="Claude cherche sur le web des pages utiles : institutions, organisations, rapports et études, documentation publique, blogs d'experts">Chercher sur des sites web</button></div><div class="row" style="margin-top:6px"><span class="status" id="stProb"></span><span class="status" id="stSnow"></span><span class="status" id="stPro"></span><span class="status" id="stWeb"></span></div>
 <div class="bar"><i id="bar2"></i></div>
@@ -719,7 +719,7 @@ function extraLines(){return ($('srchExtra').value||'').split('\n').map(x=>x.tri
 function extraKw(){return extraLines().filter(l=>l.split(/\s+/).length<=6).map(l=>l.replace(/^["«»\s]+|["«»\s]+$/g,'')).filter(Boolean)}
 function extraNote(){const L=extraLines().filter(l=>l.split(/\s+/).length>6);return L.length?'Consignes de l\'étudiant pour la recherche : '+L.join(' ; '):''}
 function renderExtraPistes(){const el=$('extraPistes');if(!el)return;const A=S.angles||[];const cur=extraLines().map(nrm);
-  el.innerHTML=A.length?'<span class="note" style="align-self:center">Ajouter une piste :</span>'+A.map((a,i)=>cur.includes(nrm(a))?'':`<button type="button" class="small" data-addpiste="${i}">＋ ${esc(a)}</button>`).join(''):''}
+  el.innerHTML=A.length?'<span class="note" style="flex-basis:100%">Ajouter une piste :</span>'+A.map((a,i)=>cur.includes(nrm(a))?'':`<button type="button" class="small" data-addpiste="${i}">＋ ${esc(a)}</button>`).join(''):''}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-addpiste]');if(!b)return;const a=(S.angles||[])[+b.dataset.addpiste];if(!a)return;const t=$('srchExtra');t.value=(t.value.trim()?t.value.trim()+'\n':'')+a;saveAll();renderExtraPistes()});
 function renderKw(){setTimeout(()=>{try{fillRfTarget()}catch(e){}},0);
   for(const [lst,el] of [[S.kwFr,'kwFr'],[S.kwEn,'kwEn']]){
