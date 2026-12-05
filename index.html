@@ -356,7 +356,7 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <label class="check"><input type="checkbox" id="srcCairn" checked> Cairn</label>
 <label class="check"><input type="checkbox" id="srcOe" checked> OpenEdition</label>
 <label class="check"><input type="checkbox" id="srcOa" checked> OpenAlex (anglophone)</label>
-<label class="check"><input type="checkbox" id="halAll"> Tout HAL <span class="note">(sinon HAL limité aux SHS)</span></label>
+<label class="check"><input type="checkbox" id="halShs" checked> HAL limité aux SHS <span class="note">(décocher pour chercher dans tout HAL)</span></label>
 </div>
 <div class="searchrow" style="margin-top:16px"><button id="btnSearch">Chercher des références à partir des mots-clés</button><button id="btnSearchProb" title="Recherche en langage courant à partir du titre et de la problématique, sans équation : les bases classent elles-mêmes les textes par pertinence">Chercher des références à partir du texte de ma problématique</button><button id="btnSearchBoth" title="Lance la recherche par mots-clés puis la recherche à partir du texte de la problématique, et fait trier l'ensemble par Claude">Chercher des références à partir des mots-clés et du texte de ma problématique</button><button id="btnSnow" title="Ajoute les textes cités par vos références retenues et ceux qui les citent (OpenAlex), puis les fait trier par Claude">Élargir à partir de mes références retenues</button></div><div class="searchrow" style="margin-top:10px"><button id="btnPro" title="Claude cherche sur le web des articles de revues et magazines professionnels de votre secteur (presse spécialisée, revues de praticiens, associations professionnelles)">Chercher dans des revues professionnelles</button><button id="btnWeb" title="Claude cherche sur le web des pages utiles : institutions, organisations, rapports et études, documentation publique, blogs d'experts">Chercher sur des sites web</button></div><div class="row" style="margin-top:6px"><span class="status" id="stProb"></span><span class="status" id="stSnow"></span><span class="status" id="stPro"></span><span class="status" id="stWeb"></span></div>
 <div class="bar"><i id="bar2"></i></div>
@@ -804,7 +804,7 @@ function invAbs(ix){if(!ix)return '';const w=[];for(const [k,v] of Object.entrie
 
 async function halSearch(q,extraFq){
   const fq=['docType_s:(ART OR COMM OR COUV OR OUV OR DOUV OR THESE)','producedDateY_i:['+yr()+' TO *]'];
-  if(!$('halAll').checked&&!R.noShs)fq.push('level0_domain_s:shs');if(extraFq)fq.push(extraFq);
+  if($('halShs').checked&&!R.noShs)fq.push('level0_domain_s:shs');if(extraFq)fq.push(extraFq);
   const u='https://api.archives-ouvertes.fr/search/?wt=json&rows='+(R.rows||+$('perQuery').value||10)+'&q='+encodeURIComponent(q)+fq.map(f=>'&fq='+encodeURIComponent(f)).join('')+'&fl=halId_s,title_s,abstract_s,authFullName_s,producedDateY_i,uri_s,journalTitle_s,bookTitle_s,conferenceTitle_s,docType_s,doiId_s';
   const d=await getJSON(u);
   return (d.response.docs||[]).map(x=>({src:'HAL',title:(x.title_s||[])[0],authors:(x.authFullName_s||[]).slice(0,6),year:x.producedDateY_i,venue:x.journalTitle_s||x.bookTitle_s||x.conferenceTitle_s||({THESE:'Thèse',OUV:'Ouvrage',COMM:'Communication'}[x.docType_s]||''),abstract:(x.abstract_s||[]).join(' '),url:x.uri_s,doi:(x.doiId_s||'').toLowerCase()}));
