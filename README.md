@@ -2,6 +2,8 @@
 
 Application de suivi du mémoire de M2 : état de l'art (HAL, Cairn, OpenEdition, OpenAlex, tri par Claude), statuts de lecture, plan, versions de la problématique, jalons et commentaires des enseignants.
 
+Memoire est développé par le **Lab-EDM**, laboratoire de l'École du Design des Mutations.
+
 ## Contenu
 - `app/index.html` et `app/config.js` : le site (fichiers statiques, à déposer sur ricod.net).
 - `supabase/migrations/001_init.sql` : base, fonctions d'accès, règles RLS, vue de synthèse.
