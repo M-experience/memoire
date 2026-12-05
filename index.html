@@ -331,7 +331,7 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 </div>
 <div class="row" style="margin-top:16px"><button class="main" id="btnKw">Proposer des mots-clés</button><button id="btnReset">Effacer concepts et requêtes</button><span class="status" id="st1"></span></div>
 <div class="sub off" id="s2body">
-<p class="lead" id="reform" style="margin-top:22px">Cliquez sur un mot-clé pour l'activer ou le désactiver. Les requêtes sont modifiables, une par ligne.</p>
+<p class="lead" id="reform" style="margin-top:22px">Cliquez sur un mot-clé pour régler son importance ou le barrer. Les requêtes sont modifiables, une par ligne.</p>
 <p class="note">Importance : cliquez sur un concept pour choisir son importance ou le barrer. <b>☆</b> normal, <b style="color:var(--ochre)">★</b> important, <b style="color:var(--red)">★★</b> essentiel (doit être présent dans les textes retenus). L'importance oriente les requêtes, le classement et l'avis de Claude.</p>
 <h3>Concepts en français</h3><div class="chips" id="kwFr"></div>
 <div class="row"><input type="text" id="addFr" placeholder="Ajouter un concept" style="max-width:320px"><button class="small" id="btnAddFr">Ajouter</button></div>
@@ -346,6 +346,10 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <p class="note">Effet : « Chercher des références à partir des mots-clés » ajoute les publications <b>écrites</b> par ces auteurs (comme auteur ou co-auteur, dans HAL et OpenAlex) qui portent sur vos concepts. Les textes qui se contentent de <b>citer</b> l'auteur ne sont pas recherchés : pour ceux-là, retenez une de ses publications dans « Références classées », puis utilisez « Élargir à partir de mes références retenues ».</p>
 <div id="sugAuthors"></div>
 <div class="box" id="angles" hidden></div>
+<div class="box" id="extraBox" style="margin-top:12px"><label for="srchExtra"><b>Compléments pour la recherche</b> <span class="note">facultatif</span></label>
+<p class="note" style="margin:4px 0 6px">Une ligne par élément. Une expression courte (6 mots au plus) est ajoutée aux recherches dans les bases ; une phrase plus longue est une consigne transmise à Claude pour les recherches web et le tri des références.</p>
+<textarea id="srchExtra" rows="3" placeholder="Ex. : Octobre rose&#10;médiation en santé&#10;Privilégier les terrains en quartiers populaires et les études françaises"></textarea>
+<div id="extraPistes" class="chips" style="margin-top:6px"></div></div>
 <h3 style="margin-top:18px">Sources</h3>
 <div class="row" style="gap:4px 22px">
 <label class="check"><input type="checkbox" id="srcHal" checked> HAL</label>
@@ -456,7 +460,7 @@ const S={kwFr:[],kwEn:[],angles:[],items:[],ev:{},plan:''};
 const CONF=window.MEMOIRE_CONFIG||{};
 const sb=(window.supabase&&CONF.url&&CONF.key)?window.supabase.createClient(CONF.url,CONF.key):null;
 let ME=null,MEM=null,BUDGET=null,SANDBOX=null,MEMKEY=null;
-const WSK=['mode','modelBig','modelSmall','mailto','yearFrom','perQuery','qFr','qEn','authors'];
+const WSK=['mode','modelBig','modelSmall','mailto','yearFrom','perQuery','qFr','qEn','authors','srchExtra'];
 const WSDEF={};WSK.forEach(k=>{const e=document.getElementById(k);if(e)WSDEF[k]=e.value});
 const acadYear=()=>{const d=new Date();return d.getMonth()>=8?d.getFullYear():d.getFullYear()-1};
 const yearStartISO=()=>new Date(Date.UTC(acadYear(),8,1)).toISOString();
@@ -476,6 +480,7 @@ function syncMode(){const on=aiOn();const stu=ME&&role()==='etudiant';$('btnCost
 $('btnCfg').addEventListener('click',()=>{const d=$('settings');d.open=!d.open;if(d.open)d.scrollIntoView({block:'center'})});
 $('mode').addEventListener('change',()=>{syncMode();saveAll()});
 WSK.forEach(k=>$(k).addEventListener('change',saveAll));
+$('srchExtra').addEventListener('input',()=>{saveAll();renderExtraPistes()});
 $('authors').addEventListener('input',()=>{if((S.sugAuthors||[]).length)renderKw()});
 const FS=CSS.supports&&CSS.supports('field-sizing','content');
 const growBig=el=>{if(FS||!el.offsetParent)return;el.style.height='auto';el.style.height=(el.scrollHeight+2)+'px'};
@@ -710,6 +715,12 @@ Pour les auteurs, cite 5 à 10 chercheurs réels et reconnus sur ces questions, 
   b.disabled=false;
 });
 
+function extraLines(){return ($('srchExtra').value||'').split('\n').map(x=>x.trim()).filter(Boolean)}
+function extraKw(){return extraLines().filter(l=>l.split(/\s+/).length<=6).map(l=>l.replace(/^["«»\s]+|["«»\s]+$/g,'')).filter(Boolean)}
+function extraNote(){const L=extraLines().filter(l=>l.split(/\s+/).length>6);return L.length?'Consignes de l\'étudiant pour la recherche : '+L.join(' ; '):''}
+function renderExtraPistes(){const el=$('extraPistes');if(!el)return;const A=S.angles||[];const cur=extraLines().map(nrm);
+  el.innerHTML=A.length?'<span class="note" style="align-self:center">Ajouter une piste :</span>'+A.map((a,i)=>cur.includes(nrm(a))?'':`<button type="button" class="small" data-addpiste="${i}">＋ ${esc(a)}</button>`).join(''):''}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-addpiste]');if(!b)return;const a=(S.angles||[])[+b.dataset.addpiste];if(!a)return;const t=$('srchExtra');t.value=(t.value.trim()?t.value.trim()+'\n':'')+a;saveAll();renderExtraPistes()});
 function renderKw(){setTimeout(()=>{try{fillRfTarget()}catch(e){}},0);
   for(const [lst,el] of [[S.kwFr,'kwFr'],[S.kwEn,'kwEn']]){
     $(el).innerHTML=lst.map((k,i)=>`<span class="chip ${k.on?'on':''} w${k.w||1}" data-l="${el}" data-i="${i}" role="button" tabindex="0" aria-haspopup="menu" title="Cliquez pour régler l'importance ou barrer ce concept"><span class="w" aria-label="Importance : ${['normal','important','essentiel'][(k.w||1)-1]}">${['☆','★','★★'][(k.w||1)-1]}</span>${esc(k.t)}<button class="x" data-del="1" aria-label="Retirer">×</button></span>`).join('')||'<span class="note">Aucun concept.</span>';
@@ -717,7 +728,7 @@ function renderKw(){setTimeout(()=>{try{fillRfTarget()}catch(e){}},0);
   const sa=S.sugAuthors||[];
   $('sugAuthors').innerHTML=sa.length?`<details class="sugd"${S._sugOpen===false?'':' open'}><summary>Auteurs suggérés par Claude (${sa.length}) <span class="note">à vérifier ; un clic ajoute l'auteur aux auteurs à suivre, un second clic le retire</span></summary><div class="chips">`+sa.map((a,i)=>{const added=$('authors').value.split('\n').map(x=>x.trim()).includes(a.nom);return `<span class="chip${added?' on':''}" data-au="${i}" role="button" tabindex="0">${added?'✓ ':'+ '}${esc(a.nom)} <small>${esc(a.pourquoi)}</small></span>`}).join('')+'</div></details>':'';
   {const d=$('sugAuthors').querySelector('details');if(d)d.addEventListener('toggle',()=>{S._sugOpen=d.open})}
-  $('angles').hidden=!S.angles.length;
+  $('angles').hidden=!S.angles.length;renderExtraPistes();
   $('angles').innerHTML='<b>Pistes pour organiser l\'état de l\'art (proposées par Claude)</b><ul style="margin:6px 0 0;padding-left:20px">'+S.angles.map(a=>'<li>'+esc(a)+'</li>').join('')+'</ul><p class="note" style="margin:6px 0 0">Simples suggestions : elles servent de point de départ dans la rubrique « Axes de l\'état de l\'art », où vous pourrez les renommer, les compléter ou les supprimer, et guident les plans proposés tant qu\'aucun axe n\'est défini.</p>';
 }
 document.addEventListener('click',e=>{
@@ -864,7 +875,7 @@ async function webRefs(kind){const b=$(kind==='pro'?'btnPro':'btnWeb'),st=$(kind
   if(!aiOn()){st.textContent='Cette recherche utilise Claude, qui n\'est pas disponible pour votre compte.';return}
   const kws=(S.kwFr||[]).filter(k=>k.on).map(k=>k.t).slice(0,10).join(', ');
   const what=kind==='pro'?"des articles publiés dans des revues, magazines, lettres ou bulletins périodiques destinés aux professionnels du secteur concerné (presse spécialisée, revues de praticiens), et non des articles scientifiques ni des pages de portails ou de sites d'organismes":"des pages de sites web utiles (institutions publiques, organisations, associations, rapports et études, documentation publique, blogs d'experts reconnus), et non des articles scientifiques";
-  const prompt=`Mémoire de Master en information-communication.\nSujet et problématique : ${txt.slice(0,1500)}${kws?'\nMots-clés : '+kws:''}\n\nCherche sur le web ${what}, utiles à ce mémoire, en français de préférence. Fais au plus 4 recherches.\nPrends des notes brèves sur chaque page utile (titre, auteur, date, contenu). Si tu termines, écris un tableau JSON de 8 à 12 objets {"title":"","authors":[],"year":"","venue":"","url":"","abstract":""} : venue = nom de la revue ou du site ; abstract = une phrase de 30 mots au plus sur le contenu ; year = année de publication si connue. Seulement des pages réellement trouvées pendant tes recherches, avec leur URL exacte. Aucun texte avant ou après le tableau.`;
+  const xk=extraKw(),xn=extraNote();const prompt=`Mémoire de Master en information-communication.\nSujet et problématique : ${txt.slice(0,1500)}${kws?'\nMots-clés : '+kws:''}${xk.length?'\nExpressions à chercher aussi : '+xk.join(', '):''}${xn?'\n'+xn:''}\n\nCherche sur le web ${what}, utiles à ce mémoire, en français de préférence. Fais au plus 4 recherches.\nPrends des notes brèves sur chaque page utile (titre, auteur, date, contenu). Si tu termines, écris un tableau JSON de 8 à 12 objets {"title":"","authors":[],"year":"","venue":"","url":"","abstract":""} : venue = nom de la revue ou du site ; abstract = une phrase de 30 mots au plus sur le contenu ; year = année de publication si connue. Seulement des pages réellement trouvées pendant tes recherches, avec leur URL exacte. Aucun texte avant ou après le tableau.`;
   b.disabled=true;st.textContent=kind==='pro'?'Claude cherche dans la presse professionnelle (environ une minute)…':'Claude cherche sur le web (environ une minute)…';
   try{const {data,error}=await sb.functions.invoke('claude',{body:{model:$('modelSmall').value,max_tokens:3000,messages:[{role:'user',content:prompt}],task:'web',web:kind,memoire_id:MEM&&MEM.id}});
     if(error){let msg=error.message,code='';try{const j=await error.context.json();msg=(j.error&&j.error.message)||msg;code=j.error&&j.error.code}catch(e){}if(code==='budget'){budgetHit();msg='Budget IA atteint : contactez l\'administrateur de Memoire pour une rallonge.'}throw new Error(msg)}
@@ -879,7 +890,7 @@ function applyCompact(on){$('cards').classList.toggle('compact',on);$('btnCompac
 $('btnCompact').addEventListener('click',()=>{const on=!$('cards').classList.contains('compact');try{localStorage.setItem('memCompact',on?'1':'')}catch(e){}applyCompact(on)});
 try{applyCompact(!!localStorage.getItem('memCompact'))}catch(e){}
 $('cards').addEventListener('click',e=>{const b=e.target.closest('.cexp');if(!b)return;const c=b.closest('.card');c.classList.toggle('open');const op=c.classList.contains('open');b.title=op?'Replier la fiche':'Voir la fiche complète (résumé, évaluation, note)';b.querySelector('.cxl').textContent=op?'Replier':'Fiche';b.querySelector('path').setAttribute('d',op?'M3.5 10l4.5-4.5L12.5 10':'M3.5 6l4.5 4.5L12.5 6')});
-$('btnSearchProb').addEventListener('click',async()=>{const b=$('btnSearchProb'),st=$('stProb');const txt=($('title').value+' '+$('prob').value).replace(/\s+/g,' ').trim();
+$('btnSearchProb').addEventListener('click',async()=>{const b=$('btnSearchProb'),st=$('stProb');const txt=($('title').value+' '+$('prob').value+' '+extraKw().join(' ')).replace(/\s+/g,' ').trim();
   if(txt.length<20){st.textContent='Écrivez d\'abord votre titre et votre problématique (rubrique « Reformulation du sujet »).';return}
   b.disabled=true;R.rows=25;const found=[],errs=[];const short=txt.slice(0,280);const words=sigWords(txt).slice(0,14);
   const en=(S.kwEn||[]).filter(k=>k.on).sort((a,c)=>(c.w||1)-(a.w||1)).map(k=>'"'+k.t.replace(/"/g,'')+'"').slice(0,6).join(' OR ');
@@ -918,6 +929,7 @@ $('btnSearch').addEventListener('click',async()=>{
   if(!qFr.length&&fr.length)qFr=buildQueries(S.kwFr.filter(k=>k.on));
   if(!qEn.length&&en.length)qEn=buildQueries(S.kwEn.filter(k=>k.on));
   if(!qEn.length&&fr.length&&$('srcOa').checked){$('st2').textContent='Traduction des concepts pour OpenAlex…';const t=await toEn(fr);if(t.length){S.kwEn=t.map((x,i)=>({t:x,on:true,w:(S.kwFr.filter(k=>k.on)[i]||{}).w||1}));renderKw();qEn=buildQueries(S.kwEn);$('qEn').value=qEn.join('\n')}}
+  {const xk=extraKw();if(xk.length){const q=xk.map(x=>'"'+x.replace(/"/g,'')+'"');qFr=qFr.concat(q.filter(x=>!qFr.includes(x)))}}
   const kwOr=[...fr,...en].slice(0,8).map(k=>'"'+k.replace(/"/g,'')+'"').join(' OR ')||'*';
   if(!qFr.length&&!qEn.length&&!auth.length){$('st2').textContent='Aucune requête : ajoutez au moins un concept ou une requête.';b.disabled=false;return}
   const found=[],errs=[],counts={},steps=[];
@@ -981,6 +993,7 @@ Titre du mémoire : ${$('title').value}
 Problématique : ${$('prob').value}
 ${axesLine()}
 ${impLine()}
+${extraNote()}
 
 Pour chaque référence ci-dessous, juge sa pertinence au regard de la problématique, en t'appuyant uniquement sur le titre et le résumé fournis. Sans résumé, reste prudent : verdict "survoler" au mieux, et dis-le. Tiens compte de l'importance des concepts : un texte qui n'aborde aucun concept essentiel est au mieux à survoler, sauf s'il apporte un cadre théorique directement utile ; un texte qui croise plusieurs concepts essentiels ou importants mérite une note élevée.
 Réponds dans « evaluations », un objet par référence, dans le même ordre :
@@ -2139,7 +2152,7 @@ async function loadClosed(){CLOSED=new Set();if(!ME)return;try{if(ME.role==='etu
 const stuClosed=k=>!!ME&&role()==='etudiant'&&CLOSED.has(k);
 const MODS=[['reform','Retravailler la problématique (reformulation avec Claude)','reformulation_etudiants',false],['axes','Axes de l\'état de l\'art et fiches d\'axes','fiches_axes_etudiants',true],['methode','Méthode (propositions de méthodes de recueil)','methode_etudiants',false],['planmem','Plan du mémoire (options de plan, export Word ou Google Docs)','planmem_etudiants',false],['probsrch','Recherche de références à partir du texte de la problématique',null,false],['snow','Élargissement à partir des références retenues',null,false],['web','Recherche dans les revues professionnelles et sur les sites web','recherche_web',true],['clip','Presse-papiers',null,false]];
 const adminOpen=m=>!m[2]?true:m[3]?SET[m[2]]===true:SET[m[2]]!==false;
-function tsBox(){return `<details class="box tsbox"><summary><b>Administration de mes étudiants : modules ouverts</b> <span class="note">${CLOSED.size?CLOSED.size+' fermé(s)':'tous ceux ouverts par l\'administrateur'}</span></summary><p class="note">Vous pouvez masquer certains modules et boutons pour vos étudiants seulement, par exemple pour avancer pas à pas. Vous ne pouvez pas ouvrir un module que l'administrateur a fermé. Si un étudiant a plusieurs enseignants, un module fermé par l'un d'eux est fermé pour lui.</p>${MODS.map(m=>{const ao=adminOpen(m);return `<label class="check"><input type="checkbox" data-tsmod="${m[0]}"${ao&&!CLOSED.has(m[0])?' checked':''}${ao?'':' disabled'}> ${esc(m[1])}${ao?'':' <span class="note">(fermé par l\'administrateur)</span>'}</label>`}).join('')}<p class="note" id="tsState"></p></details>`}
+function tsBox(){return `<details class="box tsbox"><summary><b>Administration de mes étudiants : modules ouverts</b> <span class="note">${CLOSED.size?CLOSED.size+' fermé(s)':'tous ceux ouverts par l\'administrateur'}</span></summary><p class="note">Vous pouvez masquer certains modules et boutons pour vos étudiants seulement, par exemple pour avancer pas à pas. Vous ne pouvez pas ouvrir un module que l'administrateur a fermé. Si un étudiant a plusieurs enseignants, un module fermé par l'un d'eux est fermé pour lui.</p>${MODS.filter(m=>m[0]!=='web'||adminOpen(m)).map(m=>{const ao=adminOpen(m);return `<label class="check"><input type="checkbox" data-tsmod="${m[0]}"${ao&&!CLOSED.has(m[0])?' checked':''}${ao?'':' disabled'}> ${esc(m[1])}${ao?'':' <span class="note">(fermé par l\'administrateur)</span>'}</label>`}).join('')}<p class="note" id="tsState"></p></details>`}
 document.addEventListener('change',async e=>{const k=e.target.dataset&&e.target.dataset.tsmod;if(!k)return;if(e.target.checked)CLOSED.delete(k);else CLOSED.add(k);
   const {error}=await sb.from('teacher_settings').upsert({teacher_id:ME.id,closed:[...CLOSED],updated_at:new Date().toISOString()});
   const st=$('tsState');if(st)st.textContent=error?'Erreur : '+error.message:'Enregistré. Vos étudiants verront le changement à leur prochain chargement de page.';
