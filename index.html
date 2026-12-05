@@ -56,7 +56,7 @@ button.small{min-height:34px;padding:0 12px;font-size:14px}
 .chip.w2{font-weight:650}.chip.w2 .w{color:var(--ochre)}
 .chip.w3{font-weight:650;border-width:2.5px}.chip.w3 .w{color:var(--red)}
 .chip[data-l]:not(.on){text-decoration:line-through;color:var(--mute)}
-.chip .x{border:0;background:none;min-height:22px;padding:0 3px;font-size:14px;color:var(--mute)}
+.kwmenu{position:absolute;z-index:60;background:var(--paper,#fff);border:1.5px solid var(--line);border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.12);padding:4px;display:flex;flex-direction:column;min-width:170px}.kwmenu button{border:0;background:none;text-align:left;padding:6px 10px;border-radius:6px;font-size:14px;min-height:0;justify-content:flex-start}.kwmenu button:hover,.kwmenu button:focus{background:var(--bg)}.kwmenu button.cur{background:var(--bg);font-weight:650}.chip .x{border:0;background:none;min-height:22px;padding:0 3px;font-size:14px;color:var(--mute)}
 .chip small{color:var(--mute)}
 .box{background:var(--paper);border-radius:8px;padding:14px 16px;margin:12px 0}
 .check{display:flex;gap:8px;align-items:center;font-weight:400;margin:6px 0;min-height:32px}
@@ -332,7 +332,7 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <div class="row" style="margin-top:16px"><button class="main" id="btnKw">Proposer des mots-clés</button><button id="btnReset">Effacer concepts et requêtes</button><span class="status" id="st1"></span></div>
 <div class="sub off" id="s2body">
 <p class="lead" id="reform" style="margin-top:22px">Cliquez sur un mot-clé pour l'activer ou le désactiver. Les requêtes sont modifiables, une par ligne.</p>
-<p class="note">Importance : cliquez sur l'étoile d'un concept. <b>☆</b> normal, <b style="color:var(--ochre)">★</b> important, <b style="color:var(--red)">★★</b> essentiel (doit être présent dans les textes retenus). L'importance oriente les requêtes, le classement et l'avis de Claude.</p>
+<p class="note">Importance : cliquez sur un concept pour choisir son importance ou le barrer. <b>☆</b> normal, <b style="color:var(--ochre)">★</b> important, <b style="color:var(--red)">★★</b> essentiel (doit être présent dans les textes retenus). L'importance oriente les requêtes, le classement et l'avis de Claude.</p>
 <h3>Concepts en français</h3><div class="chips" id="kwFr"></div>
 <div class="row"><input type="text" id="addFr" placeholder="Ajouter un concept" style="max-width:320px"><button class="small" id="btnAddFr">Ajouter</button></div>
 <h3 style="margin-top:18px">Concepts en anglais</h3><div class="chips" id="kwEn"></div>
@@ -712,7 +712,7 @@ Pour les auteurs, cite 5 à 10 chercheurs réels et reconnus sur ces questions, 
 
 function renderKw(){setTimeout(()=>{try{fillRfTarget()}catch(e){}},0);
   for(const [lst,el] of [[S.kwFr,'kwFr'],[S.kwEn,'kwEn']]){
-    $(el).innerHTML=lst.map((k,i)=>`<span class="chip ${k.on?'on':''} w${k.w||1}" data-l="${el}" data-i="${i}" role="button" tabindex="0" aria-pressed="${k.on}"><button class="w" data-w="1" aria-label="Importance : ${['normal','important','essentiel'][(k.w||1)-1]}" title="Changer l'importance">${['☆','★','★★'][(k.w||1)-1]}</button>${esc(k.t)}<button class="x" data-del="1" aria-label="Retirer">×</button></span>`).join('')||'<span class="note">Aucun concept.</span>';
+    $(el).innerHTML=lst.map((k,i)=>`<span class="chip ${k.on?'on':''} w${k.w||1}" data-l="${el}" data-i="${i}" role="button" tabindex="0" aria-haspopup="menu" title="Cliquez pour régler l'importance ou barrer ce concept"><span class="w" aria-label="Importance : ${['normal','important','essentiel'][(k.w||1)-1]}">${['☆','★','★★'][(k.w||1)-1]}</span>${esc(k.t)}<button class="x" data-del="1" aria-label="Retirer">×</button></span>`).join('')||'<span class="note">Aucun concept.</span>';
   }
   const sa=S.sugAuthors||[];
   $('sugAuthors').innerHTML=sa.length?`<details class="sugd"${S._sugOpen===false?'':' open'}><summary>Auteurs suggérés par Claude (${sa.length}) <span class="note">à vérifier ; un clic ajoute l'auteur aux auteurs à suivre, un second clic le retire</span></summary><div class="chips">`+sa.map((a,i)=>{const added=$('authors').value.split('\n').map(x=>x.trim()).includes(a.nom);return `<span class="chip${added?' on':''}" data-au="${i}" role="button" tabindex="0">${added?'✓ ':'+ '}${esc(a.nom)} <small>${esc(a.pourquoi)}</small></span>`}).join('')+'</div></details>':'';
@@ -726,14 +726,22 @@ document.addEventListener('click',e=>{
   const lst=c.dataset.l==='kwFr'?S.kwFr:S.kwEn;const i=+c.dataset.i;
   const pairOf=k=>lst===S.kwFr?(k.en?S.kwEn.find(x=>nrm(x.t)===nrm(k.en)):null):null;
   if(e.target.dataset.del){const k=lst[i],o=pairOf(k);lst.splice(i,1);if(o)S.kwEn.splice(S.kwEn.indexOf(o),1);autoQueries()}
-  else if(e.target.closest('[data-w]')){const k=lst[i];k.w=(k.w||1)%3+1;k.on=true;
-    // propager à l'équivalent dans l'autre langue
-    if(lst===S.kwFr&&k.en){const o=S.kwEn.find(x=>nrm(x.t)===nrm(k.en));if(o){o.w=k.w;o.on=true}}
-    if(lst===S.kwEn){const o=S.kwFr.find(x=>x.en&&nrm(x.en)===nrm(k.t));if(o){o.w=k.w;o.on=true}}
-    autoQueries();}
-  else{const k=lst[i];k.on=!k.on;const o=pairOf(k);if(o)o.on=k.on;autoQueries()}
+  else{kwMenuOpen(c);return}
   renderKw();saveAll();
 });
+// menu d'un concept : importance (☆ ★ ★★) ou barré
+function kwMenuClose(){const m=$('kwMenu');if(m)m.remove()}
+function kwMenuOpen(c){kwMenuClose();const lst=c.dataset.l==='kwFr'?S.kwFr:S.kwEn;const i=+c.dataset.i;const k=lst[i];if(!k)return;const cur=k.on?(k.w||1):0;
+  const m=document.createElement('div');m.id='kwMenu';m.className='kwmenu';m.setAttribute('role','menu');
+  m.innerHTML=[[1,'<b>☆</b> Normal'],[2,'<b style="color:var(--ochre)">★</b> Important'],[3,'<b style="color:var(--red)">★★</b> Essentiel'],[0,'<s>Barré</s> <span class="note">non utilisé</span>']].map(([v,l])=>`<button type="button" role="menuitemradio" aria-checked="${cur===v}" data-kv="${v}"${cur===v?' class="cur"':''}>${l}</button>`).join('');
+  document.body.appendChild(m);const r=c.getBoundingClientRect();m.style.left=Math.max(8,Math.min(r.left+scrollX,scrollX+innerWidth-m.offsetWidth-8))+'px';m.style.top=(r.bottom+scrollY+4)+'px';
+  m.addEventListener('click',ev=>{const b=ev.target.closest('[data-kv]');if(!b)return;ev.stopPropagation();const v=+b.dataset.kv;
+    const pair=lst===S.kwFr?(k.en?S.kwEn.find(x=>nrm(x.t)===nrm(k.en)):null):S.kwFr.find(x=>x.en&&nrm(x.en)===nrm(k.t));
+    for(const o of [k,pair].filter(Boolean)){if(v===0)o.on=false;else{o.on=true;o.w=v}}
+    kwMenuClose();autoQueries();renderKw();saveAll()});
+  (m.querySelector('.cur')||m.querySelector('button')).focus()}
+document.addEventListener('click',e=>{if(!e.target.closest('#kwMenu')&&!e.target.closest('.chip[data-l]'))kwMenuClose()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')kwMenuClose()});
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('chip')){e.preventDefault();e.target.click()}});
 const addLine=(id,t)=>{const q='"'+t.replace(/"/g,'')+'"';const cur=lines(id);if(!cur.includes(q)){cur.push(q);$(id).value=cur.join('\n')}};
 async function addKw(lst,inp){
