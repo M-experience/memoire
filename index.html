@@ -718,7 +718,7 @@ function renderKw(){setTimeout(()=>{try{fillRfTarget()}catch(e){}},0);
   $('sugAuthors').innerHTML=sa.length?`<details class="sugd"${S._sugOpen===false?'':' open'}><summary>Auteurs suggérés par Claude (${sa.length}) <span class="note">à vérifier ; un clic ajoute l'auteur aux auteurs à suivre, un second clic le retire</span></summary><div class="chips">`+sa.map((a,i)=>{const added=$('authors').value.split('\n').map(x=>x.trim()).includes(a.nom);return `<span class="chip${added?' on':''}" data-au="${i}" role="button" tabindex="0">${added?'✓ ':'+ '}${esc(a.nom)} <small>${esc(a.pourquoi)}</small></span>`}).join('')+'</div></details>':'';
   {const d=$('sugAuthors').querySelector('details');if(d)d.addEventListener('toggle',()=>{S._sugOpen=d.open})}
   $('angles').hidden=!S.angles.length;
-  $('angles').innerHTML='<b>Axes possibles</b><ul style="margin:6px 0 0;padding-left:20px">'+S.angles.map(a=>'<li>'+esc(a)+'</li>').join('')+'</ul>';
+  $('angles').innerHTML='<b>Pistes pour organiser l\'état de l\'art (proposées par Claude)</b><ul style="margin:6px 0 0;padding-left:20px">'+S.angles.map(a=>'<li>'+esc(a)+'</li>').join('')+'</ul><p class="note" style="margin:6px 0 0">Simples suggestions : elles servent de point de départ dans la rubrique « Axes de l\'état de l\'art », où vous pourrez les renommer, les compléter ou les supprimer, et guident les plans proposés tant qu\'aucun axe n\'est défini.</p>';
 }
 document.addEventListener('click',e=>{
   const c=e.target.closest('.chip');if(!c)return;
