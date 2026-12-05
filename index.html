@@ -2129,15 +2129,17 @@ async function route(){
 }
 window.addEventListener('hashchange',route);
 const SET={fiches_axes_etudiants:false};
-function applyWeb(){const r=$('btnPro')&&$('btnPro').parentElement;if(!r)return;r.style.display=SET.recherche_web===true?'':'none';const n=$('webOffNote');if(n)n.remove()}
+function applyWeb(){const r=$('btnPro')&&$('btnPro').parentElement;if(!r)return;r.style.display=SET.recherche_web===true&&!stuClosed('web')?'':'none';const n=$('webOffNote');if(n)n.remove();applyStuMods()}
+function applyStuMods(){const hide=(id,k)=>{const e=$(id);if(e)e.style.display=stuClosed(k)?'none':''};hide('btnSearchProb','probsrch');hide('btnSnow','snow');hide('btnSnow2','snow');
+  const cl=stuClosed('clip');const sc=$('sClip');if(sc)sc.style.display=cl?'none':'';navLock('sClip',!cl,false)}
 async function loadSettings(){try{const {data}=await sb.from('app_settings').select('key,value');(data||[]).forEach(r=>SET[r.key]=r.value)}catch(e){}await loadClosed()}
 // modules fermés par les enseignants : pour un étudiant, l'union de ceux de ses enseignants ; pour un enseignant (aperçu étudiant), les siens
 var CLOSED=new Set();
 async function loadClosed(){CLOSED=new Set();if(!ME)return;try{if(ME.role==='etudiant'){const {data}=await sb.rpc('my_closed_modules');CLOSED=new Set(data||[])}else{const {data}=await sb.from('teacher_settings').select('closed').eq('teacher_id',ME.id).maybeSingle();CLOSED=new Set((data&&data.closed)||[])}}catch(e){}}
 const stuClosed=k=>!!ME&&role()==='etudiant'&&CLOSED.has(k);
-const MODS=[['reform','Retravailler la problématique (reformulation avec Claude)','reformulation_etudiants',false],['axes','Axes de l\'état de l\'art et fiches d\'axes','fiches_axes_etudiants',true],['methode','Méthode (propositions de méthodes de recueil)','methode_etudiants',false],['planmem','Plan du mémoire (options de plan, export Word ou Google Docs)','planmem_etudiants',false]];
-const adminOpen=m=>m[3]?SET[m[2]]===true:SET[m[2]]!==false;
-function tsBox(){return `<details class="box tsbox"><summary><b>Modules ouverts à mes étudiants</b> <span class="note">${CLOSED.size?CLOSED.size+' fermé(s)':'tous ceux ouverts par l\'administrateur'}</span></summary><p class="note">Vous pouvez fermer certains modules pour vos étudiants, par exemple pour avancer pas à pas. Vous ne pouvez pas ouvrir un module que l'administrateur a fermé. Si un étudiant a plusieurs enseignants, un module fermé par l'un d'eux est fermé pour lui.</p>${MODS.map(m=>{const ao=adminOpen(m);return `<label class="check"><input type="checkbox" data-tsmod="${m[0]}"${ao&&!CLOSED.has(m[0])?' checked':''}${ao?'':' disabled'}> ${esc(m[1])}${ao?'':' <span class="note">(fermé par l\'administrateur)</span>'}</label>`}).join('')}<p class="note" id="tsState"></p></details>`}
+const MODS=[['reform','Retravailler la problématique (reformulation avec Claude)','reformulation_etudiants',false],['axes','Axes de l\'état de l\'art et fiches d\'axes','fiches_axes_etudiants',true],['methode','Méthode (propositions de méthodes de recueil)','methode_etudiants',false],['planmem','Plan du mémoire (options de plan, export Word ou Google Docs)','planmem_etudiants',false],['probsrch','Recherche de références à partir du texte de la problématique',null,false],['snow','Élargissement à partir des références retenues',null,false],['web','Recherche dans les revues professionnelles et sur les sites web','recherche_web',true],['clip','Presse-papiers',null,false]];
+const adminOpen=m=>!m[2]?true:m[3]?SET[m[2]]===true:SET[m[2]]!==false;
+function tsBox(){return `<details class="box tsbox"><summary><b>Administration de mes étudiants : modules ouverts</b> <span class="note">${CLOSED.size?CLOSED.size+' fermé(s)':'tous ceux ouverts par l\'administrateur'}</span></summary><p class="note">Vous pouvez masquer certains modules et boutons pour vos étudiants seulement, par exemple pour avancer pas à pas. Vous ne pouvez pas ouvrir un module que l'administrateur a fermé. Si un étudiant a plusieurs enseignants, un module fermé par l'un d'eux est fermé pour lui.</p>${MODS.map(m=>{const ao=adminOpen(m);return `<label class="check"><input type="checkbox" data-tsmod="${m[0]}"${ao&&!CLOSED.has(m[0])?' checked':''}${ao?'':' disabled'}> ${esc(m[1])}${ao?'':' <span class="note">(fermé par l\'administrateur)</span>'}</label>`}).join('')}<p class="note" id="tsState"></p></details>`}
 document.addEventListener('change',async e=>{const k=e.target.dataset&&e.target.dataset.tsmod;if(!k)return;if(e.target.checked)CLOSED.delete(k);else CLOSED.add(k);
   const {error}=await sb.from('teacher_settings').upsert({teacher_id:ME.id,closed:[...CLOSED],updated_at:new Date().toISOString()});
   const st=$('tsState');if(st)st.textContent=error?'Erreur : '+error.message:'Enregistré. Vos étudiants verront le changement à leur prochain chargement de page.';
@@ -2145,7 +2147,7 @@ document.addEventListener('change',async e=>{const k=e.target.dataset&&e.target.
 let PREVIEW=false;try{PREVIEW=sessionStorage.getItem('memPreview')==='1'}catch(e){}
 const role=()=>ME&&(ME.role==='admin'||(ME.role==='enseignant'&&SANDBOX))&&PREVIEW?'etudiant':ME&&ME.role;
 const fichesOn=()=>SET.fiches_axes_etudiants===true&&!stuClosed('axes');
-function setPreview(on){PREVIEW=on;try{sessionStorage.setItem('memPreview',on?'1':'0')}catch(e){}syncPreview();if(on&&!SANDBOX&&location.hash!=='#atelier')location.hash='#atelier';else route();if(MEM){renderAxes();updAxBtn();fillRfTarget();syncSettings()}syncMode()}
+function setPreview(on){PREVIEW=on;try{sessionStorage.setItem('memPreview',on?'1':'0')}catch(e){}syncPreview();if(on&&!SANDBOX&&location.hash!=='#atelier')location.hash='#atelier';else route();if(MEM){renderAxes();updAxBtn();fillRfTarget();syncSettings()}syncMode();applyWeb()}
 function syncHelp(){const a=$('lnkHelp');if(a&&ME)a.href='aide.html#'+({etudiant:'etudiant',enseignant:'enseignant',admin:'admin'}[role()]||'etudiant')}
 function syncPreview(){syncHelp();const adm=ME&&(ME.role==='admin'||(ME.role==='enseignant'&&!!SANDBOX));$('btnPreview').hidden=!adm||PREVIEW;$('previewBar').hidden=!adm||!PREVIEW}
 $('btnPreview').onclick=()=>setPreview(true);$('btnPreviewOff').onclick=()=>setPreview(false);
