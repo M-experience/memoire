@@ -327,7 +327,7 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <p class="lead">Claude part du titre et de la problématique ci-dessus pour proposer des concepts en français et en anglais, des requêtes et des auteurs. Relancez après avoir retravaillé la problématique.</p>
 <div class="grid2">
 <div><label for="yearFrom">Publications depuis</label><input type="number" id="yearFrom" value="2000" min="1950" max="2030"></div>
-<div><label for="perQuery">Résultats par requête et par source</label><input type="number" id="perQuery" value="15" min="3" max="25"></div>
+<div><label for="perQuery">Résultats par requête et par source</label><input type="number" id="perQuery" value="10" min="3" max="25"></div>
 </div>
 <div class="row" style="margin-top:16px"><button class="main" id="btnKw">Proposer des mots-clés</button><button id="btnReset">Effacer concepts et requêtes</button><span class="status" id="st1"></span></div>
 <div class="sub off" id="s2body">
@@ -471,7 +471,7 @@ function setSaved(t){$('saveState').textContent=t}
 function saveAll(){if(!MEM){if(ME&&!LAP){setSaved('Non enregistré : mémoire non chargé, rechargez la page');const st=$('st1');if(st&&!st.querySelector('.err'))st.innerHTML='<span class="err">Votre mémoire n\'est pas chargé : ce que vous saisissez n\'est pas enregistré. Copiez votre texte, puis rechargez la page.</span>'}return}clearTimeout(saveT);setSaved('Enregistrement…');saveT=setTimeout(flush,700)}
 async function flush(){
   clearTimeout(saveT);if(!MEM)return;const ws={};WSK.forEach(k=>ws[k]=$(k).value);if(MEM.workspace&&MEM.workspace.sandboxName)ws.sandboxName=MEM.workspace.sandboxName;
-  Object.assign(ws,{demarche:S.demarche||'enquete',mplan:S.mplan?JSON.parse(JSON.stringify(S.mplan,(k,v)=>k==='_wait'?undefined:v)):null,pmConsignes:$('pmConsignes').value,pmEda:$('pmEda').value,meth:S.meth?JSON.parse(JSON.stringify(S.meth,(k,v)=>k==='_wait'?undefined:v)):null,clips:S.clips||[],newIds:S.newIds||[],rejected:S.rejected||[],kwFr:S.kwFr,kwEn:S.kwEn,angles:S.angles,sugAuthors:S.sugAuthors||[],axes:(S.axes||[]).map(({_busy,_err,...a})=>a)});
+  Object.assign(ws,{demarche:S.demarche||'enquete',mplan:S.mplan?JSON.parse(JSON.stringify(S.mplan,(k,v)=>k==='_wait'?undefined:v)):null,pmConsignes:$('pmConsignes').value,pmEda:$('pmEda').value,meth:S.meth?JSON.parse(JSON.stringify(S.meth,(k,v)=>k==='_wait'?undefined:v)):null,clips:S.clips||[],newIds:S.newIds||[],pq10:true,rejected:S.rejected||[],kwFr:S.kwFr,kwEn:S.kwEn,angles:S.angles,sugAuthors:S.sugAuthors||[],axes:(S.axes||[]).map(({_busy,_err,...a})=>a)});
   const {error}=await sb.from('memoires').update({title:$('title').value,problematique:$('prob').value,workspace:ws,plan_draft:S.plan||''}).eq('id',MEM.id);
   setSaved(error?'Erreur d\'enregistrement : '+error.message:'Enregistré');
 }
@@ -805,19 +805,19 @@ function invAbs(ix){if(!ix)return '';const w=[];for(const [k,v] of Object.entrie
 async function halSearch(q,extraFq){
   const fq=['docType_s:(ART OR COMM OR COUV OR OUV OR DOUV OR THESE)','producedDateY_i:['+yr()+' TO *]'];
   if($('halShs').checked&&!R.noShs)fq.push('level0_domain_s:shs');if(extraFq)fq.push(extraFq);
-  const u='https://api.archives-ouvertes.fr/search/?wt=json&rows='+(R.rows||+$('perQuery').value||15)+'&q='+encodeURIComponent(q)+fq.map(f=>'&fq='+encodeURIComponent(f)).join('')+'&fl=halId_s,title_s,abstract_s,authFullName_s,producedDateY_i,uri_s,journalTitle_s,bookTitle_s,conferenceTitle_s,docType_s,doiId_s';
+  const u='https://api.archives-ouvertes.fr/search/?wt=json&rows='+(R.rows||+$('perQuery').value||10)+'&q='+encodeURIComponent(q)+fq.map(f=>'&fq='+encodeURIComponent(f)).join('')+'&fl=halId_s,title_s,abstract_s,authFullName_s,producedDateY_i,uri_s,journalTitle_s,bookTitle_s,conferenceTitle_s,docType_s,doiId_s';
   const d=await getJSON(u);
   return (d.response.docs||[]).map(x=>({src:'HAL',title:(x.title_s||[])[0],authors:(x.authFullName_s||[]).slice(0,6),year:x.producedDateY_i,venue:x.journalTitle_s||x.bookTitle_s||x.conferenceTitle_s||({THESE:'Thèse',OUV:'Ouvrage',COMM:'Communication'}[x.docType_s]||''),abstract:(x.abstract_s||[]).join(' '),url:x.uri_s,doi:(x.doiId_s||'').toLowerCase()}));
 }
 async function crossref(q,prefix,label){
-  const u='https://api.crossref.org/works?rows='+(R.rows||+$('perQuery').value||15)+'&query.bibliographic='+encodeURIComponent(plainQ(q))+'&filter=prefix:'+prefix+',from-pub-date:'+yr()+'&select=DOI,title,author,abstract,container-title,issued,URL'+mail();
+  const u='https://api.crossref.org/works?rows='+(R.rows||+$('perQuery').value||10)+'&query.bibliographic='+encodeURIComponent(plainQ(q))+'&filter=prefix:'+prefix+',from-pub-date:'+yr()+'&select=DOI,title,author,abstract,container-title,issued,URL'+mail();
   const d=await getJSON(u);
   return (d.message.items||[]).filter(x=>x.title&&x.title[0]).map(x=>({src:label,title:stripTags(x.title[0]),authors:(x.author||[]).slice(0,6).map(a=>[a.given,a.family].filter(Boolean).join(' ')),year:((x.issued||{})['date-parts']||[[null]])[0][0],venue:(x['container-title']||[])[0]||'',abstract:stripTags(x.abstract),url:'https://doi.org/'+x.DOI,doi:x.DOI.toLowerCase()}));
 }
 const OA_SEL='&select=id,doi,title,publication_year,primary_location,abstract_inverted_index,authorships,cited_by_count';
 function oaMap(x){const doi=(x.doi||'').replace('https://doi.org/','').toLowerCase();const src=(x.primary_location||{}).source||{};return {src:'OpenAlex',title:x.title,authors:(x.authorships||[]).slice(0,6).map(a=>a.author.display_name),year:x.publication_year,venue:src.display_name||'',abstract:invAbs(x.abstract_inverted_index),url:doi?'https://doi.org/'+doi:x.id,doi,cited:x.cited_by_count}}
 async function openalex(q,authorId){
-  const base='https://api.openalex.org/works?per-page='+(R.rows||+$('perQuery').value||15)+'&search='+encodeURIComponent(q)+OA_SEL+mail();
+  const base='https://api.openalex.org/works?per-page='+(R.rows||+$('perQuery').value||10)+'&search='+encodeURIComponent(q)+OA_SEL+mail();
   const f=['type:article|book-chapter|book','publication_year:>'+(yr()-1)];
   if(authorId)f.push('author.id:'+authorId);
   try{const d=await getJSON(base+'&filter='+f.concat(authorId?[]:['primary_topic.field.id:33|32|12|17|14']).join(','));return d.results.map(oaMap)}
@@ -1621,7 +1621,7 @@ async function loadAtelier0(sbx){
   if(error){$('st1').innerHTML='<span class="err">Impossible d\'ouvrir votre mémoire : '+esc(error.message)+'. Rechargez la page ; si le problème persiste, utilisez « Une remarque ? ».</span>';try{syncSettings();syncMode();renderMeth();renderPlanM();updAxBtn()}catch(e){}return}
   MEM=m;MEMKEY=sbx?'sbx:'+sbx:'own';$('memYear').textContent=y+'-'+(y+1);
   $('title').value=m.title||'';$('prob').value=m.problematique||'';
-  const ws=m.workspace||{};WSK.forEach(k=>{$(k).value=(ws[k]!=null&&ws[k]!=='')?ws[k]:(WSDEF[k]||'')});if($('perQuery').value==='8')$('perQuery').value='15';
+  const ws=m.workspace||{};WSK.forEach(k=>{$(k).value=(ws[k]!=null&&ws[k]!=='')?ws[k]:(WSDEF[k]||'')});if(!ws.pq10&&['8','15'].includes($('perQuery').value))$('perQuery').value='10';
   syncSandbox(ws.sandboxName||sbx);RF=null;renderRf();['st1','st2','stRf','stV'].forEach(k=>{if($(k))$(k).textContent=''});
   if(!$('mode').value)$('mode').value='claude';
   S.rejected=ws.rejected||[];S.kwFr=ws.kwFr||[];S.kwEn=ws.kwEn||[];S.angles=ws.angles||[];S.sugAuthors=ws.sugAuthors||[];S.axes=ws.axes||[];S.clips=ws.clips||[];S.newIds=ws.newIds||[];S.meth=ws.meth||null;S.mplan=ws.mplan||null;S.demarche=ws.demarche||'enquete';syncDem();$('pmConsignes').value=ws.pmConsignes||'';$('pmEda').value=ws.pmEda||'mixte';if(S.meth&&S.meth.params){const q=S.meth.params;$('mDuree').value=q.duree||'3 à 4 mois';$('mHeures').value=q.heures||'4 à 6 h';$('mTerrain').value=q.terrain||$('mTerrain').options[0].value;$('mContr').value=q.contr||''}else{$('mContr').value=''}S.plan=m.plan_draft||'';
