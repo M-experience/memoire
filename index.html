@@ -438,6 +438,7 @@ textarea.big{font-size:18px;line-height:1.45;resize:vertical;overflow:hidden}#ti
 <div><h3>Jalons</h3><p class="note s4help">Les trois étapes du mémoire. Elles sont validées par votre enseignant depuis votre suivi ; une étape validée apparaît cochée, avec la date et le nom de l'enseignant.</p><div id="miles"></div><h3 style="margin-top:18px">Commentaires</h3><p class="note s4help">Écrivez ici à vos enseignants (question, point d'étape, demande de rendez-vous) ; leurs réponses s'affichent au-dessus du champ.</p><div id="comments"></div>
 <label for="cmtBody">Écrire à vos enseignants</label><textarea id="cmtBody" rows="3"></textarea><div class="row" style="margin-top:8px"><button class="small" id="btnCmt">Envoyer</button></div></div>
 </div>
+<details class="box" id="baremeBox" style="margin-top:18px"><summary><b>Barème d'évaluation du mémoire</b> <span class="note">critères et points sur 20</span></summary><div id="baremeBody"></div></details>
 </section>
 
 <section class="step" id="sClip">
@@ -1984,6 +1985,12 @@ ${others.length?`<div class="box" style="margin-top:12px"><b>Autres correcteurs<
     box.querySelector('#gGen').oninput=e=>{g.general=e.target.value;save()};
     box.querySelector('#gCopy').onclick=e=>copyText(e.target,gradeText(g,studentName,m.title))};
   draw()}
+function renderBareme(v){const el=$('baremeBody');if(!el)return;v=v||(dem()==='design'?'design':'enquete');
+  el.innerHTML=`<div class="row" style="margin-top:8px"><label for="bVar" style="margin:0">Variante</label><select id="bVar" style="width:auto">${Object.entries(GVAR).map(([k,l])=>`<option value="${k}"${k===v?' selected':''}>${l}</option>`).join('')}</select></div>
+<div class="scroll"><table class="t"><thead><tr><th>Critère</th><th class="n">Points</th><th>Ce qu'on regarde</th></tr></thead><tbody>${GCRIT[v].map(([,l,p,d])=>`<tr><td><b>${esc(l)}</b></td><td class="n">${fmtN(p)}</td><td>${esc(d)}</td></tr>`).join('')}<tr><td><b>Total</b></td><td class="n"><b>20</b></td><td></td></tr></tbody></table></div>
+<p class="note">Chaque critère est apprécié selon quatre niveaux : insuffisant (25 % des points), acceptable (50 %), bon (75 %), excellent (100 %). La note de l'écrit compte pour 1, la soutenance pour 0,5. Un petit matériau bien analysé vaut mieux qu'un recueil ambitieux.</p>`;
+  $('bVar').onchange=e=>renderBareme(e.target.value)}
+document.addEventListener('toggle',e=>{if(e.target&&e.target.id==='baremeBox'&&e.target.open)renderBareme()},true);
 async function viewFollow(mid){
   const el=$('vTeacher');el.innerHTML='<p class="status">Chargement…</p>';
   const [{data:m},{data:vs},{data:rs},{data:cs},{data:ms},{data:acts},{data:arch},{data:archc}]=await Promise.all([
